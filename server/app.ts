@@ -8,7 +8,7 @@ import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
 import { BUCKETS, LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Config } from './config.ts';
-import { openDb } from './db.ts';
+import { openDb, setting } from './db.ts';
 import { openBus } from './bus.ts';
 import { makeAuth, type User } from './auth.ts';
 import { HttpError } from './errors.ts';
@@ -57,10 +57,12 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   const log = (m: string) => app.log.info(m);
   const serverId = randomUUID().slice(0, 8);
   const db = await openDb(config.databaseUrl, config.dataDir);
-  const bus = await openBus(config.redisUrl, (e) => app.log.warn(`redis: ${e.message}`));
+  // Servers that share a database share a channel. Two deployments on one Redis stay apart.
+  const cluster = await setting(db, 'cluster', () => randomUUID());
+  const bus = await openBus(config.redisUrl, cluster, (e) => app.log.warn(`redis: ${e.message}`));
   const auth = await makeAuth(db, config.jwtSecret);
   if (config.adminEmail && config.adminPassword) await auth.ensureAdmin(config.adminEmail, config.adminPassword);
-  const limit = makeLimiter(bus.redis);
+  const limit = makeLimiter(bus.redis, cluster);
   const llm = makeLlm(opts.providers ?? [], config.llmDailyLimit, (m) => app.log.warn(m), opts.fetcher);
   const moderate = makeModerator(llm);
   const push = await makePush(db, config.vapidSubject, log);
@@ -183,7 +185,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     const user = await auth.require(req);
     const m = matchOf(req);
     const p = await predict(db, user, m.id, parse(Prediction, req.body) as any);
-    reply.code(201).send({ prediction: p });
+    reply.code(201).send({ ...p, prediction: p });
     poll(db, m.id, p).then((counts) => bus.publish({ matchId: m.id, msg: { type: 'poll', game: p.game, innings: p.innings, over: p.over, counts } })).catch(() => {});
     return reply;
   });

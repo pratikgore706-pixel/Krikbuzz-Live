@@ -107,7 +107,7 @@ export function Stage() {
         <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: get().shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}>
           <Icon name="shots" size={19} /> {shots ? 'Back to play' : 'Shot map'}
         </button>
-        {conn !== 'tunnel' && !shots && <button className="glass" onClick={enterTunnel} title="Cut your own connection, then see how the app catches you up"><Icon name="tunnel" size={19} /> Cut my network</button>}
+        {conn === 'live' && !shots && <button className="glass" onClick={enterTunnel} title="Cut your own connection, then see how the app catches you up"><Icon name="tunnel" size={19} /> Cut my network</button>}
       </div>
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
@@ -142,12 +142,12 @@ export function OverBoard() {
   const list = shown ? balls.filter((b) => shown.seqs.includes(b.seq)) : [];
   const left = Math.max(0, 6 - (shown?.legal ?? 0));
   return (
-    <div className="board" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'} role="group">
+    <section className="board" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
       <p><b>Over {shown?.over ?? 1}</b><span>{shown ? `${shown.runs} run${shown.runs === 1 ? '' : 's'}` : ''}</span></p>
       <div className="marks">
         {list.map((b, i) => <BallMark key={b.seq} ball={b} enter={i === list.length - 1} />)}
         {Array.from({ length: left }, (_, i) => <span key={`e${i}`} className="mark empty" aria-hidden="true" />)}
       </div>
-    </div>
+    </section>
   );
 }

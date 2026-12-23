@@ -36,8 +36,8 @@ export interface Answer {
 export const REFUSAL = "I can't answer that from this match's data. I can tell you about scores, batters, bowlers, overs, wickets, boundaries and win chances in the match being played now.";
 
 // ---------- 1. understand ----------
-const STOP = new Set(`a an will would may might some new the is are was were be been am do does did has have had of in on at by for from to with and or so far till until now right currently current today this that these those match game innings inning what whats which who whos whose whom when how much many me tell show give please pls can could you i we it its there their they he she his her him any all each per about ask know want get got go going make made making take taken took out not then than up as most more least no number total overall team teams side player players cricket hey hi hello ok thanks just far only one bro bhai yaar still left lead leading
-kya hai hain tha thi the kaun kon kisne kisko kiska kiski kis ne ko ka ki ke se mein me par aur abhi ab tak kitna kitne kitni sabse zyada jyada jada kam batao bata do bolo mujhe is us aaj wala wale kab kaise kaisa chal raha rahe rahi lagaye lagaya mare maare maara mara banaye banaya banaaye liye liya gire gira hua hue ho gaya gaye raha chahiye chahie bache baki koun
+const STOP = new Set(`a an being will would may might some new the is are was were be been am do does did has have had of in on at by for from to with and or so far till until now right currently current today this that these those match game innings inning what whats which who whos whose whom when how much many me tell show give please pls can could you i we it its there their they he she his her him any all each per about ask know want get got go going make made making take taken took out not then than up as most more least no number total overall team teams side player players cricket hey hi hello ok thanks just far only one bro bhai yaar still left lead leading
+played lage laga lagi used off kya hai hain tha thi the kaun kon kisne kisko kiska kiski kis ne ko ka ki ke se mein me par aur abhi ab tak kitna kitne kitni sabse zyada jyada jada kam batao bata do bolo mujhe is us aaj wala wale kab kaise kaisa chal raha rahe rahi lagaye lagaya mare maare maara mara banaye banaya banaaye liye liya gire gira hua hue ho gaya gaye raha chahiye chahie bache baki koun
 क्या है हैं था थी थे कौन किसने किसको किसका किसकी ने को का की के से में पर और अभी अब तक कितना कितने कितनी सबसे ज़्यादा ज्यादा कम बताओ मुझे इस उस आज कब कैसे चल रहा रहे लगाए बनाए लिए लिया गिरे हुए हो गया मैच टीम कोण कोणी किती आहे सर्वाधिक झाले केल्या`.split(/\s+/));
 const CRICKET = new Set(`score scorecard scoreline runs run rate rr crr required reqd need needed needs require target chase chasing scored scorer scorers score's highest top best batter batters batsman batsmen batting bat bats bowler bowlers bowling bowl bowled bowls ball balls over overs wicket wickets fell fallen fall lost six sixes four fours boundary boundaries dot dots wide wides noball noballs extras extra partnership stand powerplay death middle phase biggest expensive cheapest costliest economical longest distance big fastest quickest speed quick win winning wins won winner chance chances probability odds favourite favorite toss elected venue ground stadium where playing plays between versus vs crease strike striker facing nonstriker result economy figures performance performed doing happened happening last latest recent recently previous first second 1st 2nd third half century fifty strikerate hit hits hitting conceded dismissed dismissal dismissals bowlers' runrate summary summarise summarize status update moment haul leg byes bye maiden maidens gone old
 chhakka chhakke chakka chakke chauka chauke chouka chouke daud jeet jeetega jeetegi jitega jeeta jita kaunsi gend gendein ballebaaz ballebaz gendbaaz gendbaz lakshya wicketein ranbir
@@ -85,7 +85,7 @@ export function understand(q: string, g: GameState): Intent | null {
   if (is(/ (chances?|probability|odds|favou?rite|winning|jeetega|jeetegi|jitega|जीतेगा|जीतेगी|जिंकणार) /) || is(/ (will|who) .*win /)) return no('win_chance');
   if (is(/ (won|winner|result|jeeta|jita) /)) return no('result');
   if (is(/ (powerplay|death|middle) /)) return no('phase', { phase: is(/ death /) ? 'death' : is(/ middle /) ? 'middle' : 'powerplay' });
-  if (is(/ (best|biggest|highest|most|expensive|costliest) .*overs? /) && !is(/ (economy|figures) /) && !player && !overNo && !wicket) return no('best_over');
+  if (is(/ (best|biggest|highest|most|expensive|costliest) .*overs? | overs? .*(expensive|costliest|biggest|best|most runs|highest) /) && !is(/ (economy|figures) /) && !player && !overNo && !wicket) return no('best_over');
   if (overNo && is(/ (over|ओवर) /)) return no('over', { over: Number(overNo) });
   if (is(/ (last|previous|latest|pichla|पिछल[ाे]|आख़?िरी) (over|ओवर) /)) return no('over');
   if (event && (many || player || is(/ (hit|hits|there|lagaye|mare|maare|लगाए) /)) && !most) return no('count', { event });
@@ -102,7 +102,7 @@ export function understand(q: string, g: GameState): Intent | null {
   if (is(/ (bowling|bowler|gendbaa?z) /)) return no('bowling_now');
   if (wicket && (many || is(/ (wickets?|विकेट) /))) return no('wickets');
   if (is(/ (happened|happening|recent|recently|summary|summari[sz]e|update) /)) return no('recent');
-  if (is(/ (playing|venue|ground|stadium|between|versus|vs|teams) /)) return no('teams');
+  if (is(/ (playing|played|where|venue|ground|stadium|between|versus|vs|teams) /)) return no('teams');
   if (is(/ (score|scorecard|scoreline|runs?|overs?|status|स्कोर|रन|धावा|धावसंख्या) /) || (team && list.length < 6)) return no('score');
   return null;
 }

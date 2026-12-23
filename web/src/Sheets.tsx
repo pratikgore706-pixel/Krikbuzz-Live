@@ -174,7 +174,7 @@ function CatchMeUp({ c }: { c: CatchUp }) {
   const strip = balls.slice(-48);
   const away = c.secondsAway >= 120 ? `${Math.round(c.secondsAway / 60)} minutes` : `${c.secondsAway} seconds`;
   return (
-    <Dialog title={`You missed ${story.missed} ball${story.missed > 1 ? 's' : ''}`} onClose={close}>
+    <Dialog title={`You missed ${story.missed} ball${story.missed > 1 ? 's' : ''}`} onClose={close} clear>
       <p className="lead">{c.why === 'network' ? `Your network dropped for ${away}.` : `You were away for ${away}.`} Every ball is back, in order. Here is the story.</p>
       <div className="strip" aria-label={`${story.runs} runs and ${story.wickets} wickets while you were away`}>{strip.map((b, i) => <span key={b.seq} className={i < seen - (balls.length - strip.length) ? 'on' : ''}><BallMark ball={b} /></span>)}</div>
       <div className="track" aria-hidden="true"><i style={{ transform: `scaleX(${at})` }} /></div>

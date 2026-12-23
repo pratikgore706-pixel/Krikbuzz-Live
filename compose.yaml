@@ -1,0 +1,32 @@
+# The full setup on one machine: two app servers behind a load balancer, sharing Postgres and Redis.
+#   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-one JWT_SECRET=long-random-text docker compose up --build
+# then open http://localhost:8080
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgres://postgres:postgres@db:5432/postgres
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_started }
+  restart: unless-stopped
+services:
+  app1: *app
+  app2: *app
+  balancer:
+    image: nginx:alpine
+    ports: ["8080:80"]
+    volumes: ["./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [app1, app2]
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: postgres }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 2s, retries: 30 }
+  redis:
+    image: redis:7-alpine
+volumes: { db: {} }

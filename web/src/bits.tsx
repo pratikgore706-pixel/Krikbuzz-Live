@@ -60,7 +60,7 @@ export function BallMark({ ball, big, enter }: { ball: Ball; big?: boolean; ente
   );
 }
 
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, onClose, children, wide, clear }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; clear?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!, before = document.activeElement as HTMLElement | null;
@@ -68,7 +68,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     return () => { d.close(); before?.focus?.(); };
   }, []);
   return (
-    <dialog ref={ref} className={`sheet${wide ? ' wide' : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={`sheet${wide ? ' wide' : ''}${clear ? ' clear' : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet-in">
         <header><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>
         {children}

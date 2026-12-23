@@ -14,7 +14,7 @@ export function ChatTab() {
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null), stick = useRef(true), input = useRef<HTMLInputElement>(null);
   useEffect(() => { void loadChat(); set({ unread: 0 }); }, []);
-  useEffect(() => { if (stick.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [chat.length, chatState]);
+  useEffect(() => { if (stick.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [chat.length, chatState, error]);
   const send = (e: FormEvent) => {
     e.preventDefault();
     const t = text.trim();

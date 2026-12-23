@@ -9,13 +9,14 @@ export interface Bus {
   redis: Redis | null;
   close(): Promise<void>;
 }
-const CHANNEL = 'krikbuzz:events';
 
-export async function openBus(url: string, onError: (e: Error) => void): Promise<Bus> {
+
+export async function openBus(url: string, cluster: string, onError: (e: Error) => void): Promise<Bus> {
   const handlers: Handler[] = [];
   const emit = (e: BusEvent) => handlers.forEach((h) => h(e));
   if (!url) return { publish: emit, subscribe: (h) => void handlers.push(h), redis: null, close: async () => {} };
 
+  const CHANNEL = `krikbuzz:${cluster}`;
   const pub = new Redis(url, { maxRetriesPerRequest: 2 });
   const sub = new Redis(url, { maxRetriesPerRequest: null });
   pub.on('error', onError);

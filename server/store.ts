@@ -51,8 +51,8 @@ export class Match {
   }
 
   patchCommentary(seq: number, c: Commentary) {
-    const b = this.recent[seq - (this.recent[0]?.seq ?? 0)];
-    if (b?.seq === seq) b.commentary = c;
+    const b = this.recent.findLast((x) => x.seq === seq);
+    if (b) b.commentary = c;
   }
 
   /** Missed balls from memory, or null when they are older than what we keep. */
@@ -60,6 +60,8 @@ export class Match {
     const first = this.recent[0]?.seq;
     if (first == null) return this.row.last_seq === 0 ? [] : null;
     if (since < first - 1 && first > 1) return null;
-    return this.recent.slice(Math.max(0, since - first + 1));
+    let i = this.recent.length;
+    while (i > 0 && this.recent[i - 1]!.seq > since) i--;
+    return this.recent.slice(i);
   }
 }

@@ -1,0 +1,55 @@
+# How it works, in plain words
+
+```mermaid
+flowchart LR
+  S[Match simulator] -->|1. save the ball| D[(Database)]
+  S -->|2. announce it| B{{Event bus<br/>memory or Redis}}
+  B --> H1[Server 1] --> P1[Phones]
+  B --> H2[Server 2] --> P2[Phones]
+  B -.->|on the side| A[AI commentary]
+  A -.->|better line, a moment later| B
+```
+
+## How does a fan who reconnects get the missed balls?
+
+Every ball has a number (`seq`) that only goes up by one. The phone remembers the last number it saw.
+
+1. The phone comes back and says "my last ball was 42".
+2. The server starts **holding** new balls for this phone.
+3. It sends 43 onwards from memory, or from the database if the gap is long.
+4. It releases the held balls, skipping any number already sent.
+
+So balls come in order, with no gap and no repeat, even if a new ball is bowled in the middle of catching up. A ball is always saved before it is announced, so a server crash cannot lose one that fans have seen. If one of our own servers misses a message from Redis, it notices the skipped number and refills itself the same way.
+
+The app also hangs up if it hears nothing for 12 seconds, because phones often do not notice a dead connection.
+
+## How do you stop the AI from inventing stats?
+
+The AI never does the counting.
+
+1. **Understand.** The question is matched to one of 23 fixed lookups. Common questions are matched by rules. Unusual ones go to the AI, which may only name a lookup.
+2. **Compute.** Our code counts the answer from stored balls and keeps the ball numbers.
+3. **Word it.** The AI may rephrase the finished sentence.
+4. **Check.** Every number and player in its wording must be in the computed facts. "47" cannot become "48", "fifty" or "४८". If the check fails, the fan sees our sentence.
+
+If no lookup fits, the answer is a refusal. Commentary goes through the same check, plus one more: a dot ball cannot be called a six. The proof buttons use the ball numbers from step 2, so a fan can check us too.
+
+The limit of this: the checker looks at numbers, names and big events. It cannot judge every adjective.
+
+## What breaks first at 100,000 fans?
+
+1. **Connections, first.** One server process should be planned for roughly 10,000 to 20,000 open sockets. This is a planning figure, not something we measured. The cure is more servers, which works today through Redis.
+2. **Sending.** One ball to 100,000 phones is 100,000 sends of about 1 KB, or 100 MB in a burst every 3 seconds. The ball is turned into text once, not per fan. The next steps are a shorter message and a network edge service.
+3. **The return stampede.** If a server restarts, its fans all come back together. Phones wait a random time before retrying, and replays come from memory, not the database.
+4. **The prediction rush.** Guesses for one match queue for one row in the database. That keeps the lock exact, and it is the first part we would redesign: collect guesses in Redis and close the box with the ball.
+5. **Chat.** Every message goes to everyone, so a busy chat multiplies. Split it into rooms.
+
+What does not break: the AI. It sees each ball once, however many fans watch.
+
+## Other choices
+
+- **Locking a prediction.** Saving a ball and saving a guess both take the same row lock. So a guess is either fully before the first ball of the over, or refused. The database also refuses a second guess, even from ten taps at once.
+- **Win chance.** After each ball the server plays the rest of the match 240 times and counts. "What if?" does the same 3,000 times on the fan's own phone, so it costs us nothing.
+- **One simulator.** Servers take turns through a 6-second lease in the database. If the leader dies, another continues from the last saved ball. We tested this by killing it. Balls pause for up to about 8 seconds during that switch.
+- **AI cost.** While one AI call is running, new balls wait and go together in the next call. A slow or limited AI writes bigger groups, not a longer queue. With nobody watching, it is not called at all.
+- **Old balls.** The last 12 games of the endless demo are kept. Predictions and points are kept for good.

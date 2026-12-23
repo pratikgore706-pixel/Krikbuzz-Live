@@ -62,8 +62,10 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
     try {
       await db.tx(async (q) => {
         // Lock the match row first, in the same order predictions do.
-        await q.query('UPDATE matches SET last_seq = $2, innings = $3, over_no = $4, status = $5 WHERE id = $1',
+        const moved = await q.query('UPDATE matches SET last_seq = $2, innings = $3, over_no = $4, status = $5 WHERE id = $1 AND last_seq = $2 - 1 RETURNING id',
           [m.id, seq, ball.innings, ball.over, ends.game && !m.row.loops ? 'finished' : 'live']);
+        // If another server slipped a ball in, ours is out of date. Throwing reloads the truth below.
+        if (!moved.length) throw new Error('the match moved on without us');
         await q.query('INSERT INTO balls (match_id, seq, game, innings, over_no, data) VALUES ($1,$2,$3,$4,$5,$6)',
           [m.id, seq, ball.game, ball.innings, ball.over, JSON.stringify(ball)]);
         if (ends.over) scored = await scoreOver(q, ball, over.runs);

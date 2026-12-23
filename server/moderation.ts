@@ -16,7 +16,7 @@ const HARD = new Set(WORDS.filter((w) => !SOFT.has(w)).map(squash));
 /** Safe to look for inside a run of letters, for "f.u.c.k" and "m a d a r c h o d". */
 const STEMS = ['fuck', 'madarchod', 'behenchod', 'bhenchod', 'bhosdike', 'chutiya', 'motherfucker', 'nigger', 'faggot', 'asshole'].map(squash);
 const PHRASES = [
-  /\b(kill|hang|shoot|burn) (yo)?ur ?self\b/, /\bkys\b/, /\b(i|we|ill|will|gonna)\b.*\b(kill|rape|stab|shoot|beat) (you|u|him|her|them|your)\b/, /\brape\b/,
+  /\b(kill|hang|shoot|burn) (yo)?ur ?self\b/, /\bkys\b/, /\b(i|we|ill|will|gonna)\b.*\b((kill|rape|stab|shoot) (you|u|him|her|them|your)|beat (you|u|him|her) up)\b/, /\brape\b/,
   /\b(you|u|ur|youre|they|he|she|tu|tum|tera|teri|saale?)\b.*\b(idiot|moron|stupid|loser|trash|garbage|scum|pathetic|ugly|dumb|useless|worthless)\b/,
   /\b(mar|jaan se maar|maar) (ja|jao|dunga|denge)\b/, /\bteri (maa|ma|behen|bahen|behan)\b/, /\bgo back to\b/, /\b(all|these|those) \w+ (are|should) (terrorists?|die|be killed)\b/,
 ];

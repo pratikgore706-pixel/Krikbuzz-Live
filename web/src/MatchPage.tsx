@@ -54,7 +54,8 @@ export function MatchPage({ id }: { id: string }) {
       <a className="skip" href="#content">Skip to the commentary</a>
       <header className="top">
         <button className="icon glass" onClick={() => go('/')} aria-label="All matches"><Icon name="back" /></button>
-        <p className="fans" title="Fans watching now"><i className={`pulse ${conn}`} />{conn === 'live' ? <><b>Live</b> {viewers > 0 && <span>{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
+        <h1 className="sr">{game ? `${TEAMS[game.meta.teams[0]].name} against ${TEAMS[game.meta.teams[1]].name}, live` : 'Live match'}</h1>
+        {status !== 'error' && <p className="fans" title="Fans watching now"><i className={`pulse ${conn}`} />{status === 'waiting' ? <b>Not started</b> : conn === 'live' ? <><b>Live</b> {viewers > 0 && <span>{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>}
         <div>
           <button className={`icon glass ${voice ? 'on' : ''}`} aria-pressed={voice} aria-label="Speak the commentary" onClick={() => { const v = !voice; set({ voice: v }); if (v && get().balls.length) speak(lineFor(get().balls.at(-1)!, get().lang), get().lang); else hush(); }}><Icon name="voice" /></button>
           <button className={`icon glass ${sound ? 'on' : ''}`} aria-pressed={sound} aria-label="Stadium sound" onClick={() => { set({ sound: !sound }); setSound(!sound); }}><Icon name={sound ? 'sound' : 'mute'} /></button>

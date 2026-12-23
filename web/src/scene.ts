@@ -37,8 +37,8 @@ const LIGHT = [
   { t: 0, top: 0x4fb2e8, low: 0xd6f0fb, sun: 0xfff3d6, sunI: 2.9, amb: 0xcfe8ff, ambI: 1.65, haze: 0xcfeaf6, y: 70, lamp: 0 },
   { t: 0.45, top: 0x5f9fdc, low: 0xffdca8, sun: 0xffc27a, sunI: 2.7, amb: 0xf6dcc8, ambI: 1.45, haze: 0xf6dcb8, y: 34, lamp: 0.25 },
   { t: 0.62, top: 0x2b3f8f, low: 0xf08a5b, sun: 0xffb58a, sunI: 1.7, amb: 0xb9b4e6, ambI: 1.3, haze: 0xb98ba0, y: 26, lamp: 0.8 },
-  { t: 0.8, top: 0x0c1744, low: 0x2f3f8a, sun: 0xeaf2ff, sunI: 2.1, amb: 0x93a8e8, ambI: 1.15, haze: 0x26356f, y: 75, lamp: 1 },
-  { t: 1, top: 0x070f30, low: 0x1c2d6b, sun: 0xeef4ff, sunI: 2.2, amb: 0x8ba2e6, ambI: 1.1, haze: 0x1a2960, y: 75, lamp: 1 },
+  { t: 0.8, top: 0x0c1744, low: 0x2f3f8a, sun: 0xeaf2ff, sunI: 2.7, amb: 0xa9baf0, ambI: 1.4, haze: 0x26356f, y: 75, lamp: 1 },
+  { t: 1, top: 0x070f30, low: 0x1c2d6b, sun: 0xeef4ff, sunI: 2.9, amb: 0xa2b5ee, ambI: 1.4, haze: 0x1a2960, y: 75, lamp: 1 },
 ];
 
 interface Figure { root: THREE.Group; legs: THREE.Mesh[]; arms: THREE.Group[]; body: THREE.Mesh; home: THREE.Vector3; at: THREE.Vector3; goal: THREE.Vector3 | null; speed: number; run: number; cheer: number; bat?: THREE.Group }
@@ -71,8 +71,10 @@ export class Ground {
   private stumps: { mesh: THREE.Mesh; home: THREE.Vector3; v: THREE.Vector3; spin: number }[] = [];
   private trail: THREE.Mesh | null = null;
   private shotGroup = new THREE.Group();
+  private roof = new THREE.Group();
   private play: { ball: Ball; t: number; speed: number; path: THREE.CatmullRomCurve3 | null; flight: number; stop: THREE.Vector3; chaser: Figure | null; done: boolean; runs: number; flags: Set<string> } | null = null;
   private queue: Ball[] = [];
+  private replaying = false;
   private sinceBall = 9;
   private leftHanded = false;
   private view: View = 'live';
@@ -260,7 +262,8 @@ export class Ground {
     this.scene.add(glass);
     // Roof: a white sail ring held by masts.
     const roof = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(92, 43.5), new THREE.Vector2(103, 46.5), new THREE.Vector2(120, 42)], 40, from, len), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, flatShading: true, emissive: 0x334466, emissiveIntensity: 0.25 }));
-    this.scene.add(roof);
+    this.roof.add(roof);
+    this.scene.add(this.roof);
     const mast = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.4, 44, 6), new THREE.MeshLambertMaterial({ color: 0xf4f7fa }), 20);
     const o = new THREE.Object3D();
     for (let i = 0; i < 20; i++) {
@@ -269,7 +272,7 @@ export class Ground {
       o.updateMatrix();
       mast.setMatrixAt(i, o.matrix);
     }
-    this.scene.add(mast);
+    this.roof.add(mast);
 
     const seats: [number, number, number, number][] = [];
     for (const row of rows) {
@@ -469,7 +472,7 @@ export class Ground {
     this.lightGoal = clamp(t, 0, 1);
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
-  setView(v: View) { this.view = v; this.shotGroup.visible = v === 'shots'; }
+  setView(v: View) { this.view = v; this.shotGroup.visible = v === 'shots'; this.roof.visible = v === 'live'; }
   setOrbit(a: number) { this.orbit.goal = clamp(a, -1.1, 1.1); }
   get orbitAngle() { return this.orbit.goal; }
   setVisible(v: boolean) {
@@ -491,12 +494,15 @@ export class Ground {
   }
 
   playBall(b: Ball, left: boolean, speed = 1) {
-    if (this.still || !this.visible) return;
+    // A replay in progress is not interrupted. The next live ball after it is shown.
+    if (this.still || !this.visible || this.queue.length || (this.replaying && !this.play?.done)) return;
+    this.replaying = false;
     if (left !== this.leftHanded) { this.setField(left); this.resetBatters(); }
     this.begin(b, speed);
   }
   playMany(balls: Ball[], leftOf: (b: Ball) => boolean) {
     if (this.still) return;
+    this.replaying = true;
     this.queue = [...balls];
     const first = this.queue.shift();
     if (first) { this.setField(leftOf(first)); this.begin(first, 1.5); }

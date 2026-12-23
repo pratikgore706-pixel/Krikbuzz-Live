@@ -77,7 +77,7 @@ export function PredictTab({ bare }: { bare?: boolean }) {
         {!bare && <h2>Leaderboard</h2>}
         {!leaders ? <div className="skel lines" aria-label="Loading leaderboard" /> : !leaders.length ? <p className="empty">Nobody has predicted yet. Call the next over and take first place.</p> : (
           <ol>{leaders.slice(0, 20).map((l) => (
-            <li key={l.userId} className={l.userId === user?.id ? 'me' : ''}>
+            <li key={l.userId} className={`${l.userId === user?.id ? 'me' : ''} ${l.rank === 1 && l.points > 0 ? 'first' : ''}`}>
               <span className="r">{l.rank}</span><span className="nm">{l.name}{l.userId === user?.id && ' (you)'}<small>{l.correct} of {l.predictions} exactly right</small></span><b>{l.points}</b>
             </li>
           ))}</ol>

@@ -12,7 +12,7 @@ redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 return 0`;
 
-export function makeLimiter(redis: Redis | null) {
+export function makeLimiter(redis: Redis | null, cluster = "") {
   const hits = new Map<string, number[]>();
   if (!redis) {
     setInterval(() => {
@@ -33,7 +33,7 @@ export function makeLimiter(redis: Redis | null) {
     if (!redis) return local(key, max, windowMs);
     try {
       const now = Date.now();
-      return Number(await redis.eval(LUA, 1, `krikbuzz:rl:${key}`, now, windowMs, max, `${now}-${Math.random()}`));
+      return Number(await redis.eval(LUA, 1, `krikbuzz:${cluster}:rl:${key}`, now, windowMs, max, `${now}-${Math.random()}`));
     } catch { return local(key, max, windowMs); }
   };
 }
