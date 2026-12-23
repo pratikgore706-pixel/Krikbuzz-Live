@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
-import { dismissal, oversText, rate, type Innings } from '@shared/engine';
+import { dismissal, oversText, rate, type Innings, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import { openSheet, useStore } from './store';
 import { Crest, teamVar } from './bits';
@@ -15,12 +15,12 @@ export function CardTab() {
     <div className="card-tab">
       {game.innings.length > 1 && (
         <div className="seg wide" role="group" aria-label="Innings">
-          {game.innings.map((i) => <button key={i.no} aria-pressed={i === inn} onClick={() => setPick(i.no)}><Crest code={i.batting} size={20} /> {TEAMS[i.batting].city} {i.runs}/{i.wickets}</button>)}
+          {game.innings.map((i) => <button key={i.no} aria-pressed={i === inn} onClick={() => setPick(i.no)}><Crest code={i.batting} size={20} /> {TEAMS[i.batting].city} {tally(i)}</button>)}
         </div>
       )}
       <Charts />
       <section>
-        <h2>{TEAMS[inn.batting].name} <small>{inn.runs}/{inn.wickets} in {oversText(inn.legal)} overs</small></h2>
+        <h2>{TEAMS[inn.batting].name} <small>{tally(inn)} in {oversText(inn.legal)} overs</small></h2>
         <div className="scroll"><table>
           <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th><abbr title="Strike rate">SR</abbr></th></tr></thead>
           <tbody>{inn.batters.map((b) => (
@@ -31,7 +31,7 @@ export function CardTab() {
           ))}</tbody>
           <tfoot>
             <tr><th scope="row">Extras<small>{inn.extras.wide} wd, {inn.extras.noball} nb, {inn.extras.bye} b, {inn.extras.legbye} lb</small></th><td><b>{inn.extras.total}</b></td><td colSpan={4} /></tr>
-            <tr><th scope="row">Total<small>run rate {rate(inn.runs, inn.legal).toFixed(2)}</small></th><td><b>{inn.runs}/{inn.wickets}</b></td><td colSpan={4} /></tr>
+            <tr><th scope="row">Total<small>run rate {rate(inn.runs, inn.legal).toFixed(2)}</small></th><td><b>{tally(inn)}</b></td><td colSpan={4} /></tr>
           </tfoot>
         </table></div>
         {yet.length > 0 && <p className="yet"><b>{inn.done ? 'Did not bat' : 'Yet to bat'}</b> {yet.map((p) => p.name).join(', ')}</p>}

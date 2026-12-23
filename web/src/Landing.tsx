@@ -27,7 +27,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
       <nav aria-label="Matches">{rows?.map((m) => (
         <a key={m.id} href={`/m/${m.id}`} onClick={open(m.id)} className={`mcard ${m.status}`}>
           {m.teams ? <><span className="ts">{m.teams.map((t) => <span key={t}><Crest code={t} />{TEAMS[t].name}</span>)}</span>
-            <span className="sc">{m.score && m.battingTeam ? <><b>{m.score.runs}/{m.score.wickets}</b><small>{TEAMS[m.battingTeam].city}, {m.score.overs} overs</small></> : <small>Starting now</small>}</span>
+            <span className="sc">{m.score && m.battingTeam ? <><b>{m.score.wickets >= 10 ? m.score.runs : `${m.score.runs}/${m.score.wickets}`}</b><small>{TEAMS[m.battingTeam].city}, {m.score.overs} overs</small></> : <small>Starting now</small>}</span>
             <span className="go">{m.status === 'live' ? 'Watch live' : m.result?.text ?? 'See scorecard'}</span></>
             : <><span className="ts"><span>Exhibition match</span></span><small>Starts when the match admin begins it</small></>}
         </a>

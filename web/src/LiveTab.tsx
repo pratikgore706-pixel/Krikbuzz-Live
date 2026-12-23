@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
-import { oversText } from '@shared/engine';
+import { oversText, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { openSheet, playReplay, set, useStore, type Summary } from './store';
 import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
@@ -17,6 +17,7 @@ export function LiveTab() {
       <div className="only-narrow"><PredictCard compact /></div>
       <Crease inn={inn} />
       <WinBar />
+      <Facts inn={inn} />
       {[...summaries].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
       <Feed />
     </div>
@@ -58,6 +59,29 @@ function WinBar() {
     <section className="win" aria-label={`Chance of winning: ${TEAMS[a!].name} ${x}%, ${TEAMS[b!].name} ${100 - x}%`}>
       <div className="lab"><span>{TEAMS[a!].city} <b>{x}%</b></span><small>chance of winning</small><span><b>{100 - x}%</b> {TEAMS[b!].city}</span></div>
       <div className="bar"><i style={{ width: `${x}%`, background: teamVar(a!) }} /><i style={{ width: `${100 - x}%`, background: teamVar(b!) }} /></div>
+    </section>
+  );
+}
+
+/** The four numbers a fan looks for next. Each one opens the balls it was counted from. */
+function Facts({ inn }: { inn: Innings }) {
+  const { balls, game } = useStore();
+  if (!game || !inn.legal || inn.done) return null;
+  const sc = scoreOf(inn, game.meta.overs), all = balls.filter((b) => b.game === game.meta.game && b.innings === inn.no), out = inn.fow.at(-1);
+  const legal = all.filter((b) => b.legal), late = legal.length > 30 ? all.filter((b) => b.seq >= legal.at(-30)!.seq) : all;
+  const pair = all.filter((b) => b.seq > (out?.seq ?? 0)), run = late.reduce((n, b) => n + b.runs, 0), lost = late.filter((b) => b.wicket).length;
+  const gone = out && inn.batters.find((b) => b.name === out.player), overs = oversText(Math.min(30, legal.length));
+  const items = [
+    { k: 'Partnership', v: `${inn.partnership.runs}`, s: `off ${inn.partnership.balls}`, seqs: pair, how: 'Every ball since the last wicket.' },
+    { k: `Last ${overs} overs`, v: `${run}/${lost}`, s: 'runs, wickets', seqs: late, how: `The last ${Math.min(30, legal.length)} legal balls, and any extras between them.` },
+    { k: 'Last wicket', v: gone ? surname(gone.name) : 'None', s: gone ? `${gone.runs} off ${gone.balls}` : 'nobody is out', seqs: gone ? all.filter((b) => b.striker === gone.name || b.seq === out!.seq) : [], how: 'Every ball this batter faced.' },
+    sc.requiredRate != null
+      ? { k: 'Needed an over', v: `${sc.requiredRate}`, s: `scoring at ${sc.runRate.toFixed(2)}`, seqs: all, how: `${sc.need} runs needed from ${sc.ballsLeft} balls.` }
+      : { k: 'At this rate', v: `${Math.round((inn.runs / inn.legal) * game.meta.overs * 6)}`, s: `after ${game.meta.overs} overs`, seqs: all, how: 'Runs so far, stretched over the full innings. It is a guide, not a forecast.' },
+  ];
+  return (
+    <section className="facts" aria-label="Match facts">
+      {items.map((x) => <button key={x.k} disabled={!x.seqs.length} onClick={() => openSheet({ kind: 'proof', title: x.k, value: x.v, how: x.how, seqs: x.seqs.map((b) => b.seq) })}><small>{x.k}</small><b>{x.v}</b><small>{x.s}</small></button>)}
     </section>
   );
 }

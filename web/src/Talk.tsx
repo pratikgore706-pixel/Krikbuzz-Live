@@ -55,7 +55,7 @@ export function ChatTab() {
   );
 }
 
-const IDEAS = ['Who is the top scorer?', 'How many sixes so far?', 'Who has the best bowling figures?', 'What happened in the last over?', 'Who is likely to win?', 'Sabse zyada run kisne banaye?'];
+const IDEAS = ['Who is the top scorer?', 'What is the biggest partnership?', 'Who hit the first six?', 'How many runs in the last 5 overs?', 'Who is likely to win?', 'Sabse zyada run kisne banaye?'];
 
 export function AskTab() {
   const { qa, lang, voice, conn } = useStore();
@@ -92,12 +92,13 @@ export function AskTab() {
           <div className="intro">
             <h2>Ask the match anything it knows</h2>
             <p>Every answer is counted from the balls bowled. Tap a number in an answer to see exactly which balls it came from.</p>
+            <ul className="starters">{IDEAS.map((q) => <li key={q}><button onClick={() => go(q)}>{q}<Icon name="send" size={16} /></button></li>)}</ul>
           </div>
         )}
         {qa.map((x) => <Answer key={x.id} x={x} />)}
       </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void go(text); }}>
-        <div className="quick" aria-label="Example questions">{IDEAS.map((q) => <button type="button" key={q} onClick={() => go(q)}>{q}</button>)}</div>
+        {qa.length > 0 && <div className="quick" aria-label="Example questions">{IDEAS.map((q) => <button type="button" key={q} onClick={() => go(q)}>{q}</button>)}</div>}
         <div className="field">
           <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={hearing ? 'Listening…' : 'Ask about this match'} aria-label="Question" />
           {canListen && <button type="button" className={`icon ${hearing ? 'hot' : ''}`} onClick={talk} aria-pressed={hearing} aria-label={hearing ? 'Stop listening' : 'Ask by voice'}><Icon name="mic" /></button>}

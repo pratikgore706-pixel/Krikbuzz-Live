@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TEAMS } from '@shared/teams';
-import { isLeftHanded, scoreOf, oversText } from '@shared/engine';
+import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
 import { get, onBall, onReplay, set, useStore } from './store';
@@ -99,7 +99,7 @@ export function Stage() {
           <p className="under">
             <b>{oversText(inn.legal)}</b> overs <span className="gap" /> {sc.need != null && !game!.result ? <><b>{sc.need}</b> needed off <b>{sc.ballsLeft}</b></> : game!.result ? <b>{game!.result.text}</b> : <>run rate <b>{sc.runRate.toFixed(2)}</b></>}
           </p>
-          {other && <p className="other">{TEAMS[other.batting].name} {other.runs}/{other.wickets}</p>}
+          {other && <p className="other">{TEAMS[other.batting].name} {tally(other)}</p>}
         </div>
       )}
 
