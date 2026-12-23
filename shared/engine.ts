@@ -205,3 +205,6 @@ export const dismissal = (b: BatterLine) => {
 
 export const keeperOf = (team: TeamCode) => TEAMS[team].players.find((x) => x.role === 'keep')!.name;
 export const isLeftHanded = (name: string) => playerInfo(name)?.hand === 'L';
+
+/** A score the way fans write it: "142/6", or "115 all out" when the last wicket falls. */
+export const tally = (x: { runs: number; wickets: number }) => (x.wickets >= 10 ? `${x.runs} all out` : `${x.runs}/${x.wickets}`);
