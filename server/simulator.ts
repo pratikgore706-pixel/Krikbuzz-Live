@@ -10,7 +10,7 @@ import type { Ball, GameMeta } from '../shared/types.ts';
 import type { Bus } from './bus.ts';
 import type { Db } from './db.ts';
 import type { Match } from './store.ts';
-import { leaderboard, scoreOver } from './predictions.ts';
+import { leaderboard, closeUnbowled, scoreOver } from './predictions.ts';
 
 const LEASE_MS = 6000;
 
@@ -69,6 +69,7 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
         await q.query('INSERT INTO balls (match_id, seq, game, innings, over_no, data) VALUES ($1,$2,$3,$4,$5,$6)',
           [m.id, seq, ball.game, ball.innings, ball.over, JSON.stringify(ball)]);
         if (ends.over) scored = await scoreOver(q, ball, over.runs);
+        if (ends.innings) await closeUnbowled(q, ball, ends.game);
         if (g.result) await q.query('UPDATE games SET result = $3 WHERE match_id = $1 AND game = $2', [m.id, ball.game, JSON.stringify(g.result)]);
       });
     } catch (e) {

@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS predictions (
   bucket text NOT NULL CHECK (bucket IN ('0-5','6-10','11+')), points integer, over_runs integer,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, match_id, game, innings, over_no));
+-- Set when the innings ended before this over was bowled.
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS void boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS predictions_over ON predictions (match_id, game, innings, over_no);
 CREATE TABLE IF NOT EXISTS chat (
   id serial PRIMARY KEY, match_id text NOT NULL REFERENCES matches(id), user_id text NOT NULL REFERENCES users(id),

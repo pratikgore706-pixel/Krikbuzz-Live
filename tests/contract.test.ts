@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { buildApp } from '../server/app.ts';
 import { replay, bucketOf, predictionPoints } from '../shared/engine.ts';
-import { isLocked } from '../server/predictions.ts';
+import { closeUnbowled, isLocked } from '../server/predictions.ts';
 import type { Ball } from '../shared/types.ts';
 
 let server: Awaited<ReturnType<typeof buildApp>>, base = '', ws = '';
@@ -26,7 +26,10 @@ const until = async (f: () => boolean | Promise<boolean>, ms = 20_000) => { cons
 beforeAll(async () => {
   server = await buildApp({ port: 0, host: '127.0.0.1', databaseUrl: process.env.TEST_DATABASE_URL ?? '', dataDir: 'memory', redisUrl: process.env.TEST_REDIS_URL ?? '', jwtSecret: 'test', adminEmail: 'boss@test.in', adminPassword: 'bosspass', ballMs: BALL_MS, retainGames: 3, vapidSubject: 'https://x.test', llmDailyLimit: 0, commentaryBatchMs: 0, logLevel: 'silent' });
   await server.start();
-  await server.app.listen({ port: 0, host: '127.0.0.1' });
+  // Ask for a high port ourselves. Some computers hand out low ones that fetch refuses to use.
+  for (let i = 0; ; i++) {
+    try { await server.app.listen({ port: 20_000 + Math.floor(Math.random() * 40_000), host: '127.0.0.1' }); break; } catch (e: any) { if (i > 20 || !['EADDRINUSE', 'EACCES'].includes(e.code)) throw e; }
+  }
   const port = (server.app.server.address() as any).port;
   base = `http://127.0.0.1:${port}`;
   ws = `ws://127.0.0.1:${port}`;
@@ -92,7 +95,7 @@ describe('live feed', () => {
     for (const k of [1, Math.floor(balls.length / 2), balls.length]) {
       const last = balls[k - 1] as Ball, inn = replay(meta, balls.slice(0, k)).innings[last.innings - 1]!;
       expect(last.score).toMatchObject({ runs: inn.runs, wickets: inn.wickets, legalBalls: inn.legal });
-      expect(last.score.runRate).toBeCloseTo((inn.runs * 6) / Math.max(1, inn.legal), 1);
+      expect(last.score.runRate).toBeCloseTo(inn.legal ? (inn.runs * 6) / inn.legal : 0, 1);
     }
   });
 });
@@ -140,7 +143,7 @@ describe('realtime', () => {
 describe('predictions', () => {
   const now = () => { const r = server.matches.get('demo')!.row; return { game: r.game, innings: r.innings, over: r.over_no }; };
   /** Waits for a point with time to act before the next over starts. */
-  const calm = () => until(() => { const b = server.matches.get('demo')!.balls.at(-1); return !!b && b.over < 17 && b.ball <= 2; });
+  const calm = () => until(() => { const b = server.matches.get('demo')!.balls.at(-1); return !!b && b.over < 17 && b.ball <= 2 && b.score.wickets <= 4 && (b.score.need == null || b.score.need > 60); }, 60_000);
   it('knows which overs are locked', () => {
     const at = { game: 2, innings: 1, over: 5 };
     expect(isLocked(at, { ...at })).toBe(true);
@@ -167,6 +170,17 @@ describe('predictions', () => {
     expect(mine).toMatchObject({ overRuns: runs, points: predictionPoints('6-10', runs) });
     const row = (await call('/api/matches/demo/leaderboard')).body.leaderboard.find((r: any) => r.name === `Fan ${n} ${run}`);
     expect(row).toMatchObject({ points: mine.points, predictions: 1, correct: bucketOf(runs) === '6-10' ? 1 : 0 });
+  });
+  it('closes guesses for overs that were never bowled, at no cost to the fan', async () => {
+    const t = await fan(), id = (await call('/api/auth/me', undefined, t)).body.user.id, game = 900_000;
+    for (const [innings, over] of [[1, 20], [2, 3]]) await server.db.query(`INSERT INTO predictions (id, user_id, match_id, game, innings, over_no, bucket) VALUES ($1,$2,'demo',$3,$4,$5,'6-10')`, [`${id}.${innings}`, id, game, innings, over]);
+    await closeUnbowled(server.db, { matchId: 'demo', game, innings: 1 }, false);
+    const { recent, predictions } = (await call('/api/auth/me/record', undefined, t)).body;
+    expect(predictions).toBe(1);
+    expect(recent.map((p: any) => [p.innings, p.void]).sort()).toEqual([[1, true], [2, false]]);
+    await closeUnbowled(server.db, { matchId: 'demo', game, innings: 2 }, true);
+    expect((await call('/api/auth/me/record', undefined, t)).body.predictions).toBe(0);
+    expect((await call('/api/matches/demo/leaderboard')).body.leaderboard.some((r: any) => r.userId === id)).toBe(false);
   });
   it('never accepts a guess after the first ball of that over', async () => {
     // Fire guesses non-stop across an over boundary and compare their times with the ball that locked it.

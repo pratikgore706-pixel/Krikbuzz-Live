@@ -45,6 +45,9 @@ export async function scoreOver(q: Q, last: Ball, overRuns: number) {
      WHERE match_id = $1 AND game = $2 AND innings = $3 AND over_no = $4 AND points IS NULL RETURNING id`,
     [last.matchId, last.game, last.innings, last.over, overRuns, pts['0-5'], pts['6-10'], pts['11+']]);
 }
+/** The innings is over, so any guess still waiting is for an over that will never come. It costs the fan nothing. */
+export const closeUnbowled = (q: Q, last: Pick<Ball, 'matchId' | 'game' | 'innings'>, all: boolean) => q.query(
+  `UPDATE predictions SET void = true WHERE match_id = $1 AND points IS NULL AND (game < $2 OR (game = $2 AND (innings = $3 OR $4)))`, [last.matchId, last.game, last.innings, all]);
 export { bucketOf };
 
 export interface LeaderRow { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
@@ -54,21 +57,21 @@ export async function leaderboard(db: Q, matchId: string, opts: { game?: number;
   if (opts.game != null) params.push(opts.game);
   return db.query<LeaderRow>(
     `SELECT RANK() OVER (ORDER BY SUM(COALESCE(p.points,0)) DESC)::int AS rank, u.id AS "userId", u.name,
-            SUM(COALESCE(p.points,0))::int AS points, COUNT(*)::int AS predictions, COUNT(*) FILTER (WHERE p.points = 10)::int AS correct
+            SUM(COALESCE(p.points,0))::int AS points, COUNT(*) FILTER (WHERE NOT p.void)::int AS predictions, COUNT(*) FILTER (WHERE p.points = 10)::int AS correct
      FROM predictions p JOIN users u ON u.id = p.user_id
      WHERE p.match_id = $1 ${opts.game != null ? 'AND p.game = $3' : ''}
-     GROUP BY u.id, u.name ORDER BY points DESC, correct DESC, MIN(p.created_at) LIMIT $2`, params);
+     GROUP BY u.id, u.name HAVING COUNT(*) FILTER (WHERE NOT p.void) > 0 ORDER BY points DESC, correct DESC, MIN(p.created_at) LIMIT $2`, params);
 }
 
 export const myPredictions = (db: Db, userId: string, matchId: string) => db.query(
-  `SELECT id, game, innings, over_no AS over, bucket, points, over_runs AS "overRuns" FROM predictions
+  `SELECT id, game, innings, over_no AS over, bucket, points, over_runs AS "overRuns", void FROM predictions
    WHERE user_id = $1 AND match_id = $2 ORDER BY game DESC, innings DESC, over_no DESC LIMIT 40`, [userId, matchId]);
 
 /** Everything the profile page shows, across every match. */
 export async function myRecord(db: Db, userId: string) {
-  const t = (await db.query(`SELECT COUNT(*)::int AS predictions, COALESCE(SUM(points),0)::int AS points, COUNT(*) FILTER (WHERE points = 10)::int AS correct
+  const t = (await db.query(`SELECT COUNT(*) FILTER (WHERE NOT void)::int AS predictions, COALESCE(SUM(points),0)::int AS points, COUNT(*) FILTER (WHERE points = 10)::int AS correct
     FROM predictions WHERE user_id = $1`, [userId]))[0]!;
-  const recent = await db.query(`SELECT id, match_id AS "matchId", game, innings, over_no AS over, bucket, points, over_runs AS "overRuns" FROM predictions
+  const recent = await db.query(`SELECT id, match_id AS "matchId", game, innings, over_no AS over, bucket, points, over_runs AS "overRuns", void FROM predictions
     WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`, [userId]);
   return { ...t, recent };
 }

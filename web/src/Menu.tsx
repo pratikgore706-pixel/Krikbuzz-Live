@@ -103,12 +103,10 @@ export function Profile({ close }: P) {
   );
 }
 export function Picks({ list }: { list: Prediction[] }) {
-  const { game } = useStore();
-  const gone = (p: Prediction) => p.points == null && game && (p.game < game.meta.game || (p.game === game.meta.game && (p.innings < game.current.no || !!game.result)));
   return (
     <ul className="picks">{list.map((p) => (
       <li key={p.id}><span>Over {p.over}, innings {p.innings}<small>You said {p.bucket.replace('-', ' to ').replace('11+', '11 or more')} runs</small></span>
-        <span className={`pt p${p.points ?? ''}`}>{p.points != null ? <><b>+{p.points}</b><small>{p.overRuns} runs came</small></> : gone(p) ? 'Not bowled' : 'Waiting'}</span></li>
+        <span className={`pt p${p.points ?? ''}`}>{p.points != null ? <><b>+{p.points}</b><small>{p.overRuns} runs came</small></> : p.void ? <>Not bowled<small>The innings ended first</small></> : 'Waiting'}</span></li>
     ))}</ul>
   );
 }

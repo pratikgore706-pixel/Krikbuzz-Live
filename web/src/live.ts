@@ -47,12 +47,12 @@ function connect() {
         everLive = true;
         break;
       }
-      case 'game': startGame(m.meta); break;
+      case 'game': startGame(m.meta); void loadMine(); break;
       case 'commentary': setCommentary(m.seq, m.commentary); break;
       case 'viewers': set({ viewers: m.count }); break;
       case 'chat': addChat(m); break;
       case 'poll': set({ poll: { key: `${m.game}.${m.innings}.${m.over}`, counts: m.counts } }); break;
-      case 'summary': set((s) => ({ summaries: [...s.summaries.filter((x) => x.innings !== m.summary.innings), m.summary] })); break;
+      case 'summary': void loadMine(); set((s) => ({ summaries: [...s.summaries.filter((x) => x.innings !== m.summary.innings), m.summary] })); break;
       case 'over_result': overResult(m); break;
     }
   };

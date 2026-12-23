@@ -6,7 +6,7 @@ import { api, hasToken, setToken } from './api';
 
 export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
 export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
-export interface Prediction { id: string; game: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns?: number | null }
+export interface Prediction { id: string; game: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns?: number | null; void?: boolean }
 export interface Leader { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
