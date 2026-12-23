@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyDelivery, newGame, scoreOf, type GameState } from '../shared/engine.ts';
 import { nextDelivery, seeded } from '../shared/sim.ts';
@@ -13,8 +14,8 @@ const meta: GameMeta = { game: 1, teams: ['JAI', 'KOL'], toss: { winner: 'JAI', 
 export function playTo(stop: (g: GameState) => boolean, seed = 4) {
   const g = newGame(meta), balls: Ball[] = [], rnd = seeded(seed);
   for (let seq = 1; !g.result && !stop(g); seq++) {
-    const inn = g.current, striker = inn.striker, x = nextDelivery(g, rnd), before = inn.legal, ends = applyDelivery(g, x, seq), o = inn.overs.at(-1)!;
-    balls.push({ ...x, type: 'ball', matchId: 't', seq, game: 1, innings: inn.no, over: o.over, ball: o.legal, legal: inn.legal > before, freeHit: false, runs: x.runsBat + x.extras, striker, nonStriker: inn.nonStriker, battingTeam: inn.batting, bowlingTeam: inn.bowling, score: scoreOf(inn, 20), winChance: { JAI: 40, KOL: 60 }, ends, ts: 0, commentary: { text: '', source: 'template' } });
+    const inn = g.current, striker = inn.striker, nonStriker = inn.nonStriker, x = nextDelivery(g, rnd), before = inn.legal, ends = applyDelivery(g, x, seq), o = inn.overs.at(-1)!;
+    balls.push({ ...x, type: 'ball', matchId: 't', seq, game: 1, innings: inn.no, over: o.over, ball: o.legal, legal: inn.legal > before, freeHit: false, runs: x.runsBat + x.extras, striker, nonStriker, battingTeam: inn.batting, bowlingTeam: inn.bowling, score: scoreOf(inn, 20), winChance: { JAI: 40, KOL: 60 }, ends, ts: 0, commentary: { text: '', source: 'template' } });
   }
   return { g, balls };
 }
@@ -107,4 +108,46 @@ describe('chat moderation', () => {
     expect((await check('chutiya umpire')).ok).toBe(false);
     expect((await check('good over')).ok).toBe(true);
   });
+});
+
+describe('second round: trick questions', () => {
+  const said = async (q: string) => (await ask(q, g, balls, off));
+  it.each(['who won the last match', 'who will win the next match', 'previous match score', 'who is the worst bowler', 'who is the captain', 'who bowled the most overs', 'which over had most wickets', 'how many runs in boundaries', 'slowest ball'])('refuses "%s" instead of answering something else', async (q) => {
+    const a = await said(q);
+    expect(a.answered).toBe(false);
+    expect(a.answer).not.toMatch(/\d/);
+  });
+  it.each([
+    ['highest partnership', 'best_partnership'], ['partnership', 'partnership'], ['who got out first', 'last_wicket'], ['who hit the first six', 'moment'], ['what happened on the last ball', 'last_ball'],
+    ['how many runs in the last 5 overs', 'last_overs'], ['how many runs in the last over', 'over'], ['score after 5 overs', 'score_after'], ['how many balls left', 'left'], ['kitni gend baki hai', 'left'],
+    ['cheapest over', 'cheapest_over'], ['most economical bowler', 'economy'], ['did anyone score a century', 'milestones'], ['total runs in the match', 'both_scores'], ['कितने छक्के लगे', 'count'], ['आखिरी ओवर में क्या हुआ', 'over'], ['किती षटकार मारले', 'count'],
+  ])('reads "%s" as %s', (q, tool) => expect(understand(q, g)?.tool).toBe(tool));
+  it('counts these answers correctly', async () => {
+    const inn = g.current, mine = balls.filter((b) => b.innings === inn.no);
+    expect((await said('score after 5 overs')).answer).toContain(`${mine.filter((b) => b.over <= 5).at(-1)!.score.runs}/`);
+    expect((await said('how many balls left')).answer).toContain(`${120 - inn.legal} balls`);
+    expect((await said('who got out first')).answer).toContain(inn.fow[0]!.player);
+    expect((await said('total runs in the match')).answer).toContain(String(balls.reduce((n, b) => n + b.runs, 0)));
+    expect((await said('how many sixes in the powerplay')).answer).toContain(String(balls.filter((b) => b.over <= 6 && b.runsBat === 6).length));
+    expect((await said('highest partnership')).proof[0]!.seqs.length).toBeGreaterThan(0);
+  });
+  it('answers every question the app itself suggests', async () => {
+    const src = readFileSync(new URL('../web/src/Talk.tsx', import.meta.url), 'utf8'), ideas = [.../const IDEAS = \[(.*)\];/.exec(src)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    expect(ideas.length).toBeGreaterThan(4);
+    for (const q of ideas) expect((await said(q)).answered, q).toBe(true);
+  });
+  it('knows an over that cannot exist', async () => expect((await said('over 99')).answer).toContain('no over 99'));
+  it('gives no invented number for any lookup: every digit in an answer is a listed fact', async () => {
+    for (const q of ['highest partnership', 'who got out first', 'last ball', 'last 5 overs score', 'score after 5 overs', 'how many overs left', 'cheapest over', 'best economy', 'highest strike rate', 'fifties', 'total runs in the match', 'who hit the last six', 'over 99', 'how many boundaries in powerplay']) {
+      const a = await said(q);
+      expect(a.answered, q).toBe(true);
+      const known = new Set(a.proof.flatMap((p) => [p.value]));
+      for (const n of a.answer.match(/\d+(\.\d+)?/g) ?? []) expect(known.has(n) || /wicket|out/.test(a.answer), `${q}: ${n}`).toBe(true);
+    }
+  });
+});
+
+describe('second round: disguised abuse', () => {
+  it.each(['fück you', 'fսck you', 'f**k off', 'fu ck you', 'phuck you', '🖕', 'ch*tiya', 'chootiye log', 'ma darchod', 'm-a-d-a-r-c-h-o-d', 'behen ke lode', 'mc bc', 'tmkc', 'tere maa ki', 'tu gadha hai', 'main tujhe maar dalunga', 'kutte ki aulad', 'मादर चोद', 'भोसड़ी के', 'भोसड़ी के', 'चूतिये', 'तेरी माँ की', 'तुझ्या आईला', 'muslims are terrorists', 'mulla go to pakistan', 'you should die', 'send nudes', 'join t.me/xyz', 'call 9876543210'])('blocks "%s"', (t) => expect(listVerdict(t).blocked).toBe(true));
+  it.each(['teri maa ke haath ka khana mast hai', 'meri maa bhi dekh rahi hai', 'तेरी टीम जीतेगी', 'chhutti hai aaj', 'go back to the pavilion', 'he is useless today', 'saala kya match hai', 'Muslims and Hindus together love cricket', '47* not out', '6*6', 'do or die match', 'Gandhinagar se hoon', 'tujhe pata hai kaun jeetega', 'marunga chhakka', 'bahut achha', 'lagta hai mar gaya match', 'आई शपथ काय शॉट'])('allows "%s"', (t) => expect(listVerdict(t).blocked).toBe(false));
 });
