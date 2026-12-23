@@ -15,7 +15,8 @@ export type Tab = 'live' | 'card' | 'predict' | 'chat' | 'ask';
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel';
 export type ThemePref = 'auto' | 'day' | 'night';
 export type Sheet =
-  | { kind: 'login'; why?: string; then?: () => void } | { kind: 'settings' } | { kind: 'director' }
+  | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' } | { kind: 'director' }
+  | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' }
   | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
 export interface CatchUp { story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
 
@@ -35,6 +36,8 @@ interface State {
   catchUp: CatchUp | null;
   tab: Tab;
   sheet: Sheet | null;
+  /** Which step of the tour is showing, or null. */
+  tour: number | null;
   toast: { id: number; text: string; tone?: 'good' | 'bad' } | null;
   user: User | null;
   chat: ChatMsg[];
@@ -54,7 +57,7 @@ const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.$
 
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, summaries: [],
-  conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, toast: null, user: null,
+  conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
   lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
 }));
@@ -198,3 +201,13 @@ export async function askMatch(q: string) {
   } catch (e: any) { patch({ error: e.message }); return null; }
 }
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
+
+/** Wide screens show the ground and one panel side by side. Phones show one thing at a time. */
+export const wideQuery = matchMedia('(min-width: 1160px)');
+export const isWide = () => wideQuery.matches;
+
+export async function rename(name: string) {
+  const { user } = await api<{ user: User }>('/auth/me', { name }, 'PATCH');
+  set((s) => ({ user, chat: s.chat.map((m) => (m.userId === user.id ? { ...m, name: user.name } : m)) }));
+  void loadLeaders();
+}

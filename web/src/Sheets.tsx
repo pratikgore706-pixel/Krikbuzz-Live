@@ -3,21 +3,24 @@ import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import { applyDelivery, keeperOf, replay, type GameState } from '@shared/engine';
 import { forecast, liteOf } from '@shared/sim';
 import { lineFor } from '@shared/commentary';
-import type { Ball, Delivery, Lang } from '@shared/types';
+import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
-import { get, openSheet, playReplay, remember, set, signIn, signOut, toast, useStore, type CatchUp, type ThemePref } from './store';
-import { relang } from './live';
+import { get, isWide, openSheet, playReplay, set, signIn, toast, useStore, type CatchUp } from './store';
 import { BallMark, Dialog, GroundMap, Photo, teamVar } from './bits';
 import { ballsOf } from './Scorecard';
-import { hasVoice, speak, hush } from './voice';
-import { setSound } from './sound';
-import { alertsOn, turnAlerts } from './alerts';
+import { speak, hush } from './voice';
+import { Guide, Language, Listen, Look, Menu, Profile } from './Menu';
 
 export function Sheets() {
   const { sheet, catchUp } = useStore();
   const close = () => openSheet(null);
-  if (sheet?.kind === 'login') return <Login why={sheet.why} then={sheet.then} close={close} />;
-  if (sheet?.kind === 'settings') return <Settings close={close} />;
+  if (sheet?.kind === 'login') return <Login first={sheet.mode} why={sheet.why} then={sheet.then} close={close} />;
+  if (sheet?.kind === 'menu') return <Menu close={close} />;
+  if (sheet?.kind === 'profile') return <Profile close={close} />;
+  if (sheet?.kind === 'language') return <Language close={close} />;
+  if (sheet?.kind === 'look') return <Look close={close} />;
+  if (sheet?.kind === 'listen') return <Listen close={close} />;
+  if (sheet?.kind === 'guide') return <Guide close={close} />;
   if (sheet?.kind === 'director') return <Director close={close} />;
   if (sheet?.kind === 'proof') return <Proof {...sheet} close={close} />;
   if (sheet?.kind === 'whatif') return <WhatIf seq={sheet.seq} close={close} />;
@@ -27,8 +30,9 @@ export function Sheets() {
 }
 
 // ---------- account ----------
-function Login({ why, then, close }: { why?: string; then?: () => void; close: () => void }) {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+function Login({ first = 'signup', why, then, close }: { first?: 'login' | 'signup'; why?: string; then?: () => void; close: () => void }) {
+  const [mode, setMode] = useState<'signup' | 'login'>(first);
+  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -42,12 +46,12 @@ function Login({ why, then, close }: { why?: string; then?: () => void; close: (
     } catch (err: any) { setError(err.message); setBusy(false); }
   };
   return (
-    <Dialog title={mode === 'signup' ? 'Join the crowd' : 'Log in'} onClose={close}>
+    <Dialog title={mode === 'signup' ? 'Create your account' : 'Log in'} onClose={close}>
       {why && <p className="lead">{why}</p>}
       <form className="form" onSubmit={submit}>
         {mode === 'signup' && <label>Name<input name="name" required maxLength={40} autoComplete="nickname" placeholder="What fans will see" /></label>}
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Password<input name="password" type="password" required minLength={6} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />{mode === 'signup' && <small>At least 6 characters</small>}</label>
+        <label>Password<span className="pw"><input name="password" type={show ? 'text' : 'password'} required minLength={6} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /><button type="button" aria-pressed={show} aria-label="Show password" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>{mode === 'signup' && <small>At least 6 characters</small>}</label>
         {error && <p className="err" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'One moment' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
       </form>
@@ -55,32 +59,6 @@ function Login({ why, then, close }: { why?: string; then?: () => void; close: (
     </Dialog>
   );
 }
-
-const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
-function Settings({ close }: { close: () => void }) {
-  const { lang, themePref, sound, voice, user } = useStore();
-  const [alerts, setAlerts] = useState<boolean | null>(null);
-  useEffect(() => { void alertsOn().then(setAlerts); }, []);
-  const pickLang = (l: Lang) => { set({ lang: l }); remember('lang', l); relang(); if (get().voice && get().balls.length) speak(lineFor(get().balls.at(-1)!, l), l); };
-  return (
-    <Dialog title="Settings" onClose={close}>
-      <fieldset><legend>Commentary language</legend><div className="opts four">{(Object.keys(LANG_NAMES) as Lang[]).map((l) => <button key={l} lang={l === 'hinglish' ? 'en' : l} aria-pressed={lang === l} onClick={() => pickLang(l)}>{LANG_NAMES[l]}</button>)}</div>
-        {!hasVoice(lang) && <small>This device has no voice for this language, so spoken commentary may stay silent.</small>}</fieldset>
-      <fieldset><legend>Light</legend><div className="opts">{([['auto', 'Follow the match'], ['day', 'Day'], ['night', 'Night']] as [ThemePref, string][]).map(([k, n]) => <button key={k} aria-pressed={themePref === k} onClick={() => { set({ themePref: k }); remember('theme', k); }}>{n}</button>)}</div>
-        <small>On "Follow the match", the first innings is played in daylight and the second under lights.</small></fieldset>
-      <div className="rows">
-        <Switch on={voice} label="Speak the commentary" onChange={(v) => { set({ voice: v }); if (v && get().balls.length) speak(lineFor(get().balls.at(-1)!, lang), lang); else hush(); }} />
-        <Switch on={sound} label="Stadium sound" onChange={(v) => { set({ sound: v }); setSound(v); }} />
-        <Switch on={!!alerts} disabled={alerts == null} label="Alert me when a wicket falls" note={alerts == null ? 'This browser does not support alerts here.' : 'At most one every 90 seconds, even with the app closed.'} onChange={async (v) => { try { setAlerts(await turnAlerts(v)); if (v) toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } }} />
-      </div>
-      {user ? <div className="acct"><p><b>{user.name}</b><br /><small>{user.email}</small></p>{user.role === 'admin' && <button className="chip" onClick={() => openSheet({ kind: 'director' })}>Match control</button>}<button className="chip" onClick={() => { signOut(); close(); }}>Log out</button></div>
-        : <button className="primary" onClick={() => openSheet({ kind: 'login' })}>Log in or join</button>}
-    </Dialog>
-  );
-}
-const Switch = ({ on, label, note, disabled, onChange }: { on: boolean; label: string; note?: string; disabled?: boolean; onChange: (v: boolean) => void }) => (
-  <button role="switch" aria-checked={on} disabled={disabled} className="switch" onClick={() => onChange(!on)}><span>{label}{note && <small>{note}</small>}</span><i /></button>
-);
 
 function Director({ close }: { close: () => void }) {
   const { matchId } = useStore();
@@ -123,7 +101,7 @@ function Proof({ title, value, how, seqs, close }: { title: string; value?: stri
           <ul>{overs.map(([k, bs]) => <li key={k}><span>{two ? `Innings ${bs[0]!.innings}, over` : 'Over'} {bs[0]!.over}</span><div className="marks">{bs.map((b) => <BallMark key={b.seq} ball={b} />)}</div></li>)}</ul>
         </div>
         {list.length === 1 && <p className="lead">{lineFor(list[0]!, lang)}</p>}
-        {shots.length > 0 && <button className="primary" onClick={() => { set({ shots: { seqs, label: value ? `${value}, ${title}` : title }, tab: 'live' }); close(); scrollTo({ top: 0, behavior: 'smooth' }); }}>Show on the ground</button>}
+        {shots.length > 0 && <button className="primary" onClick={() => { set({ shots: { seqs, label: value ? `${value}, ${title}` : title }, ...(isWide() ? {} : { tab: 'live' as const }) }); close(); scrollTo({ top: 0, behavior: 'smooth' }); }}>Show on the ground</button>}
       </>}
     </Dialog>
   );
@@ -192,7 +170,7 @@ function CatchMeUp({ c }: { c: CatchUp }) {
 // ---------- what if ----------
 type Alt = { id: string; label: string; make: (b: Ball) => Delivery };
 const base = (b: Ball): Delivery => ({ runsBat: 0, extras: 0, extraType: null, wicket: null, boundary: null, bowler: b.bowler, speed: b.speed, length: b.length, shot: b.shot });
-const ALTS: Alt[] = [
+export const ALTS: Alt[] = [
   { id: 'notout', label: 'Not out', make: base },
   { id: 'dot', label: 'Dot ball', make: base },
   { id: 'one', label: 'Just a single', make: (b) => ({ ...base(b), runsBat: 1 }) },
@@ -202,7 +180,7 @@ const ALTS: Alt[] = [
 ];
 const RUNS = 3000, CHUNK = 60;
 
-function chanceFor(g: GameState, team: TeamCode, n: number) {
+export function chanceFor(g: GameState, team: TeamCode, n: number) {
   const inn = g.current;
   if (g.result) return { win: g.result.winner === team ? 100 : g.result.winner ? 0 : 50, totals: Array<number>(n).fill(g.innings[1]!.runs) };
   const f = forecast({ innings: inn.no, batting: inn.batting, bowling: inn.bowling, target: inn.target, lite: liteOf(inn), maxBalls: g.meta.overs * 6 }, n);
@@ -257,7 +235,7 @@ function WhatIf({ seq, close }: { seq: number; close: () => void }) {
 }
 
 /** Out of 100 matches played from here, how many does this side win? */
-const Hundred = ({ n, colour }: { n: number; colour: string }) => (
+export const Hundred = ({ n, colour }: { n: number; colour: string }) => (
   <svg viewBox="0 0 100 50" aria-hidden="true" style={{ '--dot': colour } as CSSProperties}>{Array.from({ length: 100 }, (_, i) => <circle key={i} cx={(i % 20) * 5 + 2.5} cy={Math.floor(i / 20) * 10 + 5} r="2" className={i < Math.round(n) ? 'on' : ''} />)}</svg>
 );
 

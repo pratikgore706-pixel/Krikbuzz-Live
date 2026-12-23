@@ -14,20 +14,23 @@ import { makeAuth, type User } from './auth.ts';
 import { HttpError } from './errors.ts';
 import { makeLimiter } from './limiter.ts';
 import { makeLlm, type Provider } from './llm.ts';
-import { makeModerator } from './moderation.ts';
+import { listVerdict, makeModerator } from './moderation.ts';
 import { Match, ballsAfter, type MatchRow } from './store.ts';
 import { makeHub } from './hub.ts';
 import { makeSimulator } from './simulator.ts';
 import { makeCommentator } from './commentator.ts';
 import { makePush } from './push.ts';
 import { summarise, tellStory, type Summary } from './summary.ts';
-import { leaderboard, myPredictions, poll, predict } from './predictions.ts';
+import { leaderboard, myPredictions, myRecord, poll, predict } from './predictions.ts';
 import { ask } from './ask.ts';
 
+// A name is shown to every fan, so it meets the same rules as a chat message.
+const Name = z.string().trim().min(1, 'Enter your name.').max(40, 'Keep the name under 40 characters.')
+  .refine((n) => !listVerdict(n).blocked, 'Pick a different name. This one would not be allowed in the chat.');
 const Signup = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')).pipe(z.string().max(200)),
   password: z.string().min(6, 'Use at least 6 characters for the password.').max(200),
-  name: z.string().trim().min(1, 'Enter your name.').max(40, 'Keep the name under 40 characters.'),
+  name: Name,
 });
 const Login = z.object({ email: z.string().trim().toLowerCase(), password: z.string().max(200) });
 const Prediction = z.object({
@@ -104,7 +107,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     }
   });
 
-  await app.register(cors, { origin: true });
+  await app.register(cors, { origin: true, methods: ['GET', 'POST', 'PATCH', 'DELETE'] });
   await app.register(compress, { threshold: 1024 });
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin').header('x-frame-options', 'SAMEORIGIN');
@@ -155,6 +158,13 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     return auth.login(b.email, b.password);
   });
   app.get('/api/auth/me', async (req) => ({ user: await auth.require(req) }));
+  app.patch('/api/auth/me', async (req) => {
+    const user = await auth.require(req);
+    const { name } = parse(z.object({ name: Name }), req.body);
+    await slow(`rename:${user.id}`, 10, 3_600_000, 'You have changed your name many times.');
+    return { user: await auth.rename(user, name) };
+  });
+  app.get('/api/auth/me/record', async (req) => myRecord(db, (await auth.require(req)).id));
 
   app.get('/api/matches', async () => ({ matches: [...matches.values()].map(listing) }));
   app.get('/api/matches/:id', async (req) => {

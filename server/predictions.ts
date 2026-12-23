@@ -64,6 +64,15 @@ export const myPredictions = (db: Db, userId: string, matchId: string) => db.que
   `SELECT id, game, innings, over_no AS over, bucket, points, over_runs AS "overRuns" FROM predictions
    WHERE user_id = $1 AND match_id = $2 ORDER BY game DESC, innings DESC, over_no DESC LIMIT 40`, [userId, matchId]);
 
+/** Everything the profile page shows, across every match. */
+export async function myRecord(db: Db, userId: string) {
+  const t = (await db.query(`SELECT COUNT(*)::int AS predictions, COALESCE(SUM(points),0)::int AS points, COUNT(*) FILTER (WHERE points = 10)::int AS correct
+    FROM predictions WHERE user_id = $1`, [userId]))[0]!;
+  const recent = await db.query(`SELECT id, match_id AS "matchId", game, innings, over_no AS over, bucket, points, over_runs AS "overRuns" FROM predictions
+    WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`, [userId]);
+  return { ...t, recent };
+}
+
 export async function poll(db: Db, matchId: string, ref: OverRef): Promise<Record<Bucket, number>> {
   const rows = await db.query<{ bucket: Bucket; n: number }>(
     'SELECT bucket, COUNT(*)::int AS n FROM predictions WHERE match_id=$1 AND game=$2 AND innings=$3 AND over_no=$4 GROUP BY bucket',

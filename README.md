@@ -4,7 +4,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ## Start it
 
-You need [Node.js](https://nodejs.org) 20 or newer. Nothing else: the database is built in.
+You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the database is built in.
 
 ```
 npm install
@@ -21,7 +21,7 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 |---|---|
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
-| Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Press **Cut my network** to try it. |
+| Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Open **Guide** and press **Cut my network** to try it. |
 | AI with proof | Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
 | What if? | Tap any ball, change it, and watch 3,000 matches play out from there on your phone. |
 | Your language | Commentary in English, Hinglish, Hindi and Marathi, on screen and spoken. |
@@ -51,7 +51,7 @@ npm run load -- http://one:8080,http://two:8080   the same, across two servers
 
 ## API
 
-`POST /api/auth/signup` · `POST /api/auth/login` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
+`POST /api/auth/signup` · `POST /api/auth/login` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
 
 - `over` counts from 1, so the first over of an innings is over 1, in balls and in predictions.
 - `simulate` takes `{"action":"ball","event":"six"}`. Events: `wicket`, `six`, `four`, `dot`, `wide`. Empty body bowls the next ball now.

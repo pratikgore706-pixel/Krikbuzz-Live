@@ -17,12 +17,19 @@ const PATHS: Record<string, ReactNode> = {
   card: <><rect x="4" y="4.5" width="16" height="15" rx="2" /><path d="M4 9.5h16M10 9.5v10" /></>,
   predict: <><path d="M4 19V12M10 19V5M16 19v-9M4 19h17" /></>,
   chat: <path d="M4.5 5h15v11h-8l-4.5 3.8V16h-2.5z" />,
-  ask: <><path d="M12 3.8a8 8 0 1 1-4 15L4 20l1.2-3.9A8 8 0 0 1 12 3.8z" /><path d="M9.7 9.8a2.3 2.3 0 1 1 3.3 2.1c-.7.35-1 .800-1 1.5M12 16v.1" /></>,
+  ask: <><path d="M12 3.8a8 8 0 1 1-4 15L4 20l1.2-3.9A8 8 0 0 1 12 3.8z" /><path d="M9.7 9.8a2.3 2.3 0 1 1 3.3 2.1c-.7.35-1 .8-1 1.5M12 16v.1" /></>,
   tunnel: <><path d="M4 20v-8a8 8 0 0 1 16 0v8M8 20v-7.5a4 4 0 0 1 8 0V20M3 20h18" /></>,
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4" /></>,
   replay: <><path d="M5 12a7 7 0 1 0 2.3-5.2L5 9" /><path d="M5 4.5V9h4.5" /></>,
   fork: <path d="M5 12h5c4 0 4-6 9-6M10 12c4 0 4 6 9 6M16.5 3.5 19.5 6l-3 2.5M16.5 15.5l3 2.5-3 2.5" />,
   shots: <><ellipse cx="12" cy="12" rx="8.5" ry="8.5" /><path d="M12 9 6.5 5.8M12 9l6.8-1.5M12 9l3.5 10.2M12 9l-5.5 8.5" /></>,
+  home: <path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9" />,
+  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.8a2.3 2.3 0 1 1 3.3 2.1c-.7.35-1 .8-1 1.5M12 16.4v.1" /></>,
+  share: <><path d="M12 14.5V4M8 7.5 12 3.5l4 4" /><path d="M7 11H5v9h14v-9h-2" /></>,
+  next: <path d="m9.5 5 7 7-7 7" />,
+  down: <path d="m6 9.5 6 6 6-6" />,
+  globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.3 3.6 8.5s-1 5.9-3.6 8.5c-2.6-2.6-3.6-5.3-3.6-8.5s1-5.9 3.6-8.5z" /></>,
+  out: <path d="M10 4.5H5v15h5M14.5 8l4 4-4 4M18 12H9.5" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
 };
 export const Icon = ({ name, size = 22 }: { name: string; size?: number }) => (
@@ -60,17 +67,17 @@ export function BallMark({ ball, big, enter }: { ball: Ball; big?: boolean; ente
   );
 }
 
-export function Dialog({ title, onClose, children, wide, clear }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; clear?: boolean }) {
+export function Dialog({ title, onClose, onBack, children, wide, clear, side }: { title: string; onClose: () => void; onBack?: () => void; children: ReactNode; wide?: boolean; clear?: boolean; side?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!, before = document.activeElement as HTMLElement | null;
     d.showModal();
-    return () => { d.close(); before?.focus?.(); };
+    return () => { d.close(); (before?.isConnected ? before : document.querySelector<HTMLElement>('.mine-btn'))?.focus?.({ preventScroll: true }); };
   }, []);
   return (
-    <dialog ref={ref} className={`sheet${wide ? ' wide' : ''}${clear ? ' clear' : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={`sheet${wide ? ' wide' : ''}${clear ? ' clear' : ''}${side ? ' drawer' : ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet-in">
-        <header><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>
+        <header>{onBack && <button className="icon" onClick={onBack} aria-label="Back to the menu"><Icon name="back" /></button>}<h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>
         {children}
       </div>
     </dialog>
@@ -100,10 +107,20 @@ export const Photo = ({ name, team, size = 40 }: { name: string; team: TeamCode;
     <svg viewBox="0 0 40 40" width={size} height={size} className="photo" aria-hidden="true" style={{ '--t': teamVar(team) } as CSSProperties}>
       <rect width="40" height="40" rx="12" className="p-bg" />
       <path d="M6 40c1-8.5 6.5-12 14-12s13 3.5 14 12z" fill="var(--t)" /><path d="M16.5 24h7v5.5a3.5 3.5 0 0 1-7 0z" fill={skin} />
-      <circle cx="20" cy="18.5" r="7.5" fill={skin} />{beard && <path d="M12.8 19.5c0 5 3.2 7.5 7.2 7.5s7.2-2.5 7.2-7.5c-1.5 2.5-4 3-7.2 3s-5.7-.500-7.2-3z" fill="#1d1512" />}
-      {playerInfo(name)?.role === 'spin' || n % 2 ? <path d="M12 16.5a8 8 0 0 1 16 0h4v2H12z" fill="var(--t)" /> : <path d="M12 17c-.500-6 3-9 8-9s8.5 3 8 9c-2-3-4.5-4-8-4s-6 1-8 4z" fill="#1d1512" />}
+      <circle cx="20" cy="18.5" r="7.5" fill={skin} />{beard && <path d="M12.8 19.5c0 5 3.2 7.5 7.2 7.5s7.2-2.5 7.2-7.5c-1.5 2.5-4 3-7.2 3s-5.7-.5-7.2-3z" fill="#1d1512" />}
+      {playerInfo(name)?.role === 'spin' || n % 2 ? <path d="M12 16.5a8 8 0 0 1 16 0h4v2H12z" fill="var(--t)" /> : <path d="M12 17c-.5-6 3-9 8-9s8.5 3 8 9c-2-3-4.5-4-8-4s-6 1-8 4z" fill="#1d1512" />}
     </svg>
   );
 };
 export const teamShort = (c: TeamCode) => TEAMS[c].city;
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** The mark: a red ball, seam up. */
+export const Logo = ({ size = 34 }: { size?: number }) => (
+  <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="logo"><circle cx="16" cy="16" r="15" fill="#c0202f" />
+    <g fill="none" stroke="#fff" strokeLinecap="round" transform="rotate(24 16 16)"><path d="M13.4 1.6v28.8M18.6 1.6v28.8" strokeWidth="1.3" /><path d="M13.4 5.5h-2.4M13.4 9.7h-2.4M13.4 13.9h-2.4M13.4 18.1h-2.4M13.4 22.3h-2.4M13.4 26.5h-2.4M18.6 5.5h2.4M18.6 9.7h2.4M18.6 13.9h2.4M18.6 18.1h2.4M18.6 22.3h2.4M18.6 26.5h2.4" strokeWidth="1.5" /></g></svg>
+);
+export const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+export const Avatar = ({ id, name, size = 38 }: { id: string; name: string; size?: number }) => (
+  <i className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.46, background: `oklch(0.5 0.15 ${hue(id)})` }}>{[...name.trim()][0]?.toUpperCase()}</i>
+);

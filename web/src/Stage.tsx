@@ -3,7 +3,7 @@ import { TEAMS } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
-import { get, onBall, onReplay, set, useStore } from './store';
+import { onBall, onReplay, playReplay, set, useStore } from './store';
 import { enterTunnel, leaveTunnel } from './live';
 import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
 
@@ -21,7 +21,7 @@ export function Stage() {
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, tab, shots, themePref, lostAt, stale } = useStore();
+  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale } = useStore();
   const inn = game?.current;
 
   useEffect(() => {
@@ -73,12 +73,10 @@ export function Stage() {
 
   const drag = useRef<{ x: number; a: number } | null>(null);
   const last = balls.at(-1);
-  const sc = inn && scoreOf(inn, game!.meta.overs);
-  const other = game?.innings.find((i) => i !== inn);
   const word = moment && (moment.ball.wicket ? { caught: 'Caught', bowled: 'Bowled', lbw: 'LBW', 'run out': 'Run out', stumped: 'Stumped' }[moment.ball.wicket.kind] : moment.ball.runsBat === 6 ? 'Six' : 'Four');
 
   return (
-    <section className={`stage ${conn === 'tunnel' ? 'dark' : ''} ${tab !== 'live' ? 'slim' : ''} ${moment ? 'loud' : ''}`} aria-label="The ground">
+    <section className={`stage ${conn === 'tunnel' ? 'dark' : ''} ${tab !== 'live' ? 'tucked' : ''} ${moment ? 'loud' : ''}`} aria-label="The ground">
       {mode !== 'flat' && (
         <canvas ref={canvas} aria-hidden="true"
           onPointerDown={(e) => { drag.current = { x: e.clientX, a: ground.current?.orbitAngle ?? 0 }; }}
@@ -90,25 +88,11 @@ export function Stage() {
 
       {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span></div>}
 
-      {inn && sc && (
-        <div className="score">
-          <div className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong></div>
-          <p className="runs" aria-label={`${sc.runs} for ${sc.wickets}`}>
-            <span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span>
-          </p>
-          <p className="under">
-            <b>{oversText(inn.legal)}</b> overs <span className="gap" /> {sc.need != null && !game!.result ? <><b>{sc.need}</b> needed off <b>{sc.ballsLeft}</b></> : game!.result ? <b>{game!.result.text}</b> : <>run rate <b>{sc.runRate.toFixed(2)}</b></>}
-          </p>
-          {other && <p className="other">{TEAMS[other.batting].name} {tally(other)}</p>}
-        </div>
-      )}
-
-      <div className="stage-tools">
-        <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: get().shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}>
-          <Icon name="shots" size={19} /> {shots ? 'Back to play' : 'Shot map'}
-        </button>
-        {conn === 'live' && !shots && <button className="glass" onClick={enterTunnel} title="Cut your own connection, then see how the app catches you up"><Icon name="tunnel" size={19} /> Cut my network</button>}
-      </div>
+      <p className="onair"><i className={`pulse ${conn}`} />{conn === 'live' ? <><b>Live</b>{viewers > 0 && ` ${viewers.toLocaleString('en-IN')} watching`}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
+      {last && mode === '3d' && <div className="stage-tools">
+        {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay last ball</button>}
+        <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>
+      </div>}
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
       {conn === 'tunnel' && <Tunnel since={lostAt!} />}
@@ -134,19 +118,30 @@ function Tunnel({ since }: { since: number }) {
   );
 }
 
-/** The boundary board under the ground: this over, ball by ball. */
-export function OverBoard() {
+/** The scoreboard under the ground. It says in words what each number is. */
+export function Scoreboard() {
   const { game, balls } = useStore();
   const inn = game?.current, shown = inn?.overs.at(-1) ?? game?.innings[0]?.overs.at(-1);
   if (!game || !inn) return null;
+  const sc = scoreOf(inn, game.meta.overs), other = game.innings.find((i) => i !== inn), end = game.result;
   const list = shown ? balls.filter((b) => shown.seqs.includes(b.seq)) : [];
   const left = Math.max(0, 6 - (shown?.legal ?? 0));
   return (
-    <section className="board" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
-      <p><b>Over {shown?.over ?? 1}</b><span>{shown ? `${shown.runs} run${shown.runs === 1 ? '' : 's'}` : ''}</span></p>
-      <div className="marks">
-        {list.map((b, i) => <BallMark key={b.seq} ball={b} enter={i === list.length - 1} />)}
-        {Array.from({ length: left }, (_, i) => <span key={`e${i}`} className="mark empty" aria-hidden="true" />)}
+    <section className="scoreboard" aria-label="Score">
+      <div className="side">
+        <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong>{!end && <span>batting</span>}</p>
+        <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span><small>{oversText(inn.legal)} overs</small></p>
+      </div>
+      <div className="state">
+        <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>
+        <p className="other">{other ? `${TEAMS[other.batting].name} made ${tally(other)}` : `${TEAMS[inn.bowling].name} bat next`}</p>
+      </div>
+      <div className="over" role="group" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
+        <p>{shown && !left ? `Over ${shown.over}, finished` : `This over`}{shown && <span>{shown.runs} run{shown.runs === 1 ? '' : 's'}</span>}</p>
+        <div className="marks">
+          {list.map((b, i) => <BallMark key={b.seq} ball={b} enter={i === list.length - 1} />)}
+          {Array.from({ length: left }, (_, i) => <span key={`e${i}`} className="mark empty" aria-hidden="true" />)}
+        </div>
       </div>
     </section>
   );

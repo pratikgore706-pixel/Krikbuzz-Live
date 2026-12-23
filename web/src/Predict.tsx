@@ -3,7 +3,9 @@ import { BUCKETS, type Bucket } from '@shared/types';
 import type { GameState } from '@shared/engine';
 import { TEAMS } from '@shared/teams';
 import { api } from './api';
-import { get, loadLeaders, set, toast, useStore, withUser, type Prediction } from './store';
+import { get, isWide, loadLeaders, set, toast, useStore, withUser, type Prediction } from './store';
+import { Icon } from './bits';
+import { Picks } from './Menu';
 
 const NAMES: Record<Bucket, string> = { '0-5': 'Quiet', '6-10': 'Steady', '11+': 'Big' };
 
@@ -17,7 +19,7 @@ export function openOver(g: GameState) {
   return inn.no === 1 ? { game, innings: 2, over: 1, left } : { game: game + 1, innings: 1, over: 1, left };
 }
 
-export function PredictCard({ compact }: { compact?: boolean }) {
+export function PredictCard() {
   const { game, mine, poll, conn, matchId } = useStore();
   const [busy, setBusy] = useState<Bucket | null>(null);
   const next = game && openOver(game);
@@ -43,7 +45,7 @@ export function PredictCard({ compact }: { compact?: boolean }) {
   });
 
   return (
-    <section className={`predict ${compact ? 'compact' : ''}`} aria-label={`Predict over ${next.over}`}>
+    <section className="predict" aria-label={`Predict over ${next.over}`}>
       <div className="q">
         <h2>How many runs in over {next.over}?</h2>
         <p>{pick ? 'Locked in. Points arrive when the over ends.' : next.left > 0 ? `${next.left} ball${next.left > 1 ? 's' : ''} left to decide` : 'Locks on the very next ball'}</p>
@@ -64,17 +66,33 @@ export function PredictCard({ compact }: { compact?: boolean }) {
   );
 }
 
-export function PredictTab({ bare }: { bare?: boolean }) {
-  const { mine, leaders, user, game } = useStore();
+/** One line on the match screen that leads to the prediction, so the match stays the main thing. */
+export function PredictNudge() {
+  const { game, mine } = useStore();
+  const next = game && openOver(game);
+  if (!game || !next) return null;
+  const pick = mine.find((p) => p.game === next.game && p.innings === next.innings && p.over === next.over);
+  return (
+    <button className="nudge" onClick={() => { set({ tab: 'predict' }); if (!isWide()) scrollTo(0, 0); }}>
+      <Icon name="predict" size={24} />
+      <span><b>{pick ? `You said ${pick.bucket.replace('-', ' to ').replace('11+', '11 or more')} runs in over ${next.over}` : `How many runs in over ${next.over}?`}</b>
+        <small>{pick ? 'Points arrive when the over ends' : next.left > 0 ? `Predict it and earn points. ${next.left} ball${next.left > 1 ? 's' : ''} left to decide` : 'Predict it now. It locks on the next ball'}</small></span>
+      <Icon name="next" size={18} />
+    </button>
+  );
+}
+
+export function PredictTab() {
+  const { mine, leaders, user } = useStore();
   useEffect(() => { void loadLeaders(); }, []);
   const total = mine.reduce((n, p) => n + (p.points ?? 0), 0);
-  const gone = (p: Prediction) => p.points == null && game && (p.game < game.meta.game || (p.game === game.meta.game && (p.innings < game.current.no || !!game.result)));
   return (
     <div className="predict-tab">
-      {!bare && <PredictCard />}
-      <p className="rules">10 points for the right box, 3 for the one next to it. One pick per over, and it cannot be changed.</p>
+      <header className="panel-head"><h2>Predict the next over</h2><p>Pick how many runs you think will come. Right earns 10 points, one box away earns 3. One pick per over, and it cannot be changed.</p></header>
+      <PredictCard />
+      {user && mine.length > 0 && <section className="mine"><h2>Your picks <small>{total} points</small></h2><Picks list={mine.slice(0, 5)} /></section>}
       <section className="leaders">
-        {!bare && <h2>Leaderboard</h2>}
+        <h2>Leaderboard</h2>
         {!leaders ? <div className="skel lines" aria-label="Loading leaderboard" /> : !leaders.length ? <p className="empty">Nobody has predicted yet. Call the next over and take first place.</p> : (
           <ol>{leaders.slice(0, 20).map((l) => (
             <li key={l.userId} className={`${l.userId === user?.id ? 'me' : ''} ${l.rank === 1 && l.points > 0 ? 'first' : ''}`}>
@@ -83,17 +101,6 @@ export function PredictTab({ bare }: { bare?: boolean }) {
           ))}</ol>
         )}
       </section>
-      {user && mine.length > 0 && (
-        <section className="mine">
-          <h2>Your picks <small>{total} points</small></h2>
-          <ul>{mine.slice(0, 12).map((p) => (
-            <li key={p.id}>
-              <span>Over {p.over}, innings {p.innings}</span><span className="bk">{p.bucket.replace('-', '–')}</span>
-              <span className={`pt p${p.points ?? ''}`}>{p.points != null ? `${p.overRuns} runs, +${p.points}` : gone(p) ? 'Not bowled' : 'Waiting'}</span>
-            </li>
-          ))}</ul>
-        </section>
-      )}
     </div>
   );
 }

@@ -8,6 +8,8 @@ import type { Ball } from '@shared/types';
 
 export interface GroundTeams { batting: string; bowling: string; home: string; away: string }
 export type View = 'live' | 'shots';
+/** A camera position chosen by the page. `follow` is how far the camera turns with the ball. */
+export interface Pose { pos: [number, number, number]; look: [number, number, number]; fov: number; follow: number }
 
 const BAT_Z = -9.4, BOWL_Z = 9.4;
 const ROPE = 67;
@@ -79,6 +81,8 @@ export class Ground {
   private leftHanded = false;
   private view: View = 'live';
   private orbit = { a: 0, goal: 0 };
+  private pose: Pose | null = null;
+  private shift = { x: 0, y: 0, gx: 0, gy: 0 };
   private look = V(0, 0, -8);
   private pos = V(0, 40, 100);
   private shake = 0;
@@ -473,6 +477,10 @@ export class Ground {
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
   setView(v: View) { this.view = v; this.shotGroup.visible = v === 'shots'; this.roof.visible = v === 'live'; }
+  /** Puts the camera somewhere particular, or hands it back to the broadcast view with null. */
+  setPose(p: Pose | null) { this.pose = p; }
+  /** Slides the picture so its middle sits beside a panel, not behind it. Fractions of the canvas. */
+  setShift(x: number, y: number) { this.shift.gx = x; this.shift.gy = y; }
   setOrbit(a: number) { this.orbit.goal = clamp(a, -1.1, 1.1); }
   get orbitAngle() { return this.orbit.goal; }
   setVisible(v: boolean) {
@@ -500,12 +508,12 @@ export class Ground {
     if (left !== this.leftHanded) { this.setField(left); this.resetBatters(); }
     this.begin(b, speed);
   }
-  playMany(balls: Ball[], leftOf: (b: Ball) => boolean) {
+  playMany(balls: Ball[], leftOf: (b: Ball) => boolean, speed = 1.5) {
     if (this.still) return;
     this.replaying = true;
     this.queue = [...balls];
     const first = this.queue.shift();
-    if (first) { this.setField(leftOf(first)); this.begin(first, 1.5); }
+    if (first) { this.setField(leftOf(first)); this.begin(first, speed); }
   }
 
   // ---------- acting out a ball ----------
@@ -676,7 +684,17 @@ export class Ground {
     const tall = this.aspect < 1.05, p = this.play;
     this.cam.fov = tall ? lerp(56, 44, clamp((this.aspect - 0.6) / 0.45, 0, 1)) : this.aspect > 2.2 ? 31 : 36;
     let pos: THREE.Vector3, look: THREE.Vector3;
-    if (this.view === 'shots') {
+    if (this.pose) {
+      this.orbit.a = lerp(this.orbit.a, this.orbit.goal, 1 - Math.exp(-dt * 5));
+      const o = this.pose, a = this.orbit.a + (this.still ? 0 : Math.sin(time * 0.15) * 0.04), c = Math.cos(a), s = Math.sin(a);
+      // A tall screen sees a narrow slice, so stand further back.
+      const k = tall ? 1.18 : 1;
+      look = V(...o.look);
+      pos = V(...o.pos).sub(look).multiplyScalar(k);
+      pos.set(pos.x * c + pos.z * s, pos.y, pos.z * c - pos.x * s).add(look);
+      this.cam.fov = o.fov * (tall ? 1.25 : 1);
+      if (p?.path && p.t > 0.4 && o.follow) look.lerp(this.ball.position, o.follow * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))));
+    } else if (this.view === 'shots') {
       const h = tall ? 150 / Math.max(0.75, this.aspect) : 172;
       pos = V(0, h, 46);
       look = V(0, 0, tall ? 6 : 4);
@@ -700,6 +718,11 @@ export class Ground {
     this.cam.position.copy(this.pos);
     if (this.shake) this.cam.position.add(V((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake, 0));
     this.cam.lookAt(this.look);
+    const h = this.shift, q = this.still ? 1 : 1 - Math.exp(-dt * 4);
+    h.x = lerp(h.x, h.gx, q);
+    h.y = lerp(h.y, h.gy, q);
+    if (h.gx || h.gy || Math.abs(h.x) + Math.abs(h.y) > 0.002) this.cam.setViewOffset(1000 * this.aspect, 1000, h.x * 1000 * this.aspect, h.y * 1000, 1000 * this.aspect, 1000);
+    else if (this.cam.view) this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
   }
 

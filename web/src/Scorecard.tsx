@@ -4,9 +4,10 @@ import { dismissal, oversText, rate, type Innings, tally } from '@shared/engine'
 import type { Ball } from '@shared/types';
 import { openSheet, useStore } from './store';
 import { Crest, teamVar } from './bits';
+import { Facts, SummaryCard } from './LiveTab';
 
 export function CardTab() {
-  const { game } = useStore();
+  const { game, summaries } = useStore();
   const [pick, setPick] = useState<number | null>(null);
   if (!game) return null;
   const inn = game.innings[(pick ?? game.current.no) - 1] ?? game.current;
@@ -18,7 +19,9 @@ export function CardTab() {
           {game.innings.map((i) => <button key={i.no} aria-pressed={i === inn} onClick={() => setPick(i.no)}><Crest code={i.batting} size={20} /> {TEAMS[i.batting].city} {tally(i)}</button>)}
         </div>
       )}
+      {inn === game.current && <Facts inn={inn} />}
       <Charts />
+      {summaries.filter((s) => s.innings === inn.no).map((s) => <SummaryCard key={s.innings} s={s} />)}
       <section>
         <h2>{TEAMS[inn.batting].name} <small>{tally(inn)} in {oversText(inn.legal)} overs</small></h2>
         <div className="scroll"><table>

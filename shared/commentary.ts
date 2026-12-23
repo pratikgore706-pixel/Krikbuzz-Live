@@ -132,7 +132,8 @@ export function templateLine(b: Line, lang: Lang = 'en'): string {
     s: b.shot?.name ?? '', r: String(b.shot?.distance ?? ''), n: String(b.extras),
     z: b.shot ? ZONES[zoneOf(b.shot.angle, left)][lang] : '',
   };
-  return line.replace(/\{(\w)\}/g, (_, k: string) => fill[k] ?? '');
+  // A line can open with a place name, which is kept in small letters for use mid-sentence.
+  return line.replace(/\{(\w)\}/g, (_, k: string) => fill[k] ?? '').replace(/^[a-z]/, (c) => c.toUpperCase());
 }
 
 /** The line to show for a ball in the fan's language. */

@@ -6,22 +6,45 @@ import { oversText, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { openSheet, playReplay, set, useStore, type Summary } from './store';
 import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
-import { PredictCard } from './Predict';
+import { PredictNudge } from './Predict';
+import { markToured, toured } from './Tour';
 
-export function LiveTab() {
+export function LiveTab({ wide }: { wide: boolean }) {
   const { game, summaries } = useStore();
   if (!game) return null;
-  const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
+  // The innings story matters at the break and at the end. After that it waits in the scorecard.
+  const story = game.result ? summaries : game.current.no === 2 && game.current.legal < 6 ? summaries.filter((s) => s.innings === 1) : [];
   return (
     <div className="live">
-      <div className="only-narrow"><PredictCard compact /></div>
-      <Crease inn={inn} />
-      <WinBar />
-      <Facts inn={inn} />
-      {[...summaries].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
+      <Welcome />
+      <PredictNudge />
+      {!wide && <Now />}
+      {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
       <Feed />
     </div>
   );
+}
+
+/** Shown once, to someone who has not been here before. */
+function Welcome() {
+  const [show, setShow] = useState(!toured());
+  const tour = useStore((s) => s.tour);
+  if (!show || tour != null) return null;
+  return (
+    <section className="welcome" aria-label="New here?">
+      <p><b>New here?</b> Take a 20 second look at what is where.</p>
+      <button className="chip" onClick={() => { setShow(false); set({ tour: 0 }); }}>Show me around</button>
+      <button className="icon" aria-label="No thanks" onClick={() => { markToured(); setShow(false); }}><Icon name="close" size={18} /></button>
+    </section>
+  );
+}
+
+/** Who is batting, who is bowling, and who is likely to win. */
+export function Now() {
+  const { game } = useStore();
+  if (!game) return null;
+  const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
+  return <div className="now"><Crease inn={inn} /><WinBar /></div>;
 }
 
 function Crease({ inn }: { inn: Innings }) {
@@ -31,20 +54,22 @@ function Crease({ inn }: { inn: Innings }) {
   const bowler = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
   return (
     <section className="crease" aria-label="Batting and bowling now">
-      {pair.map((b) => (
-        <button key={b.name} className={`who ${b.name === inn.striker ? 'facing' : ''}`} onClick={() => openSheet({ kind: 'player', name: b.name })}>
-          <Photo name={b.name} team={inn.batting} />
-          <span className="n">{surname(b.name)}{b.name === inn.striker && <em>on strike</em>}</span>
-          <span className="v"><b>{b.runs}</b> ({b.balls})</span>
+      <div><h2>Batting now</h2>
+        {pair.map((b) => (
+          <button key={b.name} className={`who ${b.name === inn.striker ? 'facing' : ''}`} onClick={() => openSheet({ kind: 'player', name: b.name })}>
+            <Photo name={b.name} team={inn.batting} size={38} />
+            <span className="n">{surname(b.name)}{b.name === inn.striker && <small>facing now</small>}</span>
+            <span className="v"><b>{b.runs}</b> run{b.runs === 1 ? '' : 's'}<small>from {b.balls} ball{b.balls === 1 ? '' : 's'}</small></span>
+          </button>
+        ))}
+      </div>
+      {bowler && <div><h2>Bowling now</h2>
+        <button className="who" onClick={() => openSheet({ kind: 'player', name: bowler.name })}>
+          <Photo name={bowler.name} team={inn.bowling} size={38} />
+          <span className="n">{surname(bowler.name)}<small>{oversText(bowler.legal)} overs so far</small></span>
+          <span className="v"><b>{bowler.wickets}</b> wicket{bowler.wickets === 1 ? '' : 's'}<small>for {bowler.runs} run{bowler.runs === 1 ? '' : 's'}</small></span>
         </button>
-      ))}
-      {bowler && (
-        <button className="who bowl" onClick={() => openSheet({ kind: 'player', name: bowler.name })}>
-          <Photo name={bowler.name} team={inn.bowling} />
-          <span className="n">{surname(bowler.name)}<em>bowling</em></span>
-          <span className="v"><b>{bowler.wickets}/{bowler.runs}</b> ({oversText(bowler.legal)})</span>
-        </button>
-      )}
+      </div>}
     </section>
   );
 }
@@ -57,14 +82,15 @@ function WinBar() {
   const x = chance[a!] ?? 50;
   return (
     <section className="win" aria-label={`Chance of winning: ${TEAMS[a!].name} ${x}%, ${TEAMS[b!].name} ${100 - x}%`}>
-      <div className="lab"><span>{TEAMS[a!].city} <b>{x}%</b></span><small>chance of winning</small><span><b>{100 - x}%</b> {TEAMS[b!].city}</span></div>
+      <h2>{game.result ? 'How it finished' : 'Who is likely to win'}</h2>
+      <div className="lab"><span>{TEAMS[a!].city} <b>{x}%</b></span><span><b>{100 - x}%</b> {TEAMS[b!].city}</span></div>
       <div className="bar"><i style={{ width: `${x}%`, background: teamVar(a!) }} /><i style={{ width: `${100 - x}%`, background: teamVar(b!) }} /></div>
     </section>
   );
 }
 
 /** The four numbers a fan looks for next. Each one opens the balls it was counted from. */
-function Facts({ inn }: { inn: Innings }) {
+export function Facts({ inn }: { inn: Innings }) {
   const { balls, game } = useStore();
   if (!game || !inn.legal || inn.done) return null;
   const sc = scoreOf(inn, game.meta.overs), all = balls.filter((b) => b.game === game.meta.game && b.innings === inn.no), out = inn.fow.at(-1);
@@ -80,13 +106,13 @@ function Facts({ inn }: { inn: Innings }) {
       : { k: 'At this rate', v: `${Math.round((inn.runs / inn.legal) * game.meta.overs * 6)}`, s: `after ${game.meta.overs} overs`, seqs: all, how: 'Runs so far, stretched over the full innings. It is a guide, not a forecast.' },
   ];
   return (
-    <section className="facts" aria-label="Match facts">
+    <section aria-label="Key numbers"><h2>Key numbers</h2><div className="facts">
       {items.map((x) => <button key={x.k} disabled={!x.seqs.length} onClick={() => openSheet({ kind: 'proof', title: x.k, value: x.v, how: x.how, seqs: x.seqs.map((b) => b.seq) })}><small>{x.k}</small><b>{x.v}</b><small>{x.s}</small></button>)}
-    </section>
+    </div></section>
   );
 }
 
-function SummaryCard({ s }: { s: Summary }) {
+export function SummaryCard({ s }: { s: Summary }) {
   const show = (seqs: number[], title: string) => openSheet({ kind: 'proof', title, seqs, how: 'These are the balls behind this highlight.' });
   return (
     <section className="summary">
@@ -115,6 +141,7 @@ export function Feed() {
           <button aria-pressed={key} onClick={() => setKey(true)}>Big moments</button>
         </div>
       </div>
+      {list.length > 0 && <p className="hint">Tap any ball to watch it again, or to ask what if.</p>}
       {!list.length && <p className="empty">{key ? 'No boundary or wicket yet. They will show up here.' : 'The first ball is on its way.'}</p>}
       <p className="sr" aria-live="polite">{balls.length > 0 && KEY(balls.at(-1)!) ? lineFor(balls.at(-1)!, lang) : ''}</p>
       <ul lang={lang === 'hinglish' ? 'hi-Latn' : lang}>
@@ -145,6 +172,7 @@ const Row = memo(function Row({ b, lang, open, fresh, toggle }: { b: Ball; lang:
         <span className="no">{b.over - 1}.{b.ball}</span>
         <BallMark ball={b} />
         <span className="say">{lineFor(b, lang)}</span>
+        <Icon name="down" size={18} />
       </button>
       {open && (
         <div className="more">

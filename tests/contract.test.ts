@@ -35,6 +35,20 @@ afterAll(() => server.stop());
 
 describe('health and auth', () => {
   it('is healthy', async () => expect((await call('/api/health')).body).toEqual({ status: 'ok' }));
+  it('lets a fan change their name, with the chat rules, and shows their record', async () => {
+    const token = await fan();
+    expect((await call('/api/auth/me', { name: 'New name' }, undefined, 'PATCH')).status).toBe(401);
+    expect((await call('/api/auth/me', { name: 'ch*tiya' }, token, 'PATCH')).status).toBe(400);
+    expect((await call('/api/auth/me', { name: ' ' }, token, 'PATCH')).status).toBe(400);
+    const said = await call('/api/matches/demo/chat', { text: 'What a shot' }, token);
+    const r = await call('/api/auth/me', { name: 'Asha R' }, token, 'PATCH');
+    expect(r.body.user.name).toBe('Asha R');
+    expect((await call('/api/auth/me', undefined, token)).body.user.name).toBe('Asha R');
+    expect((await call('/api/matches/demo/chat')).body.messages.find((m: any) => m.id === said.body.message.id).name).toBe('Asha R');
+    expect((await call('/api/auth/me/record')).status).toBe(401);
+    expect((await call('/api/auth/me/record', undefined, token)).body).toEqual({ predictions: 0, points: 0, correct: 0, recent: [] });
+    expect((await call('/api/auth/signup', { email: `rude.${run}@test.in`, password: 'secret123', name: 'madarch0d' })).status).toBe(400);
+  });
   it('signs up, logs in and never returns the password', async () => {
     const up = await call('/api/auth/signup', { email: `Asha.${run}@Test.in`, password: 'secret123', name: 'Asha' });
     expect(up.status).toBe(201);

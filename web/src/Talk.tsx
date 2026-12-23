@@ -2,10 +2,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from './api';
 import { addChat, askMatch, get, loadChat, openSheet, set, toast, useStore, withUser, type Fact, type QA } from './store';
-import { Icon, clock } from './bits';
+import { Avatar, Icon, clock } from './bits';
 import { canListen, hush, listen, speak } from './voice';
-
-const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 
 export function ChatTab() {
   const { chat, chatState, user, viewers, conn } = useStore();
@@ -32,6 +30,7 @@ export function ChatTab() {
   };
   return (
     <div className="talk">
+      <header className="panel-head"><h2>Fan chat</h2><p>Everyone watching this match can read and reply.</p></header>
       <div className="log" ref={box} role="log" aria-label="Fan chat" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
         {chatState === 'loading' && <div className="skel lines" aria-label="Loading chat" />}
         {chatState === 'error' && <p className="empty">Chat could not load. <button className="link" onClick={loadChat}>Try again</button></p>}
@@ -40,7 +39,7 @@ export function ChatTab() {
           const mine = m.userId === user?.id, joined = chat[i - 1]?.userId === m.userId && m.ts - chat[i - 1]!.ts < 120_000;
           return (
             <div key={m.id} className={`msg ${mine ? 'mine' : ''} ${joined ? 'joined' : ''}`}>
-              {!joined && !mine && <p className="by"><i style={{ background: `oklch(0.62 0.15 ${hue(m.userId)})` }} aria-hidden="true">{m.name[0]!.toUpperCase()}</i>{m.name}<time>{clock(m.ts)}</time></p>}
+              {!joined && !mine && <p className="by"><Avatar id={m.userId} name={m.name} size={24} />{m.name}<time>{clock(m.ts)}</time></p>}
               <p className="tx">{m.text}</p>
             </div>
           );
@@ -55,14 +54,14 @@ export function ChatTab() {
   );
 }
 
-const IDEAS = ['Who is the top scorer?', 'What is the biggest partnership?', 'Who hit the first six?', 'How many runs in the last 5 overs?', 'Who is likely to win?', 'Sabse zyada run kisne banaye?'];
+const IDEAS = ['Who is the top scorer?', 'Who is likely to win?', 'How many runs in the last 5 overs?', 'Who hit the first six?', 'Sabse zyada run kisne banaye?'];
 
 export function AskTab() {
   const { qa, lang, voice, conn } = useStore();
   const [text, setText] = useState('');
   const [hearing, setHearing] = useState(false);
   const stop = useRef<(() => void) | null>(null), box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [qa]);
+  useEffect(() => { if (qa.length) box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [qa]);
   useEffect(() => () => stop.current?.(), []);
   const go = async (q: string, aloud = false) => {
     const t = q.trim();
@@ -90,8 +89,8 @@ export function AskTab() {
       <div className="log" ref={box} role="log" aria-label="Questions and answers" tabIndex={0}>
         {!qa.length && (
           <div className="intro">
-            <h2>Ask the match anything it knows</h2>
-            <p>Every answer is counted from the balls bowled. Tap a number in an answer to see exactly which balls it came from.</p>
+            <h2>Ask about this match</h2>
+            <p>Type a question, or say it. Tap any number in the answer to see the balls it was counted from.</p>
             <ul className="starters">{IDEAS.map((q) => <li key={q}><button onClick={() => go(q)}>{q}<Icon name="send" size={16} /></button></li>)}</ul>
           </div>
         )}

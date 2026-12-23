@@ -56,6 +56,12 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
       if (!rows.length) throw new HttpError(409, 'email_taken', 'This email already has an account. Log in instead.');
       return { token: await token(user), user };
     },
+    async rename(user: User, name: string) {
+      await db.query('UPDATE users SET name = $2 WHERE id = $1', [user.id, name]);
+      // Old messages carry the name they were sent under, so they follow the change too.
+      await db.query('UPDATE chat SET name = $2 WHERE user_id = $1', [user.id, name]);
+      return { ...user, name };
+    },
     async login(email: string, password: string) {
       const row = (await db.query<User & { password_hash: string }>('SELECT * FROM users WHERE email = $1', [email]))[0];
       const ok = await checkPassword(password, row?.password_hash ?? decoy);
