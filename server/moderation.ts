@@ -8,7 +8,8 @@
 import type { Llm } from './llm.ts';
 
 /** Cyrillic, Greek and other letters that look Latin. */
-const LOOKALIKE: Record<string, string> = { а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', і: 'i', ѕ: 's', м: 'm', н: 'h', к: 'k', т: 't', в: 'b', ԁ: 'd', ո: 'n', ս: 'u', α: 'a', ο: 'o', υ: 'u', ν: 'v', ι: 'i', κ: 'k', ε: 'e', ı: 'i', ø: 'o', ß: 'ss' };
+const LOOKALIKE: Record<string, string> = { '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0455': 's', '\u043c': 'm', '\u043d': 'h', '\u043a': 'k', '\u0442': 't', '\u0432': 'b', '\u0501': 'd', '\u0578': 'n', '\u057d': 'u', '\u03b1': 'a', '\u03bf': 'o', '\u03c5': 'u', '\u03bd': 'v', '\u03b9': 'i', '\u03ba': 'k', '\u03b5': 'e', '\u0131': 'i', '\u00f8': 'o', '\u00df': 'ss' };
+const LOOKALIKES = new RegExp(`[${Object.keys(LOOKALIKE).join('')}]`, 'g');
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i', '+': 't' };
 
 // Whole words only, so "class", "Scunthorpe" and "chutney" are safe.
@@ -52,7 +53,7 @@ const LINK = /https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(com|net|org|xyz|ly|shop|link|cl
 const PHONE = /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
 
 export function normalise(text: string, one: 'i' | 'l' = 'i') {
-  return text.normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u2060\ufeff\u00ad]/g, '').normalize('NFC').toLowerCase().replace(/[а-яіѕԁոսαουνικεıøß]/g, (c) => LOOKALIKE[c] ?? c)
+  return text.normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u2060\ufeff\u00ad]/g, '').normalize('NFC').toLowerCase().replace(LOOKALIKES, (c) => LOOKALIKE[c] ?? c)
     .replace(/[0134578@$!+](?=\p{L})|(?<=\p{L})[0134578@$!+]+(?=\p{L}|$|\s)/gu, (m) => [...m].map((c) => (one === 'l' && (c === '1' || c === '!') ? 'l' : LEET[c] ?? c)).join(''));
 }
 
