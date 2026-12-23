@@ -72,7 +72,7 @@ button.glass:not(.icon) { display: inline-flex; align-items: center; gap: 7px; h
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 62%; background: linear-gradient(transparent, rgba(5, 28, 22, .18) 45%, rgba(4, 20, 24, .68)); pointer-events: none; }
 .stage > .score { position: absolute; z-index: 3; left: 16px; bottom: 12px; color: #fff; pointer-events: none; max-width: calc(100% - 32px); }
-.team { display: flex; align-items: center; gap: 9px; font-size: 17px; }
+.team { display: flex; align-items: center; gap: 9px; font-size: 17px; width: max-content; margin: 0 0 4px -5px; padding: 4px 13px 4px 5px; border-radius: 12px; background: rgba(4, 20, 34, .66); }
 .team strong { font-weight: 660; font-stretch: 88%; }
 .runs { font-size: clamp(74px, 23vw, 104px); font-weight: 800; font-stretch: 118%; line-height: .86; letter-spacing: -.045em; margin: 7px 0 3px -4px; display: flex; align-items: baseline; }
 .runs i { font-style: normal; font-weight: 300; opacity: .75; margin: 0 .03em; font-stretch: 75%; }

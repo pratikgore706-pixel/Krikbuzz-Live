@@ -88,7 +88,7 @@ export function inningsHighlights(inn: Innings, balls: Ball[]): { headline: stri
   return {
     headline: `${TEAMS[inn.batting].name} ${inn.wickets === 10 ? 'were all out for' : 'made'} ${inn.runs}${inn.wickets === 10 ? '' : `/${inn.wickets}`}`,
     highlights: [
-      { kind: 'bat', text: `${bat.name} led the batting with ${bat.runs} off ${bat.balls} balls, with ${bat.fours} fours and ${bat.sixes} sixes.`, seqs: mine.filter((b) => b.striker === bat.name && b.extraType !== 'wide').map((b) => b.seq) },
+      { kind: 'bat', text: `${bat.name} led the batting with ${bat.runs} off ${bat.balls} balls, with ${bat.fours} four${bat.fours === 1 ? '' : 's'} and ${bat.sixes} six${bat.sixes === 1 ? '' : 'es'}.`, seqs: mine.filter((b) => b.striker === bat.name && b.extraType !== 'wide').map((b) => b.seq) },
       { kind: 'bowl', text: `${bowl.name} was the pick of the bowlers with ${bowl.wickets}/${bowl.runs} in ${ov} overs.`, seqs: mine.filter((b) => b.bowler === bowl.name).map((b) => b.seq) },
       { kind: 'over', text: `Over ${over.over} from ${over.bowler} was the biggest of the innings, going for ${over.runs} runs.`, seqs: over.seqs },
     ],

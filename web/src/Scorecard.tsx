@@ -41,7 +41,7 @@ export function CardTab() {
         <div className="scroll"><table>
           <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th><abbr title="Runs per over">Econ</abbr></th></tr></thead>
           <tbody>{inn.bowlers.map((b) => (
-            <tr key={b.name}><th scope="row"><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{b.dots} dot balls</small></th><td>{oversText(b.legal)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{rate(b.runs, b.legal).toFixed(1)}</td></tr>
+            <tr key={b.name}><th scope="row"><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{b.dots} dot ball{b.dots === 1 ? '' : 's'}</small></th><td>{oversText(b.legal)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{rate(b.runs, b.legal).toFixed(1)}</td></tr>
           ))}</tbody>
         </table></div>
       </section>}

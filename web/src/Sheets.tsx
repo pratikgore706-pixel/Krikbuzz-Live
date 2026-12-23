@@ -140,13 +140,13 @@ function Player({ name, close }: { name: string; close: () => void }) {
     <Dialog title={name} onClose={close}>
       <div className="pl"><Photo name={name} team={team} size={64} /><p>{role}, {p.hand === 'L' ? 'left' : 'right'}-handed<br />{TEAMS[team].name}</p></div>
       {bat && <>
-        <p className="big"><b>{bat.runs}</b> off {bat.balls}<small>{bat.fours} fours, {bat.sixes} sixes</small></p>
+        <p className="big"><b>{bat.runs}</b> off {bat.balls}<small>{bat.fours} four{bat.fours === 1 ? '' : 's'}, {bat.sixes} six{bat.sixes === 1 ? '' : 'es'}</small></p>
         <GroundMap balls={faced} label={`Where ${name} scored`} />
         <p className="legend"><span><i className="k-run" />Runs</span><span><i className="k-four" />Four</span><span><i className="k-six" />Six</span><span><i className="k-out" />Out</span></p>
         <div className="marks wrap">{faced.map((b) => <BallMark key={b.seq} ball={b} />)}</div>
       </>}
       {bowl && <>
-        <p className="big"><b>{bowl.wickets}/{bowl.runs}</b><small>{bowl.dots} dot balls from {bowl.legal}</small></p>
+        <p className="big"><b>{bowl.wickets}/{bowl.runs}</b><small>{bowl.dots} dot ball{bowl.dots === 1 ? '' : 's'} from {bowl.legal}</small></p>
         <div className="marks wrap">{bowled.map((b) => <BallMark key={b.seq} ball={b} />)}</div>
       </>}
       {!bat && !bowl && <p className="empty">Has not batted or bowled in this match yet.</p>}
