@@ -1,10 +1,14 @@
+import { networkInterfaces } from 'node:os';
+
 const env = process.env;
+const hasIPv6 = Object.values(networkInterfaces()).some((list) => list?.some((i) => i.family === 'IPv6'));
 const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) ? Number(v) : d);
 try { process.loadEnvFile?.('.env'); } catch { /* no .env file is fine */ }
 
 export const config = {
   port: num(env.PORT, 8080),
-  host: env.HOST || '0.0.0.0',
+  /** Windows tries IPv6 first for "localhost" and can lose 2 seconds if only IPv4 answers. "::" serves both. */
+  host: env.HOST || (hasIPv6 ? '::' : '0.0.0.0'),
   databaseUrl: env.DATABASE_URL || '',
   /** Folder for the built-in database when DATABASE_URL is not set. "memory" keeps nothing. */
   dataDir: env.DATA_DIR || '.data/pg',
