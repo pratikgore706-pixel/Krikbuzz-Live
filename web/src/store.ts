@@ -1,0 +1,200 @@
+import { create } from 'zustand';
+import { applyDelivery, replay, type GameState } from '@shared/engine';
+import { storyOf, type Story, type StoryLine } from '@shared/story';
+import type { Ball, Bucket, Commentary, GameMeta, Lang } from '@shared/types';
+import { api, hasToken, setToken } from './api';
+
+export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
+export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
+export interface Prediction { id: string; game: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns?: number | null }
+export interface Leader { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
+export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
+export interface Fact { value: string; label: string; seqs: number[] }
+export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string }
+export type Tab = 'live' | 'card' | 'predict' | 'chat' | 'ask';
+export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel';
+export type ThemePref = 'auto' | 'day' | 'night';
+export type Sheet =
+  | { kind: 'login'; why?: string; then?: () => void } | { kind: 'settings' } | { kind: 'director' }
+  | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
+export interface CatchUp { story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
+
+interface State {
+  matchId: string;
+  status: 'loading' | 'ready' | 'error' | 'waiting';
+  error: string | null;
+  stale: number | null;
+  meta: GameMeta | null;
+  game: GameState | null;
+  balls: Ball[];
+  lastSeq: number;
+  summaries: Summary[];
+  conn: Conn;
+  lostAt: number | null;
+  viewers: number;
+  catchUp: CatchUp | null;
+  tab: Tab;
+  sheet: Sheet | null;
+  toast: { id: number; text: string; tone?: 'good' | 'bad' } | null;
+  user: User | null;
+  chat: ChatMsg[];
+  chatState: 'idle' | 'loading' | 'ready' | 'error';
+  unread: number;
+  poll: { key: string; counts: Record<Bucket, number> } | null;
+  mine: Prediction[];
+  leaders: Leader[] | null;
+  qa: QA[];
+  lang: Lang;
+  themePref: ThemePref;
+  sound: boolean;
+  voice: boolean;
+  shots: { seqs: number[] | null; label: string } | null;
+}
+const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
+
+export const useStore = create<State>(() => ({
+  matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, summaries: [],
+  conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, toast: null, user: null,
+  chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
+  lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
+}));
+export const set = useStore.setState;
+export const get = useStore.getState;
+
+let toastId = 0;
+export const toast = (text: string, tone?: 'good' | 'bad') => {
+  const id = ++toastId;
+  set({ toast: { id, text, tone } });
+  setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
+};
+export const openSheet = (sheet: Sheet | null) => set({ sheet });
+export const remember = (k: 'lang' | 'theme', v: string) => localStorage.setItem(`kb.${k}`, v);
+
+/** Things that want to know about each ball as it lands: the 3D ground, sound and speech. */
+type BallListener = (b: Ball, live: boolean) => void;
+const listeners = new Set<BallListener>();
+export const onBall = (l: BallListener) => { listeners.add(l); return () => void listeners.delete(l); };
+export type ReplayListener = (balls: Ball[]) => void;
+const replayers = new Set<ReplayListener>();
+export const onReplay = (l: ReplayListener) => { replayers.add(l); return () => void replayers.delete(l); };
+export const playReplay = (balls: Ball[]) => replayers.forEach((l) => l(balls));
+
+// ---------- match data ----------
+interface Snapshot { match: { id: string; status: string; lastSeq: number; viewers: number }; meta: GameMeta | null; balls: Ball[]; summaries: Summary[] }
+const snapKey = (id: string) => `kb.snap.${id}`;
+
+export async function loadMatch(matchId: string) {
+  if (get().matchId !== matchId || get().status === 'error') set({ matchId, status: 'loading', error: null, balls: [], game: null, meta: null });
+  let snap: Snapshot;
+  let stale: number | null = null;
+  try {
+    snap = await api<Snapshot>(`/matches/${encodeURIComponent(matchId)}`);
+    // The service worker may answer from its cache while offline.
+    if (!navigator.onLine) stale = snap.balls.at(-1)?.ts ?? Date.now();
+  } catch (e: any) {
+    const kept = localStorage.getItem(snapKey(matchId));
+    if (e.status || !kept) { set({ status: 'error', error: e.status === 404 ? 'no_match' : e.message }); return false; }
+    snap = JSON.parse(kept);
+    stale = snap.balls.at(-1)?.ts ?? Date.now();
+  }
+  if (!snap.meta) { set({ status: 'waiting', lastSeq: snap.match.lastSeq, viewers: snap.match.viewers }); return true; }
+  set({
+    status: 'ready', stale, meta: snap.meta, balls: snap.balls, game: replay(snap.meta, snap.balls),
+    lastSeq: snap.balls.at(-1)?.seq ?? snap.match.lastSeq, summaries: snap.summaries, viewers: snap.match.viewers,
+  });
+  if (stale == null) keep();
+  return true;
+}
+
+/** Saves the scorecard on the phone, so it opens with no network at all. */
+function keep() {
+  const s = get();
+  if (!s.meta) return;
+  try {
+    localStorage.setItem(snapKey(s.matchId), JSON.stringify({ match: { id: s.matchId, status: 'live', lastSeq: s.lastSeq, viewers: 0 }, meta: s.meta, balls: s.balls, summaries: s.summaries }));
+    localStorage.setItem(`kb.seen.${s.matchId}`, JSON.stringify({ seq: s.lastSeq, at: Date.now() }));
+  } catch { /* storage full or blocked: the app still works */ }
+}
+
+/** Adds balls in order. Returns false if they belong to a game we do not have yet. */
+export function addBalls(list: Ball[], live: boolean): boolean {
+  const s = get();
+  const fresh = list.filter((b) => b.seq > s.lastSeq);
+  if (!fresh.length) return true;
+  if (!s.game || fresh.some((b) => b.game !== s.game!.meta.game) || fresh[0]!.seq !== s.lastSeq + 1) return false;
+  for (const b of fresh) applyDelivery(s.game, b, b.seq);
+  const last = fresh.at(-1)!;
+  // The engine edits the state in place, so hand React a new object to notice.
+  set({ balls: [...s.balls, ...fresh], game: { ...s.game }, lastSeq: last.seq, stale: null });
+  if (live) listeners.forEach((l) => fresh.forEach((b) => l(b, true)));
+  if (last.ends.over || last.wicket || !live) keep();
+  return true;
+}
+export function startGame(meta: GameMeta) {
+  set({ meta, game: replay(meta, []), balls: [], summaries: [], shots: null, status: 'ready' });
+}
+export function setCommentary(seq: number, c: Commentary) {
+  const { balls } = get();
+  const i = balls.findIndex((b) => b.seq === seq);
+  if (i >= 0) set({ balls: balls.with(i, { ...balls[i]!, commentary: c }) });
+}
+
+export function showCatchUp(balls: Ball[], why: CatchUp['why'], secondsAway: number) {
+  const { lang, matchId } = get();
+  const since = balls[0]!.seq - 1;
+  set({ catchUp: { balls, why, secondsAway, story: storyOf(balls, lang) } });
+  // Our own story shows at once. If the AI tells it better, swap that in.
+  api<Story & { told: string | null }>(`/matches/${matchId}/catchup?since=${since}&lang=${lang}`).then((r) => {
+    const c = get().catchUp;
+    if (c?.balls === balls && r.told) set({ catchUp: { ...c, story: { ...c.story, told: r.told } } });
+  }).catch(() => {});
+}
+/** On opening the app: did this fan leave mid-match? */
+export async function catchUpFromLastVisit(seen: { seq: number; at: number } | null) {
+  const { balls, matchId, lastSeq } = get();
+  if (!seen || lastSeq - seen.seq < 6 || Date.now() - seen.at > 3 * 3600_000) return;
+  let missed = balls.filter((b) => b.seq > seen.seq);
+  if (missed[0]?.seq !== seen.seq + 1) missed = (await api<{ balls: Ball[] }>(`/matches/${matchId}/balls?since=${seen.seq}`).catch(() => ({ balls: [] }))).balls;
+  if (missed.length >= 6) showCatchUp(missed, 'away', Math.round((Date.now() - seen.at) / 1000));
+}
+
+// ---------- account, predictions, chat, ask ----------
+export async function loadUser() {
+  if (!hasToken()) return;
+  try { set({ user: (await api<{ user: User }>('/auth/me')).user }); await loadMine(); } catch (e: any) { if (e.status === 401) setToken(null); }
+}
+export async function signIn(mode: 'login' | 'signup', body: Record<string, string>) {
+  const r = await api<{ token: string; user: User }>(`/auth/${mode}`, body);
+  setToken(r.token);
+  set({ user: r.user });
+  void loadMine();
+}
+export const signOut = () => { setToken(null); set({ user: null, mine: [] }); };
+/** Runs `then` straight away for a signed-in fan, or after they log in. */
+export const withUser = (why: string, then: () => void) => (get().user ? then() : openSheet({ kind: 'login', why, then }));
+
+export const loadMine = async () => {
+  if (!get().user) return;
+  set({ mine: (await api<{ predictions: Prediction[] }>(`/matches/${get().matchId}/predictions`).catch(() => ({ predictions: get().mine }))).predictions });
+};
+export const loadLeaders = async () => {
+  try { set({ leaders: (await api<{ leaderboard: Leader[] }>(`/matches/${get().matchId}/leaderboard`)).leaderboard }); } catch { if (!get().leaders) set({ leaders: [] }); }
+};
+export async function loadChat() {
+  set({ chatState: get().chat.length ? 'ready' : 'loading' });
+  try { set({ chat: (await api<{ messages: ChatMsg[] }>(`/matches/${get().matchId}/chat`)).messages, chatState: 'ready' }); } catch { if (!get().chat.length) set({ chatState: 'error' }); }
+}
+export const addChat = (m: ChatMsg) => set((s) => (s.chat.some((x) => x.id === m.id) ? s : { chat: [...s.chat, m].slice(-200), unread: s.tab === 'chat' ? 0 : s.unread + 1 }));
+
+let qaId = 0;
+export async function askMatch(q: string) {
+  const id = ++qaId;
+  set((s) => ({ qa: [...s.qa, { id, q }] }));
+  const patch = (p: Partial<QA>) => set((s) => ({ qa: s.qa.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+  try {
+    const r = await api(`/matches/${get().matchId}/ask`, { question: q, lang: get().lang });
+    patch({ a: r.answer, answered: r.answered, source: r.source, how: r.how, proof: r.proof });
+    return r.answer as string;
+  } catch (e: any) { patch({ error: e.message }); return null; }
+}
+export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };

@@ -86,7 +86,7 @@ export function pickBowler(inn: Innings, maxOvers: number, rnd: Rng): string {
 type ShotSpec = [string, number, number, boolean];
 const SHOTS: Record<string, ShotSpec[]> = {
   '0': [['forward defence', 12, 20, false], ['back-foot block', -8, 25, false], ['push to cover', 58, 16, false], ['drive to mid-off', 24, 8, false]],
-  '1': [['nudge to square leg', -98, 18, false], ['push to long-on', -24, 10, false], ['dab to third', 142, 12, false], ['drive to long-off', 24, 10, false], ['work to midwicket', -62, 14, false], ['cut to deep point', 96, 12, false]],
+  '1': [['nudge to square leg', -98, 18, false], ['push to long-on', -24, 10, false], ['dab to third', 142, 12, false], ['drive to long-off', 24, 10, false], ['flick to midwicket', -62, 14, false], ['cut to deep point', 96, 12, false]],
   '2': [['clip through midwicket', -68, 16, false], ['drive through cover', 52, 12, false], ['glance to fine leg', -142, 10, false], ['punch through point', 84, 12, false]],
   '3': [['drive through extra cover', 42, 8, false], ['flick to deep midwicket', -58, 8, false]],
   '4': [['cover drive', 54, 9, false], ['straight drive', 3, 5, false], ['square cut', 98, 9, false], ['pull shot', -84, 12, false], ['flick', -66, 10, false], ['late cut', 146, 8, false], ['sweep', -112, 12, false], ['on drive', -22, 7, false], ['ramp over the keeper', 172, 6, true]],
@@ -140,7 +140,8 @@ export function nextDelivery(g: GameState, rnd: Rng = Math.random, forced?: Forc
       d.shot = shotFor('0', rnd, left);
       d.shot.distance = Math.max(d.shot.distance, 16);
       d.wicket.fielder = pick(TEAMS[inn.bowling].players.filter((x) => x.name !== bowler), rnd).name;
-    } else if (kind === 'bowled' && rnd() < 0.5 && !spin) d.length = 'yorker';
+    } else if (kind === 'lbw') d.length = pick(['full', 'good length'], rnd);
+    else if (kind === 'bowled' && rnd() < 0.5 && !spin) d.length = 'yorker';
   } else if (o === 'wide') {
     d.extraType = 'wide';
     d.extras = rnd() < 0.06 ? 5 : 1;
