@@ -16,6 +16,8 @@ What it uses, measured on 25 December 2026 with a ball every 2.6 seconds and no 
 4. In **Settings**: under Networking choose **Generate Domain** (if it asks for a port, use 8080), set the region to Singapore for both the app and the database, set the healthcheck path to `/api/health`, and leave **Serverless** off, because that is what lets it sleep.
 5. Test the live link: `npm run load -- https://your-link.up.railway.app 50 40`
 
+Measured on 25 December 2026 on Railway in Singapore, from a laptop in India with a 466 ms round trip: 50 fans missed no ball, each ball arrived within 0.7 seconds of being bowled, and all 50 got their missed balls back after 8 seconds away.
+
 The trial is $5 for 30 days, whichever ends first, and then everything stops. Move to the Hobby plan before that day. If the AI never answers, check that Railway has verified your GitHub account: until then it limits calls to the outside.
 
 ## Render with Supabase (free backup)
