@@ -27,7 +27,7 @@ The app also hangs up if it hears nothing for 12 seconds, because phones often d
 
 The AI never does the counting.
 
-1. **Understand.** The question is matched to one of 34 fixed lookups. Common questions are matched by rules. Unusual ones go to the AI, which may only name a lookup.
+1. **Understand.** The question is matched to one of 36 fixed lookups. Common questions are matched by rules. Unusual ones go to the AI, which may only name a lookup.
 2. **Compute.** Our code counts the answer from stored balls and keeps the ball numbers.
 3. **Word it.** The AI may rephrase the finished sentence.
 4. **Check.** Every number and player in its wording must be in the computed facts. "47" cannot become "48", "fifty" or "४८". If the check fails, the fan sees our sentence.
