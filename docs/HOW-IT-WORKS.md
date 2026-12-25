@@ -49,7 +49,7 @@ What does not break: the AI. It sees each ball once, however many fans watch.
 ## Other choices
 
 - **Locking a prediction.** Saving a ball and saving a guess both take the same row lock. So a guess is either fully before the first ball of the over, or refused. The database also refuses a second guess, even from ten taps at once.
-- **Win chance.** After each ball the server plays the rest of the match 240 times and counts. "What if?" does the same 3,000 times on the fan's own phone, so it costs us nothing.
+- **Win chance.** After each ball the server plays the rest of the match 3,000 times and counts, in small slices so no fan waits. We began with 240, but then luck alone moved the number by 3 points, and ordinary balls looked like turning points. "What if?" does the same on the fan's own phone, so it costs us nothing.
 - **One simulator.** Servers take turns through a 6-second lease in the database. If the leader dies, another continues from the last saved ball. We tested this by killing it. Balls pause for up to about 8 seconds during that switch.
 - **AI cost.** While one AI call is running, new balls wait and go together in the next call. A slow or limited AI writes bigger groups, not a longer queue. With nobody watching, it is not called at all.
 - **Old balls.** The last 12 games of the endless demo are kept. Predictions and points are kept for good.

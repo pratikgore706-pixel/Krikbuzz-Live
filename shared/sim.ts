@@ -23,8 +23,11 @@ export type Forced = 'wicket' | 'six' | 'four' | 'dot' | 'wide';
 
 interface Ctx { legal: number; wickets: number; runs: number; target: number | null; maxBalls: number; bat: number; bowl: number }
 
-/** Chance of each outcome. Order matters only for the cumulative draw below. */
-function weights(c: Ctx): [Outcome, number][] {
+/**
+ * Rolls one ball. This runs about half a million times for every real ball (see `forecast`),
+ * so it adds up plain numbers and allocates nothing.
+ */
+function draw(c: Ctx, rnd: Rng): Outcome {
   const over = c.legal / 6;
   // How hard the batters are going: field limits early, consolidation, then the slog.
   let push = over < 6 ? 1.12 : over < 15 ? 0.92 : 1.12 + (over - 15) * 0.09;
@@ -43,17 +46,19 @@ function weights(c: Ctx): [Outcome, number][] {
   const wide = 0.034, noball = 0.005, bye = 0.012;
   const two = 0.066 * skill, three = 0.004;
   const one = 0.37 * (0.75 + c.bat * 0.32);
-  const dot = Math.max(0.08, 1 - four - six - out - wide - noball - bye - two - three - one);
-  return [['1', one], ['0', dot], ['4', four], ['2', two], ['6', six], ['W', out], ['wide', wide], ['bye', bye], ['noball', noball], ['3', three]];
-}
-
-function draw(c: Ctx, rnd: Rng): Outcome {
-  const w = weights(c);
-  let sum = 0;
-  for (const x of w) sum += x[1];
-  let r = rnd() * sum;
-  for (const [k, v] of w) if ((r -= v) < 0) return k;
-  return '0';
+  const known = one + four + two + six + out + wide + bye + noball + three;
+  const dot = Math.max(0.08, 1 - known);
+  let r = rnd() * (known + dot);
+  if ((r -= one) < 0) return '1';
+  if ((r -= dot) < 0) return '0';
+  if ((r -= four) < 0) return '4';
+  if ((r -= two) < 0) return '2';
+  if ((r -= six) < 0) return '6';
+  if ((r -= out) < 0) return 'W';
+  if ((r -= wide) < 0) return 'wide';
+  if ((r -= bye) < 0) return 'bye';
+  if ((r -= noball) < 0) return 'noball';
+  return '3';
 }
 
 const pick = <T,>(list: readonly T[], rnd: Rng): T => list[Math.floor(rnd() * list.length)]!;
@@ -178,8 +183,10 @@ function playOut(s: Lite, batting: TeamCode, bowling: TeamCode, target: number |
   const attack = TEAMS[bowling].players.filter((x) => x.bowl > 0);
   s = { ...s };
   let bowl = attack[Math.floor(rnd() * attack.length)]!.bowl;
+  const c: Ctx = { legal: 0, wickets: 0, runs: 0, target, maxBalls, bat: 0, bowl };
   while (s.legal < maxBalls && s.wickets < 10 && (target == null || s.runs < target)) {
-    const o = draw({ legal: s.legal, wickets: s.wickets, runs: s.runs, target, maxBalls, bat: xi[s.a]!.bat, bowl }, rnd);
+    c.legal = s.legal; c.wickets = s.wickets; c.runs = s.runs; c.bat = xi[s.a]!.bat; c.bowl = bowl;
+    const o = draw(c, rnd);
     if (o === 'wide') { s.runs++; continue; }
     if (o === 'noball') { s.runs += 2; s.freeHit = true; continue; }
     s.legal++;
@@ -223,15 +230,32 @@ export function forecast(
   return { batting: (100 * (won + tied / 2)) / runs, tie: (100 * tied) / runs, totals, runs };
 }
 
-export function forecastGame(g: GameState, runs: number, rnd?: Rng): Partial<Record<TeamCode, number>> {
-  const inn = g.current;
-  if (g.result) {
-    const [a, b] = g.meta.teams;
-    const w = g.result.winner;
-    return w ? { [a]: w === a ? 100 : 0, [b]: w === b ? 100 : 0 } : { [a]: 50, [b]: 50 };
-  }
-  const f = forecast({ innings: inn.no, batting: inn.batting, bowling: inn.bowling, target: inn.target, lite: liteOf(inn), maxBalls: g.meta.overs * 6 }, runs, rnd);
-  // Nothing is certain until it is over.
-  const bat = Math.min(99, Math.max(1, Math.round(f.batting)));
+/** What each side's chance would be shown as. Nothing is certain until it is over. */
+function shown(g: GameState, batting: number): Partial<Record<TeamCode, number>> {
+  const inn = g.current, bat = Math.min(99, Math.max(1, Math.round(batting)));
   return { [inn.batting]: bat, [inn.bowling]: 100 - bat };
+}
+function settled(g: GameState): Partial<Record<TeamCode, number>> | null {
+  if (!g.result) return null;
+  const [a, b] = g.meta.teams, w = g.result.winner;
+  return w ? { [a]: w === a ? 100 : 0, [b]: w === b ? 100 : 0 } : { [a]: 50, [b]: 50 };
+}
+const play = (g: GameState, runs: number, rnd?: Rng) => {
+  const inn = g.current;
+  return forecast({ innings: inn.no, batting: inn.batting, bowling: inn.bowling, target: inn.target, lite: liteOf(inn), maxBalls: g.meta.overs * 6 }, runs, rnd);
+};
+
+export const forecastGame = (g: GameState, runs: number, rnd?: Rng) => settled(g) ?? shown(g, play(g, runs, rnd).batting);
+
+/**
+ * The same, in small slices with a breath between them, so fans waiting for a message are never held up.
+ * It takes this many matches for the number to be steady: with 240 it wandered by 3 points on luck alone,
+ * which made ordinary balls look like turning points. With 3,000 it stays within one.
+ */
+export async function forecastSteady(g: GameState, breathe: () => Promise<void>, runs = 3000, slice = 500) {
+  const end = settled(g);
+  if (end) return end;
+  let sum = 0, n = 0;
+  for (; n < runs; n += slice) { sum += play(g, slice).batting * slice; await breathe(); }
+  return shown(g, sum / n);
 }

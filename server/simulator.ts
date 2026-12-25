@@ -3,7 +3,7 @@
  * database. If that server dies, another picks the match up from the last stored ball.
  */
 import { applyDelivery, newGame, scoreOf } from '../shared/engine.ts';
-import { forecastGame, nextDelivery, type Forced } from '../shared/sim.ts';
+import { forecastSteady, nextDelivery, type Forced } from '../shared/sim.ts';
 import { FIXTURES, TEAMS } from '../shared/teams.ts';
 import { templateLine } from '../shared/commentary.ts';
 import type { Ball, GameMeta } from '../shared/types.ts';
@@ -51,10 +51,11 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
     const ends = applyDelivery(g, d, seq);
     const over = inn.overs.at(-1)!;
     const legal = inn.legal > before;
+    const winChance = await forecastSteady(g, () => new Promise((go) => setImmediate(go)));
     const core = {
       type: 'ball' as const, matchId: m.id, seq, game: g.meta.game, innings: inn.no, over: over.over, ball: legal ? over.legal : over.legal + 1,
       legal, freeHit, ...d, runs: d.runsBat + d.extras, striker: facing, nonStriker: other, battingTeam: inn.batting, bowlingTeam: inn.bowling,
-      score: scoreOf(inn, g.meta.overs), winChance: forecastGame(g, 240), ends, ts: Date.now(),
+      score: scoreOf(inn, g.meta.overs), winChance, ends, ts: Date.now(),
     };
     const ball: Ball = { ...core, commentary: { text: templateLine(core), source: 'template' } };
 
