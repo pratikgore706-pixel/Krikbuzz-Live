@@ -178,13 +178,13 @@ export function liteOf(inn: Innings): Lite {
   return { runs: inn.runs, wickets: inn.wickets, legal: inn.legal, a: at(inn.striker), b: at(inn.nonStriker), next: inn.nextBatter, freeHit: inn.freeHit };
 }
 
-function playOut(s: Lite, batting: TeamCode, bowling: TeamCode, target: number | null, maxBalls: number, rnd: Rng): Lite {
+function playOut(s: Lite, batting: TeamCode, bowling: TeamCode, target: number | null, maxBalls: number, rnd: Rng, until = maxBalls): Lite {
   const xi = TEAMS[batting].players;
   const attack = TEAMS[bowling].players.filter((x) => x.bowl > 0);
   s = { ...s };
   let bowl = attack[Math.floor(rnd() * attack.length)]!.bowl;
   const c: Ctx = { legal: 0, wickets: 0, runs: 0, target, maxBalls, bat: 0, bowl };
-  while (s.legal < maxBalls && s.wickets < 10 && (target == null || s.runs < target)) {
+  while (s.legal < until && s.wickets < 10 && (target == null || s.runs < target)) {
     c.legal = s.legal; c.wickets = s.wickets; c.runs = s.runs; c.bat = xi[s.a]!.bat; c.bowl = bowl;
     const o = draw(c, rnd);
     if (o === 'wide') { s.runs++; continue; }
@@ -205,7 +205,12 @@ function playOut(s: Lite, batting: TeamCode, bowling: TeamCode, target: number |
   return s;
 }
 
-const FRESH: Lite = { runs: 0, wickets: 0, legal: 0, a: 0, b: 1, next: 2, freeHit: false };
+export const FRESH: Lite = { runs: 0, wickets: 0, legal: 0, a: 0, b: 1, next: 2, freeHit: false };
+
+/** Plays on until `until` legal balls have been bowled, and says what the runs would be each time. */
+export function runsBy(pos: { batting: TeamCode; bowling: TeamCode; target: number | null; lite: Lite; maxBalls: number }, until: number, runs: number, rnd: Rng = Math.random): Lite[] {
+  return Array.from({ length: runs }, () => playOut(pos.lite, pos.batting, pos.bowling, pos.target, pos.maxBalls, rnd, until));
+}
 
 export interface Forecast { /** percent for the side batting now */ batting: number; tie: number; totals: number[]; runs: number }
 

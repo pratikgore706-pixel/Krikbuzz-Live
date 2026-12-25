@@ -87,6 +87,11 @@ function glowTexture() {
   return tex;
 }
 
+/** A ball for a fan to face: how long it is in the air, where it pitches and how far outside the stumps it is. */
+export interface Fed { seconds: number; pitch: number; line: number }
+/** How a swing turned out. `off` is how early (minus) or late (plus) it was, in seconds, or null with no swing. */
+export type Struck = (off: number | null) => Ball;
+
 export class Ground {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -128,6 +133,8 @@ export class Ground {
   private overGroup = new THREE.Group();
   private roof = new THREE.Group();
   private play: { ball: Ball; t: number; speed: number; path: THREE.CatmullRomCurve3 | null; flight: number; stop: THREE.Vector3; chaser: Figure | null; done: boolean; runs: number; flags: Set<string> } | null = null;
+  private net: { fed: Fed; t: number; swung: number | null; tick: (left: number) => void; struck: Struck } | null = null;
+  private facing = false;
   private queue: Ball[] = [];
   private replaying = false;
   private sinceBall = 9;
@@ -664,13 +671,15 @@ export class Ground {
     this.lightGoal = clamp(t, 0, 1);
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
-  setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.overGroup.visible = v === 'live' && (cam === 'tv' || cam === 'above'); this.roof.visible = v === 'live' && cam !== 'above'; }
+  setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.overGroup.visible = !this.facing && v === 'live' && (cam === 'tv' || cam === 'above'); this.roof.visible = v === 'live' && cam !== 'above'; }
   /** Puts the camera somewhere particular, or hands it back to the broadcast view with null. */
   setPose(p: Pose | null) { this.pose = p; }
   /** Slides the picture so its middle sits beside a panel, not behind it. Fractions of the canvas. */
   setShift(x: number, y: number) { this.shift.gx = x; this.shift.gy = y; }
   setOrbit(a: number) { this.orbit.goal = clamp(a, -1.1, 1.1); }
   get orbitAngle() { return this.orbit.goal; }
+  /** The fans watching have cheered, so the stands get up. */
+  cheer(n: number) { this.hype = Math.max(this.hype, Math.min(1, 0.5 + n * 0.05)); }
   setVisible(v: boolean) {
     if (v === this.visible) return;
     this.visible = v;
@@ -694,7 +703,7 @@ export class Ground {
 
   playBall(b: Ball, left: boolean, speed = 1) {
     // A replay in progress is not interrupted. The next live ball after it is shown.
-    if (this.still || !this.visible || this.queue.length || (this.replaying && !this.play?.done)) return;
+    if (this.still || !this.visible || this.facing || this.queue.length || (this.replaying && !this.play?.done)) return;
     this.replaying = false;
     if (left !== this.leftHanded) { this.setField(left); this.resetBatters(); }
     this.begin(b, speed);
@@ -705,6 +714,54 @@ export class Ground {
     this.queue = [...balls];
     const first = this.queue.shift();
     if (first) { this.setField(leftOf(first)); this.begin(first, speed); }
+  }
+
+  // ---------- a fan has a go ----------
+  /** Hands the bat to the fan, or takes it back. Live balls wait meanwhile. */
+  setFacing(on: boolean) {
+    this.facing = on;
+    this.net = null;
+    this.queue = [];
+    this.finish();
+    this.ball.visible = this.ballShadow.visible = false;
+    this.keeper.root.visible = !on;
+    if (on) { this.setField(false); this.resetBatters(); }
+    this.fielders.forEach((f) => { f.at.copy(f.home); f.goal = null; f.root.visible = true; });
+    this.overGroup.visible = !on && this.view === 'live' && (this.angle === 'tv' || this.angle === 'above');
+  }
+  /** Bowls one ball at the fan. `tick` hears how many seconds are left to swing, `struck` turns the swing into a ball to act out. */
+  feed(fed: Fed, tick: (left: number) => void, struck: Struck) {
+    this.finish();
+    this.net = { fed, t: -1.05, swung: null, tick, struck };
+    this.sinceBall = 1.6;
+    this.ball.visible = this.ballShadow.visible = false;
+  }
+  /** Where the ball will be hit, as a share of the picture. */
+  spot(line: number) { const p = V(line, 1.5, BAT_Z + 1.2).project(this.cam); return { x: (p.x + 1) * 50, y: (1 - p.y) * 50 }; }
+  swing() {
+    const n = this.net;
+    if (n && n.swung == null && n.t > 0.1) n.swung = n.t - n.fed.seconds;
+  }
+  private bowlAtFan(dt: number) {
+    const n = this.net!, { seconds: T, pitch, line } = n.fed, bat = this.batters[0]!.bat!;
+    n.t += dt;
+    n.tick(T - n.t);
+    if (n.t < 0) return;
+    if (this.sinceBall > 0.5) { this.sinceBall = 0; this.bowler.at.set(1.4, 0, BOWL_Z + 0.8); }
+    const k = n.t / T, down = 0.4 + pitch * 0.4, x = lerp(1.1, line, Math.min(1, k)), up = 1.7 - pitch * 0.9;
+    this.ball.visible = this.ballShadow.visible = true;
+    this.ball.position.set(x, k < down ? lerp(4.5, 0.55, (k / down) ** 1.6) : 0.55 + Math.sin(((k - down) / (1 - down)) * 1.45) * up, lerp(BOWL_Z, BAT_Z + 1.2, k));
+    this.bowler.arms[1]!.rotation.x = Math.min(0.6, -3 + n.t * 9);
+    bat.rotation.x = n.swung == null ? -Math.min(1.5, n.t * 5) : lerp(-1.5, 1.6, ease(clamp((n.t - T - n.swung) / 0.16, 0, 1)));
+    this.shadowBall();
+    // An early swing waits for the ball. A late one is given a moment.
+    if ((n.swung != null && n.t >= T) || n.t > T + 0.2) {
+      const b = n.struck(n.swung);
+      this.net = null;
+      this.begin(b, 1);
+      this.play!.t = 0.4;
+      if (!b.shot) this.play!.stop.set(line, 0.6, BAT_Z - 9);
+    }
   }
 
   // ---------- acting out a ball ----------
@@ -760,6 +817,7 @@ export class Ground {
   private once(k: string, fn: () => void) { if (this.play && !this.play.flags.has(k)) { this.play.flags.add(k); fn(); } }
 
   private act(dt: number) {
+    if (this.net) return this.bowlAtFan(dt);
     const p = this.play;
     if (!p) return;
     p.t += dt * p.speed;
@@ -896,6 +954,14 @@ export class Ground {
       pos.set(pos.x * c + pos.z * s, pos.y, pos.z * c - pos.x * s).add(look);
       this.cam.fov = o.fov * (tall ? 1.25 : 1);
       if (p?.path && p.t > 0.4 && o.follow) look.lerp(this.ball.position, o.follow * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))));
+    } else if (this.facing) {
+      // Over the batter's shoulder, so the bowler, the ball and your own bat are all in view.
+      pos = V(1.7, 4.7, BAT_Z - 7.2);
+      look = V(-0.35, tall ? 2.3 : 1.1, 4);
+      // Nobody runs across in front of the fan.
+      for (const f of this.fielders) f.root.visible = f.at.distanceTo(this.cam.position) > 13;
+      this.cam.fov = tall ? 50 : 38;
+      if (p?.path && p.t > 0.4) look.lerp(this.ball.position, 0.7 * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.3) / 0.6, 0, 1))));
     } else if (this.view === 'live' && (this.angle === 'stumps' || this.angle === 'batter')) {
       // Down on the pitch: from the bowler's stumps, or through the batter's eyes. Turn your head to follow the hit.
       const eyes = this.angle === 'batter';

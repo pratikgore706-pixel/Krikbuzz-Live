@@ -12,7 +12,7 @@ import type { Bus, BusEvent } from './bus.ts';
 import { ballsAfter, type Match } from './store.ts';
 import type { Db } from './db.ts';
 
-interface Client { ws: WebSocket; last: number; syncing: boolean; held: string[]; heldBalls: Ball[]; alive: boolean; lang: Lang }
+interface Client { ws: WebSocket; last: number; syncing: boolean; held: string[]; heldBalls: Ball[]; alive: boolean; lang: Lang; cheered: number }
 const MAX_BUFFER = 4_000_000;
 
 export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, Match>, serverId: string, log: (m: string) => void) {
@@ -21,6 +21,7 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
   const elsewhere = new Map<string, { counts: Record<string, number>; langs: Record<string, Lang[]>; at: number }>();
   const reloading = new Map<string, Promise<void>>();
   const listeners: ((e: BusEvent) => void)[] = [];
+  const cheers = new Map<string, number>();
 
   const send = (c: Client, text: string) => {
     if (c.ws.readyState !== 1) return;
@@ -93,14 +94,19 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     const raw = url.searchParams.get('since');
     const since = raw != null && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
     const lang = LANGS.find((l) => l === url.searchParams.get('lang')) ?? 'en';
-    const c: Client = { ws, last: since ?? m.lastSeq, syncing: true, held: [], heldBalls: [], alive: true, lang };
+    const c: Client = { ws, last: since ?? m.lastSeq, syncing: true, held: [], heldBalls: [], alive: true, lang, cheered: 0 };
     // A seq from the future (say, a wiped test database) would silence the feed for this fan, so start them at now.
     if (c.last > m.lastSeq) c.last = m.lastSeq;
     let room = rooms.get(m.id);
     if (!room) rooms.set(m.id, (room = new Set()));
     room.add(c);
     ws.on('pong', () => { c.alive = true; });
-    ws.on('message', (d) => { if (String(d) === '{"type":"ping"}') send(c, '{"type":"pong"}'); });
+    ws.on('message', (d) => {
+      const said = String(d);
+      if (said === '{"type":"ping"}') send(c, '{"type":"pong"}');
+      // One cheer a second each. They are counted here and sent on together, so a loud crowd is still one small message.
+      else if (said === '{"type":"cheer"}' && Date.now() - c.cheered > 900) { c.cheered = Date.now(); cheers.set(m.id, (cheers.get(m.id) ?? 0) + 1); }
+    });
     ws.on('close', () => room!.delete(c));
     ws.on('error', () => ws.terminate());
 
@@ -127,6 +133,10 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
   const viewers = (id: string) => (rooms.get(id)?.size ?? 0) + others().reduce((n, o) => n + (o.counts[id] ?? 0), 0);
 
   const shown = new Map<string, number>();
+  const cheering = setInterval(() => {
+    for (const [matchId, count] of cheers) bus.publish({ matchId, msg: { type: 'cheer', count } });
+    cheers.clear();
+  }, 600);
   const presence = setInterval(() => {
     if (bus.redis) {
       bus.publish({ matchId: '*', msg: {
@@ -160,6 +170,7 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     onEvent: (l: (e: BusEvent) => void) => void listeners.push(l),
     close() {
       clearInterval(presence);
+      clearInterval(cheering);
       clearInterval(heartbeat);
       for (const c of wss.clients) c.close(1012, 'restarting');
       wss.close();

@@ -6,7 +6,7 @@ import { catchUpFromLastVisit, get, go, loadLeaders, loadMatch, onBall, opensBig
 import { startLive } from './live';
 import { MiniScore, Scoreboard, Stage } from './Stage';
 import { InsightsTab } from './Insights';
-import { LiveTab, Now } from './LiveTab';
+import { LiveTab, WinBar } from './LiveTab';
 import { Header } from './Header';
 import { RewindBar } from './Rewind';
 import { Tour } from './Tour';
@@ -30,7 +30,7 @@ export function MatchPage({ id }: { id: string }) {
   useEffect(() => {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, at: null, big: opensBig() });
+    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, at: null, turn: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       stop = startLive();
@@ -83,7 +83,7 @@ export function MatchPage({ id }: { id: string }) {
           {user?.role === 'admin' ? <button className="primary" onClick={() => openSheet({ kind: 'director' })}>Match control</button> : <button className="primary" onClick={() => go('/m/demo')}>Watch the demo match meanwhile</button>}</main>
       ) : (
         <>
-          <section className="watch" aria-label="The match now"><Stage />{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <Now />}</section>
+          <section className="watch" aria-label="The match now"><Stage />{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
           <div className="panel">
             {wide && sections}
             <main id="content" tabIndex={-1} key={tab}>{body}</main>

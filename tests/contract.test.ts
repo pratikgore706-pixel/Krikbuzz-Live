@@ -144,6 +144,18 @@ describe('realtime', () => {
     expect(Math.max(...late)).toBeLessThan(1000);
     cs.forEach((c) => c.sock.close());
   });
+  it('sends cheers to everyone as one count, and ignores a fan who hammers the button', async () => {
+    const a = listen(), b = listen(), heard = () => b.all.filter((m) => m.type === 'cheer').reduce((n, m) => n + m.count, 0);
+    await Promise.all([a.open, b.open]);
+    await until(() => a.all.some((m) => m.type === 'synced') && b.all.some((m) => m.type === 'synced'));
+    for (let i = 0; i < 20; i++) a.sock.send('{"type":"cheer"}');
+    b.sock.send('{"type":"cheer"}');
+    await until(() => heard() >= 2);
+    await wait(800);
+    expect(heard()).toBe(2);
+    a.sock.close();
+    b.sock.close();
+  });
   it('closes politely for an unknown match', async () => {
     const s = new WebSocket(`${ws}/ws?matchId=nope`);
     expect(await new Promise((r) => s.on('close', (c) => r(c)))).toBe(4404);

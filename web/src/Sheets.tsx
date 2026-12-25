@@ -9,6 +9,7 @@ import { get, isWide, openSheet, playReplay, set, signIn, toast, useShown, useSt
 import { BallMark, Dialog, GroundMap, Photo, teamVar } from './bits';
 import { ballsOf } from './Scorecard';
 import { speak, hush } from './voice';
+import { enterTunnel } from './live';
 import { Guide, Language, Listen, Look, Menu, Profile } from './Menu';
 
 export function Sheets() {
@@ -21,6 +22,7 @@ export function Sheets() {
   if (sheet?.kind === 'look') return <Look close={close} />;
   if (sheet?.kind === 'listen') return <Listen close={close} />;
   if (sheet?.kind === 'guide') return <Guide close={close} />;
+  if (sheet?.kind === 'test') return <LiveTest close={close} />;
   if (sheet?.kind === 'director') return <Director close={close} />;
   if (sheet?.kind === 'proof') return <Proof {...sheet} close={close} />;
   if (sheet?.kind === 'whatif') return <WhatIf seq={sheet.seq} close={close} />;
@@ -110,6 +112,28 @@ function Proof({ title, value, how, seqs, close }: { title: string; value?: stri
         {list.length === 1 && <p className="lead">{lineFor(list[0]!, lang)}</p>}
         {shots.length > 0 && <button className="primary" onClick={() => { set({ shots: { seqs, label: value ? `${value}, ${title}` : title }, ...(isWide() ? {} : { tab: 'live' as const }) }); close(); scrollTo({ top: 0, behavior: 'smooth' }); }}>Show on the ground</button>}
       </>}
+    </Dialog>
+  );
+}
+
+/** Proof that the feed is what we say it is, measured on this screen, with a way to break it on purpose. */
+function LiveTest({ close }: { close: () => void }) {
+  const { heard, delay, viewers, balls, conn } = useStore();
+  // The balls carry numbers. If any were lost or came twice, the numbers would not run on.
+  const gaps = balls.reduce((n, b, i) => (i && b.seq !== balls[i - 1]!.seq + 1 ? n + 1 : n), 0);
+  const rows: [string, string, string][] = [
+    [delay == null ? 'Measuring' : `${delay} ms`, 'for a ball to reach you', 'From our server to this screen. A blink takes about 300.'],
+    [String(heard.live), `ball${heard.live === 1 ? '' : 's'} came live`, 'Since you opened this page. Nothing was refreshed.'],
+    [String(gaps), 'balls missing', 'Each ball has a number, and the numbers are checked here as they come.'],
+    [String(heard.back), 'sent again after a drop', heard.drops ? `Your connection dropped ${heard.drops === 1 ? 'once' : `${heard.drops} times`}.` : 'Your connection has not dropped yet. Try it below.'],
+    [viewers.toLocaleString('en-IN'), viewers === 1 ? 'fan watching' : 'fans watching', 'Open this page on another phone and see it change.'],
+  ];
+  return (
+    <Dialog title="Is it really live?" onClose={close} side>
+      <p className="lead">See for yourself. These numbers are measured on your screen, right now.</p>
+      <dl className="livetest">{rows.map(([v, k, why]) => <div key={k}><dt><b>{v}</b> {k}</dt><dd>{why}</dd></div>)}</dl>
+      <button className="primary" disabled={conn !== 'live'} onClick={() => { close(); set({ tab: 'live' }); scrollTo(0, 0); enterTunnel(); }}>Cut my network</button>
+      <p className="lead">This really disconnects you, like a train going into a tunnel. Come back when you like, and every ball you missed is sent again, in order.</p>
     </Dialog>
   );
 }

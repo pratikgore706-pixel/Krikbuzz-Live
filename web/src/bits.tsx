@@ -2,7 +2,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import type { Ball } from '@shared/types';
-import type { Innings } from '@shared/engine';
+import { useFace } from './Player';
 
 const PATHS: Record<string, ReactNode> = {
   sound: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></>,
@@ -39,6 +39,9 @@ const PATHS: Record<string, ReactNode> = {
   shrink: <path d="M19.5 4.5 14 10M14 5v5h5M4.5 19.5 10 14M10 19v-5H5" />,
   window: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="11.5" y="11.5" width="6.5" height="5" rx="1" /></>,
   text: <path d="M4 18 9 6l5 12M5.7 14h6.600M15 18l2.8-7 2.7 7M16 15.700h3.7" />,
+  bat: <><path d="m13.200 4.800 6 6-8.200 8.200a2.200 2.200 0 0 1-3.100 0l-2.900-2.900a2.200 2.200 0 0 1 0-3.100zM16.200 7.800l4-4" /><circle cx="5.500" cy="6" r="1.900" /></>,
+  robot: <><rect x="4.5" y="8.500" width="15" height="11" rx="3" /><path d="M12 8.500V5M2.500 12.500v3M21.500 12.500v3M9.500 16.500h5" /><circle cx="12" cy="4" r="1" /><path d="M9 12.600v.1M15 12.600v.1" strokeWidth="2.600" /></>,
+  clap: <><path d="M8.500 13.500 5.300 10.300a1.500 1.500 0 0 1 2.100-2.100l3 3-4-4a1.500 1.500 0 0 1 2.100-2.100l4 4-2.500-2.500a1.500 1.500 0 0 1 2.100-2.100l5.200 5.200c2.200 2.200 2.200 5.700 0 7.900s-5.700 2.200-7.900 0z" /><path d="M16.500 3.500 17 5M20 5.500l-1.400 1M21 9.500h-1.600" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
 };
 export const Icon = ({ name, size = 22 }: { name: string; size?: number }) => (
@@ -93,26 +96,6 @@ export function Dialog({ title, onClose, onBack, children, wide, clear, side }: 
   );
 }
 
-/** Runs in every over of an innings, one bar each, with a dot for a wicket. A thin line shows the other side's overs. */
-export function OverBars({ inn, other, overs }: { inn: Innings; other?: Innings; overs: number }) {
-  const top = Math.max(14, ...inn.overs.map((o) => o.runs), ...(other?.overs.map((o) => o.runs) ?? [])), h = (n: number) => (n / top) * 42;
-  return (
-    <svg viewBox={`0 0 ${overs * 9 - 2} 52`} className="over-bars" role="img" aria-label={`Runs in each over: ${inn.overs.map((o) => o.runs).join(', ') || 'none yet'}`}>
-      {Array.from({ length: overs }, (_, i) => {
-        const o = inn.overs[i], x = i * 9, then = other?.overs[i];
-        return (
-          <g key={i}>
-            <rect x={x} y="49.500" width="7" height="2.500" rx="1" className="slot" />
-            {o && <rect x={x} y={52 - Math.max(2.5, h(o.runs))} width="7" height={Math.max(2.5, h(o.runs))} rx="1.500" className={i === inn.overs.length - 1 && !inn.done ? 'on' : 'ob'} />}
-            {o && o.wickets > 0 && <circle cx={x + 3.5} cy={52 - Math.max(2.5, h(o.runs)) - 5} r="3" className="w" />}
-            {then && <path d={`M${x - 0.5} ${52 - h(then.runs)}h8`} className="then" />}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 /** Flat map of the ground. Used in proof, player pages, and in place of 3D where a phone cannot draw it. */
 export function GroundMap({ balls, label, className = '' }: { balls: Ball[]; label: string; className?: string }) {
   const shots = balls.filter((b) => b.shot && (b.runsBat || b.wicket));
@@ -130,7 +113,10 @@ export function GroundMap({ balls, label, className = '' }: { balls: Ball[]; lab
   );
 }
 
+/** A player's face, in 3D once it has been drawn. */
 export const Photo = ({ name, team, size = 40 }: { name: string; team: TeamCode; size?: number }) => {
+  const face = useFace(name, team);
+  if (face) return <img src={face} width={size} height={size} className="photo" alt="" />;
   const n = [...name].reduce((x, c) => x + c.charCodeAt(0), 0), skin = ['#8d5a3b', '#a86f4a', '#70452c', '#c08a5f'][n % 4]!, beard = n % 3 === 0;
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} className="photo" aria-hidden="true" style={{ '--t': teamVar(team) } as CSSProperties}>

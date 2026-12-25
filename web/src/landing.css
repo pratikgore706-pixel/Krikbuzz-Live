@@ -13,11 +13,13 @@ a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
 
 .hero { min-height: calc(130svh - 60px); }
 .hero > div { height: calc(100svh - 60px); display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 0 clamp(16px, 4vw, 60px) clamp(70px, 10svh, 100px); color: #fff; background: linear-gradient(transparent 30%, rgba(3, 26, 24, .34) 58%, rgba(3, 22, 26, .84)); }
-.hero h1 { font-size: clamp(50px, 11.4vw, 176px); font-weight: 800; font-stretch: 114%; letter-spacing: -.05em; line-height: .86; margin-left: -.04em; } .hero h1 span { display: block; animation: grow 1.3s cubic-bezier(.16, 1, .3, 1) backwards; } .hero h1 span:last-child { animation-delay: .22s; }
+.hero h1 { font-size: clamp(50px, 8.700vw, 150px); font-weight: 800; font-stretch: 114%; letter-spacing: -.05em; line-height: .86; margin-left: -.04em; } .hero h1 span { display: block; animation: grow 1.3s cubic-bezier(.16, 1, .3, 1) backwards; } .hero h1 span:last-child { animation-delay: .22s; }
 @keyframes grow { from { font-stretch: 75%; letter-spacing: -.02em; } }
 .hero > div > p { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.36; max-width: 46ch; margin-top: 12px; }
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 6px; }
-.now-on { display: flex; align-items: center; gap: 12px; line-height: 1.2; } .now-on b { font-size: 21px; font-weight: 740; display: block; } .now-on small { color: #dbe8ee; font-size: 15.5px; }
+.now-on { display: flex; align-items: center; gap: 13px; line-height: 1.2; padding: 10px 22px 10px 14px; border-radius: 18px; } .now-on b { font-size: 40px; font-weight: 800; font-stretch: 114%; letter-spacing: -.035em; line-height: 1; padding-top: .06em; } .now-on strong { display: block; font-size: 16.5px; font-weight: 660; } .now-on small { color: inherit; opacity: .92; font-size: 14.5px; }
+/* The two players of the last ball, on the edge of the picture. */
+.hero > div { position: relative; } .hero > div > :not(.cast) { position: relative; z-index: 1; } .cast { position: absolute; right: clamp(-10px, .5vw, 20px); bottom: 0; width: 42vw; height: min(74svh, 47vw); } .cast .star { width: 60%; height: 100%; bottom: -3%; } .cast .star.bat { left: -4%; } .cast .star.bowl { right: -8%; height: 94%; }
 .cue { position: absolute; left: 0; right: 0; top: calc(100svh - 60px - 56px); display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 600; } .cue svg { animation: nod 1.6s ease-in-out infinite; } @keyframes nod { 50% { transform: translateY(6px); } }
 
 /* This over, filling up as you go. */
@@ -48,7 +50,7 @@ a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
 @media (min-width: 900px) { .games { grid-template-columns: 1.55fr 1fr; } .asked { grid-template-columns: 1fr 1.55fr; } }
 @media (max-width: 899px) {
   .net .marks { gap: 4px; } .net .mark { width: 26px; height: 26px; font-size: 14px; } .net .mark.six { width: 29px; }
-  .hero h1 { font-size: clamp(40px, 13vw, 100px); }
+  .hero h1 { font-size: clamp(40px, 13vw, 100px); } .cast { left: 0; right: 0; width: auto; height: auto; z-index: -1; top: 15svh; bottom: calc(100% - 15svh - min(42svh, 94vw)); } .cast .star { width: 58%; } .cast .star.bat { left: -6%; } .cast .star.bowl { right: -8%; } .now-on { padding: 8px 18px 8px 12px; } .now-on b { font-size: 32px; }
   .strip-over { right: 0; left: 0; top: 10px; transform: none; margin: auto; width: max-content; display: flex; gap: 2px; padding: 5px 8px; border-radius: 17px; } .strip-over .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .strip-over a { position: relative; padding: 0 5px; min-height: 40px; } .strip-over .mark { width: 29px; height: 29px; font-size: 15px; } .strip-over .mark.six { width: 33px; }
   .pin { align-items: end; padding: 0 10px 10px; } .card { padding: 18px 18px 20px; gap: 12px; border-radius: 24px; margin: 0 auto; } .card header { gap: 12px; } .card header .mark { width: 42px; height: 42px; font-size: 21px; } .card header .mark.six { width: 47px; } .card .say { font-size: 16.5px; line-height: 1.36; } .line, .line.answer { font-size: 16.5px; } .card .opts button { min-height: 44px; padding: 0 12px; font-size: 15.5px; } .tongues p { font-size: 16.5px; } .tongues li { padding: 7px 0; } .card .versus b { font-size: 36px; margin: 2px 0 5px; } .card .versus > div { padding: 9px 12px 11px; } .told-here li { font-size: 16px; } .net .mark { width: 27px; height: 27px; font-size: 14px; } .net .mark.six { width: 30px; } .net .marks { gap: 4px; }
   .foot .go { margin-left: 0; width: 100%; text-align: center; }

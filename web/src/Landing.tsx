@@ -17,6 +17,7 @@ import { ALTS, Hundred, Sheets, chanceFor } from './Sheets';
 import { Header } from './Header';
 import { LANG_NAMES } from './Menu';
 import { withProof } from './Talk';
+import { Star } from './Player';
 import { canSpeak, hush, speak } from './voice';
 import { SAMPLE } from './sample';
 import './landing.css';
@@ -111,6 +112,20 @@ export function Landing({ go }: { go: (p: string) => void }) {
     ground.current?.setShots(pool.filter((x) => x.game === pool.at(-1)!.game));
   }, [ready, over]);
 
+  const demo = rows?.find((m) => m.id === 'demo');
+  // Who is batting and bowling at this moment, for the two big players.
+  const [duel, setDuel] = useState<Ball | null>(null), face = duel ?? pool.at(-1)!;
+  useEffect(() => {
+    if (!demo?.lastSeq) return;
+    void api<{ balls: Ball[] }>(`/matches/demo/balls?since=${demo.lastSeq - 1}`).then((r) => { const b = r.balls.at(-1); if (b) setDuel(b); }).catch(() => {});
+  }, [demo?.lastSeq]);
+
+  // The boards in the ground carry the score as it is now, the same as the card.
+  useEffect(() => {
+    if (!ready || !demo?.score || !demo.battingTeam) return;
+    ground.current?.setScore(`${demo.score.runs}/${demo.score.wickets}`, TEAMS[demo.battingTeam].name, TEAMS[demo.battingTeam].day);
+  }, [ready, over, demo]);
+
   // Scrolling moves the camera and the sun.
   useEffect(() => {
     let raf = 0;
@@ -147,7 +162,6 @@ export function Landing({ go }: { go: (p: string) => void }) {
   }, [at, ready]);
   useEffect(() => { if (called && ready) play(live.current.over[5]!, 0.85); }, [called, ready]);
 
-  const demo = rows?.find((m) => m.id === 'demo');
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };
   const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY - (id.startsWith('ball') ? -innerHeight * 0.12 : 60), behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
   const drag = useRef<{ x: number; a: number } | null>(null);
@@ -178,11 +192,12 @@ export function Landing({ go }: { go: (p: string) => void }) {
           <div className="acts">
             <section className="hero" data-part>
               <div>
+                <div className="cast"><Star name={face.striker} team={face.battingTeam} part="bat" beat={demo?.lastSeq} /><Star name={face.bowler} team={face.bowlingTeam} part="bowl" beat={demo?.lastSeq} /></div>
                 <h1><span>See every ball.</span> <span>Miss nothing.</span></h1>
                 <p>Live cricket played out in 3D as it happens, in four languages. Free, and you can watch without an account.</p>
                 <div className="start">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
-                  {demo?.score && demo.battingTeam && <p className="now-on"><Crest code={demo.battingTeam} size={34} /><span><b>{TEAMS[demo.battingTeam].city} {tally(demo.score)}</b><small>{demo.result ? demo.result.text : demo.score.need != null ? `${demo.score.need} needed from ${demo.score.ballsLeft} ball${demo.score.ballsLeft === 1 ? '' : 's'}` : `${demo.score.overs} overs bowled`}</small></span></p>}
+                  {demo?.score && demo.battingTeam && <p className="now-on printed" data-team={demo.battingTeam}><Crest code={demo.battingTeam} size={34} /><b>{tally(demo.score)}</b><span><strong>{TEAMS[demo.battingTeam].name}</strong><small>{demo.result ? demo.result.text : demo.score.need != null ? `${demo.score.need} needed from ${demo.score.ballsLeft} ball${demo.score.ballsLeft === 1 ? '' : 's'}` : `${demo.score.overs} overs bowled`}</small></span></p>}
                 </div>
               </div>
               <a className="cue" href="#ball-1" onClick={jump('ball-1')}>Scroll to bowl an over<Icon name="down" /></a>

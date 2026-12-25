@@ -5,6 +5,7 @@ import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
 import { get, go, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type TextSize, type ThemePref } from './store';
+import { startTurn, useCanBat } from './Turn';
 import { enterTunnel, relang } from './live';
 import { Avatar, Dialog, Icon, ballKind } from './bits';
 import { hasVoice, hush, speak } from './voice';
@@ -155,13 +156,15 @@ export function Listen({ close }: P) {
 
 /** One place that names every feature, says what it is for, and starts it. */
 export function Guide({ close }: P) {
-  const { balls, conn } = useStore();
+  const { balls, conn } = useStore(), canBat = useCanBat();
   const tab = (t: Tab) => () => { close(); set({ tab: t }); if (!isWide()) scrollTo(0, 0); };
   const watch = (f: () => void) => () => { close(); if (!isWide()) set({ tab: 'live' }); scrollTo({ top: 0, behavior: 'smooth' }); f(); };
   const turn = balls.findLast((b) => ['wicket', 'six', 'four'].includes(ballKind(b))) ?? balls.at(-1);
   const items: { icon: string; name: string; say: ReactNode; act: string; run: () => void; off?: boolean }[] = [
     { icon: 'fork', name: 'Change what happened', say: 'What if that wicket had been a six? The rest of the match is played out 3,000 times to find out.', act: 'Try it on the last big ball', run: () => turn && openSheet({ kind: 'whatif', seq: turn.seq }), off: !turn },
     { icon: 'rewind', name: 'Rewind the match', say: 'Slide back to any ball. The ground, the score, the insights and even your questions go back to that moment.', act: 'Go back in time', run: watch(startRewind), off: balls.length < 7 },
+    { icon: 'bat', name: 'Bat an over yourself', say: 'Face the same six balls that were just bowled, and see if you can score more than the real batters did.', act: 'Take a turn', run: watch(startTurn), off: !canBat },
+    { icon: 'live', name: 'Check that it is really live', say: 'See how fast each ball reaches you, and that none has been lost.', act: 'Test it', run: () => openSheet({ kind: 'test' }) },
     { icon: 'tunnel', name: 'Lose your network', say: 'Cut your own connection, wait, then come back. Nothing is missed, and you get the story of what happened.', act: 'Cut my network', run: watch(enterTunnel), off: conn !== 'live' },
     { icon: 'insights', name: 'See what matters', say: 'What is happening, which balls turned the match and who changed it. You can have it explained as if you were new to cricket.', act: 'Open insights', run: tab('insights') },
     { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The camera buttons are on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },

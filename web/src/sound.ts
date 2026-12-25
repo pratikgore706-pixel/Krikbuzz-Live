@@ -71,3 +71,4 @@ export function ballSound(b: Ball) {
   else if (b.runsBat === 6) setTimeout(() => roar(1, 3.4, 1100), 500);
   else if (b.boundary) setTimeout(() => roar(0.65, 2.2, 950), 500);
 }
+export const cheerSound = (n: number) => { if (ctx?.state === 'running') roar(Math.min(0.8, 0.3 + n * 0.04), 1.6, 1000); };

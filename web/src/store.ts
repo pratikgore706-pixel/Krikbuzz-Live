@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { applyDelivery, replay, type GameState } from '@shared/engine';
 import { storyOf, thisMatch, type Story, type StoryLine } from '@shared/story';
 import type { Ball, Bucket, Commentary, GameMeta, Lang } from '@shared/types';
+import type { Turn } from '@shared/turn';
 import { api, hasToken, setToken } from './api';
 
 export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
@@ -19,7 +20,7 @@ export type TextSize = 'normal' | 'large';
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 export type Sheet =
   | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' } | { kind: 'director' }
-  | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' }
+  | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' } | { kind: 'test' }
   | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
 export interface CatchUp { /** Whole matches that finished before the one this story is about. */ earlier: number; story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
 
@@ -40,6 +41,8 @@ interface State {
   viewers: number;
   /** Milliseconds from the server to this screen, measured now and then. */
   delay: number | null;
+  /** Since this screen opened: balls that came live, balls sent again after a drop, and the drops. */
+  heard: { live: number; back: number; drops: number };
   catchUp: CatchUp | null;
   tab: Tab;
   sheet: Sheet | null;
@@ -59,6 +62,8 @@ interface State {
   sound: boolean;
   voice: boolean;
   shots: { seqs: number[] | null; label: string } | null;
+  /** This fan is batting: the over they are facing. */
+  turn: Turn | null;
   /** The ground is opened up. */
   big: boolean;
   cam: Cam;
@@ -70,10 +75,10 @@ const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.$
 
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
-  conn: 'connecting', lostAt: null, viewers: 0, delay: null, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
+  conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
   lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
-  big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
+  turn: null, big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
 export const set = useStore.setState;
 export const get = useStore.getState;
@@ -91,6 +96,10 @@ export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: 
 type BallListener = (b: Ball, live: boolean) => void;
 const listeners = new Set<BallListener>();
 export const onBall = (l: BallListener) => { listeners.add(l); return () => void listeners.delete(l); };
+const criers = new Set<(n: number) => void>();
+/** Fans cheering, in groups, as the server counts them. */
+export const onCheer = (l: (n: number) => void) => { criers.add(l); return () => void criers.delete(l); };
+export const cheered = (n: number) => criers.forEach((l) => l(n));
 export type ReplayListener = (balls: Ball[]) => void;
 const replayers = new Set<ReplayListener>();
 export const onReplay = (l: ReplayListener) => { replayers.add(l); return () => void replayers.delete(l); };

@@ -106,8 +106,33 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.context().close();
   });
 
+  it('hears another fan cheer, and shows how live it is', async () => {
+    const one = await open(width, height), two = await open(width, height);
+    const heard = two.locator('.hands span').first().waitFor({ state: 'attached' });
+    await one.getByRole('button', { name: 'Cheer' }).click();
+    await heard;
+    await two.locator('.onair').click();
+    await two.getByRole('dialog').getByText('balls missing').waitFor();
+    await one.context().close();
+    await two.context().close();
+  });
+
+  it('lets the fan bat the last over, and keeps the live score going', async () => {
+    const page = await open(width, height), score = page.locator('.scoreboard');
+    await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
+    await page.evaluate(() => (window as any).__ground.setVisible(true));
+    const before = await score.innerText();
+    await page.getByRole('button', { name: "I'm ready" }).click();
+    await page.locator('.turn-word').waitFor({ timeout: 40_000 });
+    expect(await score.innerText()).not.toBe(before);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.locator('.turn').waitFor({ state: 'detached' });
+    await page.context().close();
+  });
+
   it('never scrolls sideways', async () => {
     const page = await open(width, height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the match itself').toBeLessThanOrEqual(0);
     for (const name of ['Insights', 'Scorecard', 'Predict', 'Chat', 'Ask']) {
       await tab(page, name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);

@@ -1,12 +1,13 @@
-import { memo, useMemo, useState } from 'react';
-import { TEAMS, surname } from '@shared/teams';
+import { memo, useMemo, useState, type CSSProperties } from 'react';
+import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
-import { oversText, oversPhrase, scoreOf } from '@shared/engine';
+import { oversText, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
-import { BallMark, Crest, Icon, Photo, ballKind, teamVar } from './bits';
+import { BallMark, Crest, Icon, Logo, Photo, ballKind } from './bits';
 import { QuickPredict } from './Predict';
+import { TurnCard } from './Turn';
 import { TopInsight } from './Insights';
 import { forecast, liteOf } from '@shared/sim';
 import { markToured, toured } from './Tour';
@@ -21,7 +22,8 @@ export function LiveTab({ wide }: { wide: boolean }) {
       <div className="lead-in">
         {at == null && <QuickPredict />}
         <Welcome />
-        {!wide && <Now />}
+        {!wide && <WinBar />}
+        {!wide && <TurnCard />}
         <TopInsight />
       </div>
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
@@ -44,52 +46,20 @@ function Welcome() {
   );
 }
 
-/** Who is batting, who is bowling, and who is likely to win. */
-export function Now() {
-  const { game } = useShown();
-  if (!game) return null;
-  const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
-  return <div className="now"><Crease inn={inn} /><WinBar /></div>;
-}
-
-function Crease({ inn }: { inn: Innings }) {
-  const pair = [inn.striker, inn.nonStriker].map((n) => inn.batters.find((b) => b.name === n)!);
-  // Keep each batter in the same place as strike changes, so the eye does not have to chase names.
-  pair.sort((a, b) => inn.batters.indexOf(a) - inn.batters.indexOf(b));
-  const bowler = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
-  return (
-    <section className="crease" aria-label="Batting and bowling now">
-      <div><h2>Batting now</h2>
-        {pair.map((b) => (
-          <button key={b.name} className={`who ${b.name === inn.striker ? 'facing' : ''}`} onClick={() => openSheet({ kind: 'player', name: b.name })}>
-            <Photo name={b.name} team={inn.batting} size={46} />
-            <span className="n">{surname(b.name)}{b.name === inn.striker && <small>facing now</small>}</span>
-            <span className="v"><b>{b.runs}</b> run{b.runs === 1 ? '' : 's'}<small>from {b.balls} ball{b.balls === 1 ? '' : 's'}</small></span>
-          </button>
-        ))}
-      </div>
-      {bowler && <div><h2>Bowling now</h2>
-        <button className="who" onClick={() => openSheet({ kind: 'player', name: bowler.name })}>
-          <Photo name={bowler.name} team={inn.bowling} size={46} />
-          <span className="n">{surname(bowler.name)}<small>{oversPhrase(bowler.legal)} so far</small></span>
-          <span className="v"><b>{bowler.wickets}</b> wicket{bowler.wickets === 1 ? '' : 's'}<small>for {bowler.runs} run{bowler.runs === 1 ? '' : 's'}</small></span>
-        </button>
-      </div>}
-    </section>
-  );
-}
-
-function WinBar() {
+/** Who is likely to win, as a tug of war. The ball on the join rolls towards the side that is losing ground. */
+export function WinBar() {
   const { balls, game } = useShown();
   const chance = balls.at(-1)?.winChance;
   if (!chance || !game) return null;
-  const [a, b] = [...game.meta.teams].sort();
-  const x = chance[a!] ?? 50;
+  const [a, b] = [...game.meta.teams].sort() as [TeamCode, TeamCode], x = chance[a] ?? 50;
   return (
-    <section className="win" aria-label={`Chance of winning: ${TEAMS[a!].name} ${x}%, ${TEAMS[b!].name} ${100 - x}%`}>
+    <section className="win" aria-label={`Chance of winning: ${TEAMS[a].name} ${x}%, ${TEAMS[b].name} ${100 - x}%`}>
       <h2>{game.result ? 'How it finished' : 'Who is likely to win'}</h2>
-      <div className="lab"><span>{TEAMS[a!].city} <b>{x}%</b></span><span><b>{100 - x}%</b> {TEAMS[b!].city}</span></div>
-      <div className="bar"><i style={{ width: `${x}%`, background: teamVar(a!) }} /><i style={{ width: `${100 - x}%`, background: teamVar(b!) }} /></div>
+      <div className="tug" style={{ '--x': Math.min(94, Math.max(6, x)) } as CSSProperties} aria-hidden="true">
+        <i className="printed" data-team={a} /><i className="printed" data-team={b} />
+        <p data-team={a} className={x < 24 ? 'tight' : ''}>{TEAMS[a].city} <b>{x}%</b></p><p data-team={b} className={x > 76 ? 'tight' : ''}><b>{100 - x}%</b> {TEAMS[b].city}</p>
+        <u><Logo size={40} /></u>
+      </div>
     </section>
   );
 }
@@ -136,13 +106,13 @@ export function SummaryCard({ s }: { s: Summary }) {
 }
 
 const KEY = (b: Ball) => ['wicket', 'six', 'four'].includes(ballKind(b));
+const SHOW = { all: { name: 'All', of: () => true }, hits: { name: 'Fours and sixes', of: (b: Ball) => b.boundary != null && b.runsBat >= 4 }, outs: { name: 'Wickets', of: (b: Ball) => !!b.wicket } } as const;
 export function Feed() {
   const { balls, lang, game } = useShown();
-  const [key, setKey] = useState(false);
+  const [show, setShow] = useState<keyof typeof SHOW>('all'), key = show !== 'all';
   const [open, setOpen] = useState<number | null>(null);
   const [count, setCount] = useState(40);
-  const list = useMemo(() => (key ? balls.filter(KEY) : balls).slice(-count).reverse(), [balls, key, count]);
-  const total = key ? balls.filter(KEY).length : balls.length;
+  const fit = useMemo(() => (key ? balls.filter(SHOW[show].of) : balls), [balls, show]), list = fit.slice(-count).reverse(), total = fit.length;
   const newest = balls.at(-1)?.seq;
   /** The one fact worth having beside a six or a wicket. */
   const sub = (b: Ball) => {
@@ -154,12 +124,11 @@ export function Feed() {
       <div className="head">
         <h2>Ball by ball</h2>
         <div className="seg" role="group" aria-label="Show">
-          <button aria-pressed={!key} onClick={() => setKey(false)}>Every ball</button>
-          <button aria-pressed={key} onClick={() => setKey(true)}>Big moments</button>
+          {(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{SHOW[k].name}</button>)}
         </div>
       </div>
       {list.length > 0 && <p className="hint">Tap any ball to watch it again, change it, or go back to it.</p>}
-      {!list.length && <p className="empty">{key ? 'No boundary or wicket yet. They will show up here.' : 'The first ball is on its way.'}</p>}
+      {!list.length && <p className="empty">{key ? `No ${show === 'outs' ? 'wicket' : 'four or six'} yet. They will show up here.` : 'The first ball is on its way.'}</p>}
       <p className="sr" aria-live="polite">{balls.length > 0 && KEY(balls.at(-1)!) ? lineFor(balls.at(-1)!, lang) : ''}</p>
       <ul lang={lang === 'hinglish' ? 'hi-Latn' : lang}>
         {list.map((b) => {

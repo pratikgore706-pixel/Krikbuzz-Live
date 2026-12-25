@@ -3,10 +3,13 @@ import { TEAMS, surname } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, oversPhrase, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
-import { get, isWide, onBall, onReplay, playReplay, remember, set, useShown, useStore, type Cam } from './store';
-import { enterTunnel, leaveTunnel } from './live';
+import { get, isWide, onBall, onCheer, onReplay, openSheet, playReplay, remember, set, useShown, useStore, type Cam } from './store';
+import { Star } from './Player';
+import { cheer, leaveTunnel } from './live';
+import { cheerSound } from './sound';
 import { startRewind } from './Rewind';
-import { BallMark, Crest, GroundMap, Icon, OverBars, Photo, ballWords, clock } from './bits';
+import { TurnOverlay, startTurn, useCanBat } from './Turn';
+import { BallMark, Crest, GroundMap, Icon, Photo, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -24,7 +27,7 @@ export function Stage() {
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, viewers, delay, tab, shots, themePref, lostAt, stale, big, cam, at } = useShown();
+  const { game, balls, conn, viewers, delay, tab, shots, themePref, lostAt, stale, big, cam, at, turn } = useShown(), canBat = useCanBat();
   const inn = game?.current;
 
   useEffect(() => {
@@ -89,7 +92,7 @@ export function Stage() {
   const word = moment && (moment.ball.wicket ? { caught: 'Caught', bowled: 'Bowled', lbw: 'LBW', 'run out': 'Run out', stumped: 'Stumped' }[moment.ball.wicket.kind] : moment.ball.runsBat === 6 ? 'Six' : 'Four');
 
   return (
-    <section className={`stage ${conn === 'tunnel' ? 'dark' : ''} ${tab !== 'live' ? 'tucked' : ''} ${moment ? 'loud' : ''}`} aria-label="The ground">
+    <section className={`stage ${conn === 'tunnel' ? 'dark' : ''} ${tab !== 'live' ? 'tucked' : ''} ${moment && !turn ? 'loud' : ''} ${turn ? 'batting' : ''}`} aria-label="The ground">
       {mode !== 'flat' && (
         <canvas ref={canvas} aria-hidden="true"
           onPointerDown={(e) => { drag.current = { x: e.clientX, a: ground.current?.orbitAngle ?? 0 }; }}
@@ -99,16 +102,19 @@ export function Stage() {
       )}
       {mode === 'flat' && <div className="flat"><GroundMap balls={shots ? shown : last ? [last] : []} label={last ? `Last ball: ${ballWords(last)}` : 'The ground'} /></div>}
 
-      {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
+      {word && !turn && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
 
-      <p className="onair"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
-      {last && mode === '3d' && <div className="stage-tools">
+      {conn === 'live' && at == null && !shots && !turn && <Cheer hear={(n) => ground.current?.cheer(n)} />}
+      {!turn && <button className="onair" onClick={() => openSheet({ kind: 'test' })} title="See for yourself that it is live"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</button>}
+      {last && mode === '3d' && !turn && <div className="stage-tools">
         {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
         {!shots && at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={18} />Rewind</button>}
         {(big || shots) && <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>}
+        {!shots && canBat && !calm.matches && <button className="glass hide-narrow" onClick={startTurn}><Icon name="bat" size={18} />You bat</button>}
         <button className="glass" aria-expanded={big} onClick={resize}><Icon name={big ? 'shrink' : 'expand'} size={18} />{big ? 'Smaller' : 'Bigger'}</button>
       </div>}
-      {big && !shots && mode === '3d' && conn !== 'tunnel' && <div className="cams" role="group" aria-label="Camera">{(Object.keys(CAMS) as Cam[]).map((c) => <button key={c} aria-pressed={cam === c} onClick={() => set({ cam: c })}>{CAMS[c]}</button>)}</div>}
+      {turn && mode === '3d' && <TurnOverlay ground={ground} />}
+      {big && !shots && !turn && mode === '3d' && conn !== 'tunnel' && <div className="cams" role="group" aria-label="Camera">{(Object.keys(CAMS) as Cam[]).map((c) => <button key={c} aria-pressed={cam === c} onClick={() => set({ cam: c })}>{CAMS[c]}</button>)}</div>}
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
       {conn === 'tunnel' && <Tunnel since={lostAt!} />}
@@ -116,6 +122,26 @@ export function Stage() {
         <p className="notice" role="status">{stale ? `You're offline. This is the score at ${clock(stale)}.` : 'Connection lost. Reconnecting, and no ball will be missed.'}</p>
       )}
     </section>
+  );
+}
+
+/** One tap gets the stands on their feet, on the screen of everyone who is watching. */
+function Cheer({ hear }: { hear: (n: number) => void }) {
+  const [hands, setHands] = useState<{ id: number; x: number; n: number }[]>([]), [rest, setRest] = useState(false);
+  const tell = useRef(hear);
+  tell.current = hear;
+  useEffect(() => onCheer((n) => {
+    tell.current(n);
+    cheerSound(n);
+    const id = performance.now(), up = Array.from({ length: Math.min(7, n + 2) }, (_, i) => ({ id: id + i, x: 6 + ((id / 7 + i * 37) % 86), n: i ? 0 : n }));
+    setHands((h) => [...h.slice(-14), ...up]);
+    setTimeout(() => setHands((h) => h.filter((x) => x.id < id || x.id > id + 10)), 2200);
+  }), []);
+  return (
+    <>
+      <div className="hands" aria-hidden="true">{hands.map((h) => <span key={h.id} style={{ left: `${h.x}%`, animationDelay: `${(h.id % 7) * 50}ms` }}>{h.n > 1 ? <b>{h.n} cheering</b> : <Icon name="clap" size={26} />}</span>)}</div>
+      <button className="cheer" disabled={rest} onClick={() => { cheer(); navigator.vibrate?.(10); setRest(true); setTimeout(() => setRest(false), 950); }}><Icon name="clap" size={20} />Cheer</button>
+    </>
   );
 }
 
@@ -140,6 +166,30 @@ function Tunnel({ since }: { since: number }) {
   );
 }
 
+/** The batter and the bowler, large, either side of the score. Tap one to see how their match has gone. */
+function Duel() {
+  const { game } = useShown();
+  if (!game) return null;
+  // At the break nobody has walked out yet, so the last pair stays.
+  const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
+  const on = inn.batters.find((b) => b.name === inn.striker), mate = inn.batters.find((b) => b.name === inn.nonStriker), arm = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
+  const see = (name: string) => openSheet({ kind: 'player', name });
+  return (
+    <>
+      {on && <div className="duel bat">
+        <Star name={on.name} team={inn.batting} part="bat" />
+        <button onClick={() => see(on.name)}><small>Batting</small><strong>{surname(on.name)}</strong><span><b>{on.runs}</b> off {on.balls}<em> ball{on.balls === 1 ? '' : 's'}</em></span></button>
+        {mate && <button className="mate" onClick={() => see(mate.name)}><small>with</small> {surname(mate.name)}, {mate.runs} off {mate.balls}</button>}
+      </div>}
+      {arm && <div className="duel bowl" data-team={inn.bowling}>
+        <Star name={arm.name} team={inn.bowling} part="bowl" />
+        <button onClick={() => see(arm.name)}><small>Bowling</small><strong>{surname(arm.name)}</strong><span><b>{arm.wickets}</b> wicket{arm.wickets === 1 ? '' : 's'}</span></button>
+        <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}, {oversText(arm.legal)} overs</p>
+      </div>}
+    </>
+  );
+}
+
 /** The scoreboard under the ground. It says in words what each number is. */
 export function Scoreboard() {
   const { game, balls } = useShown();
@@ -155,13 +205,13 @@ export function Scoreboard() {
       <div className="side">
         <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong><span>{oversPhrase(inn.legal)}</span></p>
         <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span></p>
+        <div className="state">
+          <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>
+          <p className="other">{other ? `${TEAMS[other.batting].city} made ${tally(other)}${then ? `, and were ${then.runs}/${then.wickets} by now` : ''}` : `${TEAMS[inn.bowling].name} bat next`}</p>
+          {sc.target && <div className="goal" aria-hidden="true"><i style={{ width: `${Math.min(100, (sc.runs / sc.target) * 100)}%` }} />{then && <u style={{ left: `${Math.min(100, (then.runs / sc.target) * 100)}%` }} />}</div>}
+        </div>
       </div>
-      <figure className="how"><OverBars inn={inn} other={other} overs={game.meta.overs} /><figcaption>Runs in each over{other && <span><i />{TEAMS[other.batting].city}</span>}</figcaption></figure>
-      <div className="state">
-        <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>
-        <p className="other">{other ? `${TEAMS[other.batting].city} made ${tally(other)}${then ? `, and had ${then.runs}/${then.wickets} at this point` : ''}` : `${TEAMS[inn.bowling].name} bat next`}</p>
-        {sc.target && <div className="goal" aria-hidden="true"><i style={{ width: `${Math.min(100, (sc.runs / sc.target) * 100)}%` }} />{then && <u style={{ left: `${Math.min(100, (then.runs / sc.target) * 100)}%` }} />}</div>}
-      </div>
+      <Duel />
       <div className="over" role="group" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
         <p>{shown && !left ? `Over ${shown.over}, finished` : `This over`}{shown && <span>{shown.runs} run{shown.runs === 1 ? '' : 's'}</span>}</p>
         <div className="marks">

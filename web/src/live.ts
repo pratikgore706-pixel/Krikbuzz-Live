@@ -3,7 +3,7 @@
  * what it missed. Missed balls are collected first and shown as one catch-up story.
  */
 import type { Ball } from '@shared/types';
-import { addBalls, addChat, get, loadLeaders, loadMatch, loadMine, set, setCommentary, showCatchUp, startGame, toast } from './store';
+import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, set, setCommentary, showCatchUp, startGame, toast } from './store';
 
 let ws: WebSocket | null = null;
 let stopped = true;
@@ -42,6 +42,7 @@ function connect() {
       case 'ball':
         if (syncing) syncing.push(m);
         else if (!addBalls([m], true)) void resync();
+        else set((s) => ({ heard: { ...s.heard, live: s.heard.live + 1 } }));
         break;
       case 'synced': {
         const missed = syncing ?? [];
@@ -49,7 +50,7 @@ function connect() {
         const lostAt = get().lostAt;
         tries = 0;
         if (missed.length && !addBalls(missed, false)) await loadMatch(matchId);
-        set({ conn: 'live', lostAt: null });
+        set((s) => ({ conn: 'live', lostAt: null, heard: { ...s.heard, back: s.heard.back + (everLive ? missed.length : 0), drops: s.heard.drops + (everLive ? 1 : 0) } }));
         if (everLive && missed.length >= 3) showCatchUp(missed, 'network', lostAt ? Math.round((Date.now() - lostAt) / 1000) : 0);
         everLive = true;
         break;
@@ -57,6 +58,7 @@ function connect() {
       case 'game': startGame(m.meta); void loadMine(); break;
       case 'commentary': setCommentary(m.seq, m.commentary); break;
       case 'viewers': set({ viewers: m.count }); break;
+      case 'cheer': cheered(m.count); break;
       case 'chat': addChat(m); break;
       case 'poll': set({ poll: { key: `${m.game}.${m.innings}.${m.over}`, counts: m.counts } }); break;
       case 'summary': void loadMine(); set((s) => ({ summaries: [...s.summaries.filter((x) => x.innings !== m.summary.innings), m.summary] })); break;
@@ -96,7 +98,7 @@ function overResult(m: { game: number; innings: number; over: number; runs: numb
 export function startLive() {
   stopped = false;
   everLive = false;
-  set({ conn: 'connecting', lostAt: null });
+  set({ conn: 'connecting', lostAt: null, heard: { live: 0, back: 0, drops: 0 } });
   connect();
   const wake = () => { if (document.visibilityState === 'visible' && ws?.readyState !== 1) { tries = 0; connect(); } };
   const offline = () => ws?.close();
@@ -114,6 +116,9 @@ export function startLive() {
     ws = null;
   };
 }
+/** Tells the whole stadium. Everyone watching sees it, this fan included, because it goes through the server. */
+export const cheer = () => { if (ws?.readyState === 1) ws.send('{"type":"cheer"}'); };
+
 /** Reconnects so the server learns the new language. */
 export const relang = () => { if (get().conn === 'live') { everLive = false; ws?.close(); tries = 0; } };
 
