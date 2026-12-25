@@ -13,7 +13,7 @@ export function ChatTab() {
   const { chat, chatState, user, viewers, conn, balls, lang } = useShown();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const going = useRef(''); // the message on its way, so a double tap sends it once
   const box = useRef<HTMLDivElement>(null), stick = useRef(true), input = useRef<HTMLInputElement>(null);
   useEffect(() => { void loadChat(); set({ unread: 0 }); }, []);
   // The match runs through the chat: every six and wicket lands between the messages, at the moment it happened.
@@ -23,16 +23,16 @@ export function ChatTab() {
   const send = (e: FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
+    if (!t || going.current === t) return;
     withUser('Log in to chat with other fans.', async () => {
-      setBusy(true);
+      going.current = t;
       setError(null);
       try {
         const { message } = await api(`/matches/${get().matchId}/chat`, { text: t });
         stick.current = true;
         addChat(message);
-        setText('');
-      } catch (err: any) { setError(err.message); } finally { setBusy(false); input.current?.focus(); }
+        setText((now) => (now.trim() === t ? '' : now)); // a fast typist may be on the next one already
+      } catch (err: any) { setError(err.message); } finally { if (going.current === t) going.current = ''; input.current?.focus(); }
     });
   };
   return (
@@ -56,7 +56,7 @@ export function ChatTab() {
       <form className="composer" onSubmit={send}>
         {error && <p className="err" role="alert">{error}</p>}
         <div className="quick" aria-label="Quick reactions">{['👏 Shot!', '🔥🔥🔥', 'Howzat!', 'Kya ball hai!', 'Come on!'].map((q) => <button type="button" key={q} onClick={() => { setText(q); input.current?.focus(); }}>{q}</button>)}</div>
-        <div className="field"><input ref={input} value={text} maxLength={300} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={user ? 'Message the crowd' : 'Log in to join the chat'} aria-label="Message" /><button className="icon solid" disabled={busy || !text.trim() || conn === 'tunnel'} aria-label="Send message"><Icon name="send" /></button></div>
+        <div className="field"><input ref={input} value={text} maxLength={300} onChange={(e) => { setText(e.target.value); setError(null); }} placeholder={user ? 'Message the crowd' : 'Log in to join the chat'} aria-label="Message" /><button className="icon solid" disabled={!text.trim() || conn === 'tunnel'} aria-label="Send message"><Icon name="send" /></button></div>
       </form>
     </div>
   );
