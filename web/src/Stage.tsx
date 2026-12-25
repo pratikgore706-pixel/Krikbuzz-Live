@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { TEAMS } from '@shared/teams';
+import { TEAMS, surname } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, oversPhrase, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
 import { get, isWide, onBall, onReplay, playReplay, remember, set, useShown, useStore, type Cam } from './store';
 import { enterTunnel, leaveTunnel } from './live';
 import { startRewind } from './Rewind';
-import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
+import { BallMark, Crest, GroundMap, Icon, OverBars, Photo, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -56,8 +56,9 @@ export function Stage() {
   useEffect(() => {
     if (!inn || !ground.current) return;
     const k = night ? 'night' : 'day', home = [...game!.meta.teams].sort()[0]!, away = [...game!.meta.teams].sort()[1]!;
-    ground.current.setTeams({ batting: TEAMS[inn.batting][k], bowling: TEAMS[inn.bowling][k], home: TEAMS[home].day, away: TEAMS[away].day });
+    ground.current.setTeams({ batting: TEAMS[inn.batting][k], bowling: TEAMS[inn.bowling][k], home: TEAMS[home].day, away: TEAMS[away].day, battingName: TEAMS[inn.batting].name, bowlingName: TEAMS[inn.bowling].name });
   }, [teams, mode]);
+  useEffect(() => { if (inn) ground.current?.setScore(tally(inn), TEAMS[inn.batting].name, TEAMS[inn.batting].day); }, [teams, inn?.runs, inn?.wickets, mode]);
   const first = useRef(true);
   useEffect(() => {
     if (!inn || !ground.current) return;
@@ -90,7 +91,7 @@ export function Stage() {
       )}
       {mode === 'flat' && <div className="flat"><GroundMap balls={shots ? shown : last ? [last] : []} label={last ? `Last ball: ${ballWords(last)}` : 'The ground'} /></div>}
 
-      {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span></div>}
+      {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
 
       <p className="onair"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
       {last && mode === '3d' && <div className="stage-tools">
@@ -108,6 +109,12 @@ export function Stage() {
       )}
     </section>
   );
+}
+
+/** Who did it, beside the big word. */
+function MomentDetail({ b }: { b: Ball }) {
+  const { game } = useStore(), who = b.wicket?.player ?? b.striker, line = game?.innings[b.innings - 1]?.batters.find((x) => x.name === who);
+  return <p><Photo name={who} team={b.battingTeam} size={56} /><b>{surname(who)}</b><small>{b.wicket ? (line ? `out for ${line.runs} off ${line.balls}` : 'is out') : `${b.runsBat === 6 && b.shot ? `${b.shot.distance} metres. ` : ''}${line ? `Now on ${line.runs}` : ''}`}</small></p>;
 }
 
 function Tunnel({ since }: { since: number }) {
@@ -133,15 +140,19 @@ export function Scoreboard() {
   const sc = scoreOf(inn, game.meta.overs), other = game.innings.find((i) => i !== inn), end = game.result;
   const list = shown ? balls.filter((b) => shown.seqs.includes(b.seq)) : [];
   const left = Math.max(0, 6 - (shown?.legal ?? 0));
+  // In a chase, the fairest yardstick is what the other side had after the same number of balls.
+  const then = inn.no === 2 && !end && inn.legal ? balls.findLast((b) => b.game === game.meta.game && b.innings === 1 && b.score.legalBalls <= inn.legal)?.score : null;
   return (
-    <section className="scoreboard" aria-label="Score">
+    <section className={`scoreboard printed ${sc.target ? 'chase' : ''}`} data-team={inn.batting} aria-label="Score">
       <div className="side">
-        <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong>{!end && <span>batting</span>}</p>
-        <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span><small>{oversPhrase(inn.legal)}</small></p>
+        <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong><span>{oversPhrase(inn.legal)}</span></p>
+        <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span></p>
       </div>
+      <figure className="how"><OverBars inn={inn} other={other} overs={game.meta.overs} /><figcaption>Runs in each over{other && <span><i />{TEAMS[other.batting].city}</span>}</figcaption></figure>
       <div className="state">
         <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>
-        <p className="other">{other ? `${TEAMS[other.batting].name} made ${tally(other)}` : `${TEAMS[inn.bowling].name} bat next`}</p>
+        <p className="other">{other ? `${TEAMS[other.batting].city} made ${tally(other)}${then ? `, and had ${then.runs}/${then.wickets} at this point` : ''}` : `${TEAMS[inn.bowling].name} bat next`}</p>
+        {sc.target && <div className="goal" aria-hidden="true"><i style={{ width: `${Math.min(100, (sc.runs / sc.target) * 100)}%` }} />{then && <u style={{ left: `${Math.min(100, (then.runs / sc.target) * 100)}%` }} />}</div>}
       </div>
       <div className="over" role="group" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
         <p>{shown && !left ? `Over ${shown.over}, finished` : `This over`}{shown && <span>{shown.runs} run{shown.runs === 1 ? '' : 's'}</span>}</p>

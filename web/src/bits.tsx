@@ -2,6 +2,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import type { Ball } from '@shared/types';
+import type { Innings } from '@shared/engine';
 
 const PATHS: Record<string, ReactNode> = {
   sound: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></>,
@@ -89,6 +90,26 @@ export function Dialog({ title, onClose, onBack, children, wide, clear, side }: 
         {children}
       </div>
     </dialog>
+  );
+}
+
+/** Runs in every over of an innings, one bar each, with a dot for a wicket. A thin line shows the other side's overs. */
+export function OverBars({ inn, other, overs }: { inn: Innings; other?: Innings; overs: number }) {
+  const top = Math.max(14, ...inn.overs.map((o) => o.runs), ...(other?.overs.map((o) => o.runs) ?? [])), h = (n: number) => (n / top) * 42;
+  return (
+    <svg viewBox={`0 0 ${overs * 9 - 2} 52`} className="over-bars" role="img" aria-label={`Runs in each over: ${inn.overs.map((o) => o.runs).join(', ') || 'none yet'}`}>
+      {Array.from({ length: overs }, (_, i) => {
+        const o = inn.overs[i], x = i * 9, then = other?.overs[i];
+        return (
+          <g key={i}>
+            <rect x={x} y="49.500" width="7" height="2.500" rx="1" className="slot" />
+            {o && <rect x={x} y={52 - Math.max(2.5, h(o.runs))} width="7" height={Math.max(2.5, h(o.runs))} rx="1.500" className={i === inn.overs.length - 1 && !inn.done ? 'on' : 'ob'} />}
+            {o && o.wickets > 0 && <circle cx={x + 3.5} cy={52 - Math.max(2.5, h(o.runs)) - 5} r="3" className="w" />}
+            {then && <path d={`M${x - 0.5} ${52 - h(then.runs)}h8`} className="then" />}
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 

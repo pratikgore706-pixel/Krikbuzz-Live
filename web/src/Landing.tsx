@@ -106,7 +106,8 @@ export function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => {
     if (!ready) return;
     const b = over[0]!;
-    ground.current?.setTeams({ batting: TEAMS[b.battingTeam].day, bowling: TEAMS[b.bowlingTeam].day, home: TEAMS[b.battingTeam].day, away: TEAMS[b.bowlingTeam].day });
+    ground.current?.setTeams({ batting: TEAMS[b.battingTeam].day, bowling: TEAMS[b.bowlingTeam].day, home: TEAMS[b.battingTeam].day, away: TEAMS[b.bowlingTeam].day, battingName: TEAMS[b.battingTeam].name, bowlingName: TEAMS[b.bowlingTeam].name });
+    ground.current?.setScore(`${b.score.runs}/${b.score.wickets}`, TEAMS[b.battingTeam].name, TEAMS[b.battingTeam].day);
     ground.current?.setShots(pool.filter((x) => x.game === pool.at(-1)!.game));
   }, [ready, over]);
 
@@ -216,7 +217,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
             <a key={m.id} href={`/m/${m.id}`} onClick={open(m.id)} className={`game ${m.status}`}>
               {m.teams ? <>
                 <p className="st">{m.status === 'live' ? <><i className="pulse live" /><b>Live now</b></> : <b>Finished</b>}<span>{m.venue}</span></p>
-                <div>{m.teams.map((t) => <p key={t} className={t === m.battingTeam ? 'bat' : ''}><Crest code={t} size={40} /><strong>{TEAMS[t].name}</strong>{t === m.battingTeam && m.score && <b>{m.score.wickets >= 10 ? m.score.runs : `${m.score.runs}/${m.score.wickets}`}<small>{m.score.overs} overs</small></b>}</p>)}</div>
+                <div>{m.teams.map((t) => <p key={t} className={`printed ${t === m.battingTeam ? 'bat' : ''}`} data-team={t}><Crest code={t} size={40} /><strong>{TEAMS[t].name}</strong>{t === m.battingTeam && m.score && <b>{m.score.wickets >= 10 ? m.score.runs : `${m.score.runs}/${m.score.wickets}`}<small>{m.score.overs} overs</small></b>}</p>)}</div>
                 <span className="go">{m.status === 'live' ? 'Watch live' : m.result?.text ?? 'See the scorecard'}</span>
               </> : <><p className="st"><b>Coming up</b></p><div><p><strong>Exhibition match</strong></p></div><p className="wait">It starts when the match admin begins it. Open the page and it will come alive by itself.</p></>}
             </a>

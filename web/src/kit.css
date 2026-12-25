@@ -1,0 +1,15 @@
+/* Each side has its own print, the way a real kit does: peacock scales, backwater waves, tram lines and a sky of kites.
+   It sits quietly behind anything that belongs to that side. A print is a shape only, so the theme decides its colour. */
+[data-team] { --tp-size: 64px; }
+[data-team='JAI'] { --team: var(--JAI); --deep: #00594f; --tp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23000' stroke-width='2.4'%3E%3Cpath d='M0 0a32 32 0 0 0 64 0M9 0a23 23 0 0 0 46 0M20 0a12 12 0 0 0 24 0M-32 32a32 32 0 0 0 64 0M-23 32a23 23 0 0 0 46 0M-12 32a12 12 0 0 0 24 0M32 32a32 32 0 0 0 64 0M41 32a23 23 0 0 0 46 0M52 32a12 12 0 0 0 24 0'/%3E%3C/svg%3E"); }
+[data-team='KOC'] { --team: var(--KOC); --deep: #1b429f; --tp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23000' stroke-width='3'%3E%3Cpath d='M-16 12c8-10 24-10 32 0s24 10 32 0 24-10 32 0M-16 33c8-10 24-10 32 0s24 10 32 0 24-10 32 0M-16 54c8-10 24-10 32 0s24 10 32 0 24-10 32 0'/%3E%3C/svg%3E"); }
+[data-team='KOL'] { --team: var(--KOL); --deep: #9a3f00; --tp-size: 72px; --tp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' fill='none' stroke='%23000'%3E%3Cpath stroke-width='2.6' d='M-10 62 62-10M10 82 82 10M-10 10 82 102M10-10 102 82'/%3E%3Cpath stroke-width='4' stroke-dasharray='3 9.700' d='M-6 78 78-6'/%3E%3C/svg%3E"); }
+[data-team='LKO'] { --team: var(--LKO); --deep: #8f1a56; --tp-size: 60px; --tp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='none' stroke='%23000' stroke-width='2.2'%3E%3Cpath d='M15 1 29 15 15 29 1 15zM15 1v28M1 15h28M45 31 59 45 45 59 31 45zM45 31v28M31 45h28M15 29c0 6 5 6 5 12M45 59c0 6 5 6 5 12M45-1c0 6 5 6 5 12'/%3E%3C/svg%3E"); }
+[data-theme='night'] [data-team] { --deep: #000; }
+
+.printed { position: relative; isolation: isolate; background: var(--deep); color: #fff; overflow: hidden; }
+.printed::before { content: ''; position: absolute; z-index: -1; inset: 0; background: rgba(255, 255, 255, .13); pointer-events: none;
+  -webkit-mask: var(--tp) 0 0 / var(--tp-size), linear-gradient(100deg, transparent 12%, #000 90%); mask: var(--tp) 0 0 / var(--tp-size), linear-gradient(100deg, transparent 12%, #000 90%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* At night the kit is black with a grey print. The team keeps one bright edge. */
+[data-theme='night'] .printed::before { background: #2f2f2f; }
+[data-theme='night'] .printed::after { content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 5px; background: var(--team); }

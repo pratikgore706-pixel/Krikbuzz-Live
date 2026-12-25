@@ -8,7 +8,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ![The match screen in daylight: a 3D ground and scoreboard on the left, ball by ball commentary on the right](docs/img/match.jpg)
 
-![The match rewound to over 17.4: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 12.5: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
 *The match rewound 97 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
@@ -56,7 +56,7 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 
 | Feature | What a fan sees |
 |---|---|
-| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. |
+| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. The big screens in the stands show the real score. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
 | Rewind the match | Drag back to any ball. The score, scorecard, insights, win chance and even day or night go back with you, and **Ask** answers as of that ball. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Open **Guide** and press **Cut my network** to try it. |

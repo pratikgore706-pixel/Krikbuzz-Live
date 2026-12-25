@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BUCKETS, type Bucket } from '@shared/types';
-import type { GameState } from '@shared/engine';
+import { bucketOf, type GameState } from '@shared/engine';
 import { TEAMS } from '@shared/teams';
 import { api } from './api';
-import { get, isWide, loadLeaders, set, toast, useStore, withUser, type Prediction } from './store';
-import { Icon } from './bits';
+import { get, loadLeaders, set, toast, useStore, withUser, type Prediction } from './store';
+import { Avatar, Icon } from './bits';
 import { Picks } from './Menu';
 
 const NAMES: Record<Bucket, string> = { '0-5': 'Quiet', '6-10': 'Steady', '11+': 'Big' };
@@ -19,7 +19,8 @@ export function openOver(g: GameState) {
   return inn.no === 1 ? { game, innings: 2, over: 1, left } : { game: game + 1, innings: 1, over: 1, left };
 }
 
-export function PredictCard() {
+/** The over that can be called now, what this fan called, and what everyone else did. */
+function useCall() {
   const { game, mine, poll, conn, matchId } = useStore();
   const [busy, setBusy] = useState<Bucket | null>(null);
   const next = game && openOver(game);
@@ -32,6 +33,8 @@ export function PredictCard() {
   const pick = mine.find((p) => p.game === next.game && p.innings === next.innings && p.over === next.over);
   const counts = poll?.key === key ? poll.counts : null;
   const total = counts ? BUCKETS.reduce((n, b) => n + counts[b], 0) : 0;
+  // What this innings has been like so far, for anyone who wants to think before they pick.
+  const inn = game.current, past = inn.overs.filter((o) => o.legal >= 6 || o !== inn.overs.at(-1)), seen = (b: Bucket) => past.filter((o) => bucketOf(o.runs) === b).length;
   const side = next.game === game.meta.game ? TEAMS[game.meta.teams[next.innings - 1]!].name : 'the next match';
 
   const choose = (bucket: Bucket) => withUser('Log in to predict and join the leaderboard.', async () => {
@@ -43,7 +46,13 @@ export function PredictCard() {
       void loadLeaders();
     } catch (e: any) { toast(e.message, 'bad'); } finally { setBusy(null); }
   });
+  return { game, next, pick, counts, total, past, seen, side, choose, off: !!pick || !!busy || conn !== 'live' };
+}
 
+export function PredictCard() {
+  const c = useCall();
+  if (!c) return null;
+  const { next, pick, counts, total, past, seen, side, choose, off } = c;
   return (
     <section className="predict" aria-label={`Predict over ${next.over}`}>
       <div className="q">
@@ -55,30 +64,33 @@ export function PredictCard() {
         {BUCKETS.map((b) => {
           const share = total ? Math.round((100 * counts![b]) / total) : 0;
           return (
-            <button key={b} className={`bucket ${pick?.bucket === b ? 'mine' : ''}`} disabled={!!pick || !!busy || conn !== 'live'} aria-pressed={pick?.bucket === b} onClick={() => choose(b)}>
+            <button key={b} className={`bucket ${pick?.bucket === b ? 'mine' : ''}`} disabled={off} aria-pressed={pick?.bucket === b} onClick={() => choose(b)}>
               {pick && <i className="fill" style={{ transform: `scaleY(${share / 100})` }} />}
-              <b>{b.replace('-', '–')}</b><span>{pick ? `${share}% of fans` : NAMES[b]}</span>
+              <b>{b.replace('-', '–')}</b><span>{pick ? `${share}% of fans` : NAMES[b]}</span>{past.length > 2 && <small>{seen(b)} of {past.length} overs</small>}
             </button>
           );
         })}
       </div>
+      {past.length > 0 && <figure className="form">
+        <figcaption>Overs so far in this innings</figcaption>
+        <ol style={{ gridTemplateColumns: `repeat(${Math.max(10, past.length)}, minmax(0, 1fr))` }}>{past.map((o) => <li key={o.over} data-b={bucketOf(o.runs)} aria-label={`Over ${o.over}, ${o.runs} runs`}><b>{o.runs}</b><i style={{ height: `${6 + Math.min(20, o.runs) * 2.3}px` }} /><small>{o.over}</small></li>)}</ol>
+      </figure>}
     </section>
   );
 }
 
-/** One line on the match screen that leads to the prediction, so the match stays the main thing. */
-export function PredictNudge() {
-  const { game, mine } = useStore();
-  const next = game && openOver(game);
-  if (!game || !next) return null;
-  const pick = mine.find((p) => p.game === next.game && p.innings === next.innings && p.over === next.over);
+/** The same question on the match screen, so nobody has to leave the match to answer it. */
+export function QuickPredict() {
+  const c = useCall();
+  if (!c) return null;
+  const { next, pick, side, choose, off } = c;
   return (
-    <button className="nudge" onClick={() => { set({ tab: 'predict' }); if (!isWide()) scrollTo(0, 0); }}>
-      <Icon name="predict" size={24} />
-      <span><b>{pick ? `You said ${pick.bucket.replace('-', ' to ').replace('11+', '11 or more')} runs in over ${next.over}` : `How many runs in over ${next.over}?`}</b>
-        <small>{pick ? 'Points arrive when the over ends' : next.left > 0 ? `Predict it and earn points. ${next.left} ball${next.left > 1 ? 's' : ''} left to decide` : 'Predict it now. It locks on the next ball'}</small></span>
-      <Icon name="next" size={18} />
-    </button>
+    <section className="quick-call" aria-label={`Predict over ${next.over}`}>
+      <p><b>How many runs in over {next.over}?</b><small>{pick ? 'Locked in. Points arrive when the over ends' : next.left > 0 ? `${next.left} ball${next.left > 1 ? 's' : ''} left to decide` : 'Locks on the next ball'}</small></p>
+      <div role="group" aria-label={`Runs in over ${next.over} for ${side}`}>
+        {BUCKETS.map((b) => <button key={b} className={pick?.bucket === b ? 'mine' : ''} disabled={off} aria-pressed={pick?.bucket === b} onClick={() => choose(b)}>{b.replace('-', '–')}</button>)}
+      </div>
+    </section>
   );
 }
 
@@ -93,13 +105,17 @@ export function PredictTab() {
       {user && mine.length > 0 && <section className="mine"><h2>Your picks <small>{total} points</small></h2><Picks list={mine.slice(0, 5)} /></section>}
       <section className="leaders">
         <h2>Leaderboard</h2>
-        {!leaders ? <div className="skel lines" aria-label="Loading leaderboard" /> : !leaders.length ? <p className="empty">Nobody has predicted yet. Call the next over and take first place.</p> : (
+        {!leaders ? <div className="skel lines" aria-label="Loading leaderboard" /> : (<>
+          <ol className="podium" aria-label="The top three">{[1, 0, 2].map((k) => { const l = leaders[k]; return (
+            <li key={k} className={`p${k + 1} ${l ? '' : 'free'}`}>{l ? <Avatar id={l.userId} name={l.name} size={k ? 44 : 54} /> : <i className="avatar none"><Icon name="user" size={22} /></i>}<span className="nm">{l ? l.name : 'Open'}</span><div><b>{k + 1}</b>{l && <small>{l.points} points</small>}</div></li>
+          ); })}</ol>
+          {!leaders.length && <p className="empty">Nobody has predicted yet. Call the next over and take first place.</p>}
           <ol>{leaders.slice(0, 20).map((l) => (
             <li key={l.userId} className={`${l.userId === user?.id ? 'me' : ''} ${l.rank === 1 && l.points > 0 ? 'first' : ''}`}>
               <span className="r">{l.rank}</span><span className="nm">{l.name}{l.userId === user?.id && ' (you)'}<small>{l.correct} of {l.predictions} exactly right</small></span><b>{l.points}</b>
             </li>
           ))}</ol>
-        )}
+        </>)}
       </section>
     </div>
   );

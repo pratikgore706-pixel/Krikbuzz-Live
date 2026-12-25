@@ -1,6 +1,6 @@
 /** What the numbers are saying: what is happening now, how the match has moved, and who moved it. */
 import { useMemo, useState, type ReactNode } from 'react';
-import { TEAMS, surname } from '@shared/teams';
+import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { oversPhrase, type Innings } from '@shared/engine';
 import { impact, insights, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
@@ -22,10 +22,10 @@ function Plain() {
     </div>
   );
 }
-function Card({ x }: { x: Insight }) {
+function Card({ x, team }: { x: Insight; team?: TeamCode }) {
   const simple = useStore((s) => s.simple);
   return (
-    <li className="insight"><h3>{x.title}</h3><p>{simple ? x.simple : x.text}</p>
+    <li className={`insight ${team ? 'printed' : ''}`} data-team={team}><h3>{x.title}</h3><p>{simple ? x.simple : x.text}</p>
       <div><button className="chip" onClick={() => openSheet({ kind: 'proof', title: x.title, how: x.text, seqs: x.seqs })}>See the ball{x.seqs.length > 1 ? 's' : ''}</button>
         <button className="chip" onClick={() => askNow(x.ask)}><Icon name="ask" size={17} />{x.ask}</button></div></li>
   );
@@ -50,7 +50,7 @@ export function InsightsTab() {
     <div className="insights-tab">
       <div className="col"><section className="notice-list">
         <div className="head"><h2>What to notice</h2><Plain /></div>
-        {list.length ? <ul>{list.slice(0, 4).map((x) => <Card key={x.id} x={x} />)}</ul> : <p className="empty">Insights appear after an over or two.</p>}
+        {list.length ? <ul>{list.slice(0, 4).map((x, i) => <Card key={x.id} x={x} team={i ? undefined : game.current.batting} />)}</ul> : <p className="empty">Insights appear after an over or two.</p>}
       </section><Facts inn={game.current} /></div>
       <div className="col"><Charts /><Changers balls={balls} /></div>
     </div>

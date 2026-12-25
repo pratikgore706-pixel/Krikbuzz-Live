@@ -5,8 +5,8 @@ import type { Innings } from '@shared/engine';
 import { oversText, oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
-import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
-import { PredictNudge } from './Predict';
+import { BallMark, Crest, Icon, Photo, ballKind, teamVar } from './bits';
+import { QuickPredict } from './Predict';
 import { TopInsight } from './Insights';
 import { forecast, liteOf } from '@shared/sim';
 import { markToured, toured } from './Tour';
@@ -20,7 +20,7 @@ export function LiveTab({ wide }: { wide: boolean }) {
     <div className="live">
       <div className="lead-in">
         <Welcome />
-        {at == null && <PredictNudge />}
+        {at == null && <QuickPredict />}
         {!wide && <Now />}
         <TopInsight />
       </div>
@@ -144,6 +144,11 @@ export function Feed() {
   const list = useMemo(() => (key ? balls.filter(KEY) : balls).slice(-count).reverse(), [balls, key, count]);
   const total = key ? balls.filter(KEY).length : balls.length;
   const newest = balls.at(-1)?.seq;
+  /** The one fact worth having beside a six or a wicket. */
+  const sub = (b: Ball) => {
+    if (b.wicket) { const x = game?.innings[b.innings - 1]?.batters.find((p) => p.name === b.wicket!.player); return x ? `${surname(x.name)} ${x.runs} off ${x.balls}` : ''; }
+    return b.runsBat === 6 && b.shot ? `${b.shot.distance} metres` : '';
+  };
   return (
     <section className="feed" aria-label="Ball by ball">
       <div className="head">
@@ -161,8 +166,8 @@ export function Feed() {
           const over = !key && b.ends.over ? game?.innings[b.innings - 1]?.overs.find((o) => o.over === b.over) : null;
           return (
             <li key={b.seq}>
-              {over && <OverEnd b={b} runs={over.runs} wickets={over.wickets} />}
-              <Row b={b} lang={lang} open={open === b.seq} fresh={b.seq === newest} toggle={setOpen} />
+              {over && <OverEnd b={b} runs={over.runs} wickets={over.wickets} balls={balls.filter((x) => over.seqs.includes(x.seq))} />}
+              <Row b={b} lang={lang} open={open === b.seq} fresh={b.seq === newest} toggle={setOpen} sub={sub(b)} />
             </li>
           );
         })}
@@ -172,18 +177,24 @@ export function Feed() {
   );
 }
 
-const OverEnd = ({ b, runs, wickets }: { b: Ball; runs: number; wickets: number }) => (
-  <p className="over-end"><b>End of over {b.over}</b> <span>{runs} run{runs === 1 ? '' : 's'}{wickets ? `, ${wickets} wicket${wickets > 1 ? 's' : ''}` : ''}</span> <span className="tot">{TEAMS[b.battingTeam].city} {b.score.runs}/{b.score.wickets}</span></p>
+const OverEnd = ({ b, runs, wickets, balls }: { b: Ball; runs: number; wickets: number; balls: Ball[] }) => (
+  <div className="over-end" data-team={b.battingTeam}>
+    <p><b>Over {b.over}</b> <span>{runs} run{runs === 1 ? '' : 's'}{wickets ? `, ${wickets} wicket${wickets > 1 ? 's' : ''}` : ''}</span></p>
+    <p className="tot"><Crest code={b.battingTeam} size={20} />{TEAMS[b.battingTeam].city} <b>{b.score.runs}/{b.score.wickets}</b></p>
+    <div className="marks">{balls.map((x) => <BallMark key={x.seq} ball={x} />)}</div>
+    <small>{surname(b.bowler)} bowled</small>
+  </div>
 );
 
-const Row = memo(function Row({ b, lang, open, fresh, toggle }: { b: Ball; lang: Lang; open: boolean; fresh: boolean; toggle: (n: number | null) => void }) {
+const Row = memo(function Row({ b, lang, open, fresh, toggle, sub }: { b: Ball; lang: Lang; open: boolean; fresh: boolean; toggle: (n: number | null) => void; sub: string }) {
   const kind = ballKind(b);
   return (
     <div className={`row ${kind} ${open ? 'open' : ''} ${fresh ? 'fresh' : ''}`}>
       <button className="line" aria-expanded={open} onClick={() => toggle(open ? null : b.seq)}>
         <span className="no">{b.over - 1}.{b.ball}</span>
         <BallMark ball={b} />
-        <span className="say">{lineFor(b, lang)}</span>
+        <span className="say">{lineFor(b, lang)}{sub && <small lang="en">{sub}</small>}</span>
+        {b.wicket && <Photo name={b.wicket.player} team={b.battingTeam} size={44} />}
         <Icon name="down" size={18} />
       </button>
       {open && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TEAMS } from '@shared/teams';
+import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { catchUpFromLastVisit, get, go, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useShown, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
@@ -49,7 +50,7 @@ export function MatchPage({ id }: { id: string }) {
   const theme = themePref === 'auto' ? (shown?.current.no === 2 ? 'night' : 'day') : themePref;
   document.documentElement.dataset.theme = theme;
   useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()); }, [theme]);
-  useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} | Krikbuzz Live`; }, [game]);
+  useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} (${oversText(game.current.legal)}) live | Krikbuzz Live`; }, [game]);
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
   const sections = (
