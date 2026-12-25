@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+[![checks](https://github.com/pratikgore706-pixel/Krikbuzz-Live/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikgore706-pixel/Krikbuzz-Live/actions/workflows/ci.yml)
+
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
 ![The match screen in daylight: a 3D ground and scoreboard on the left, ball by ball commentary on the right](docs/img/match.jpg)

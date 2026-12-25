@@ -11,3 +11,25 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+  # The real container against a real Postgres, with 50 fans.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: docker build -t krikbuzz .
+      - run: >
+          docker run -d --name app --network host -e PORT=8080 -e JWT_SECRET=only-for-this-test
+          -e DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres krikbuzz
+      - run: curl -sS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health
+      - run: npm ci
+      - run: npm run load -- http://localhost:8080 50 30
+      - if: always()
+        run: docker logs app
