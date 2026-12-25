@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const PORT = 20_000 + Math.floor(Math.random() * 20_000), BASE = `http://localhost:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), 'krikbuzz-'));
@@ -25,6 +25,8 @@ afterAll(async () => {
   if (server) { const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; }
   rmSync(data, { recursive: true, force: true });
 });
+// A test that fails must not leave its pages drawing in the background and slow the next one down.
+afterEach(async () => { await Promise.all((browser?.contexts() ?? []).map((c) => c.close())); });
 
 const errors: string[] = [];
 async function open(width: number, height: number): Promise<Page> {

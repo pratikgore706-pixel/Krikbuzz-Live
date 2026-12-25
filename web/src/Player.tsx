@@ -58,7 +58,14 @@ export function Star({ name, team, part, beat }: { name: string; team: TeamCode;
       if (still.matches || document.hidden || !el.clientWidth) return;
       cancelAnimationFrame(raf.current);
       const from = performance.now();
-      const run = (now: number) => { const t = Math.max(0, now - from) / 1000; if (t >= LASTS[act]) return show('rest', 0); show(act, t); raf.current = requestAnimationFrame(run); };
+      let next = 0;
+      const run = (now: number) => {
+        const t = Math.max(0, now - from) / 1000;
+        if (t >= LASTS[act]) return show('rest', 0);
+        // On a slow device the players move in bigger steps, so the page and the ground stay quick.
+        if (now >= next) { const began = performance.now(); show(act, t); const cost = performance.now() - began; next = cost > 5 ? performance.now() + cost * 4 : 0; }
+        raf.current = requestAnimationFrame(run);
+      };
       raf.current = requestAnimationFrame(run);
     };
     return () => { off(); ro.disconnect(); cancelAnimationFrame(raf.current); };
