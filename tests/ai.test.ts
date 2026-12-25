@@ -151,3 +151,57 @@ describe('second round: disguised abuse', () => {
   it.each(['f\u00fcck you', 'f\u057dck you', 'f**k off', 'fu ck you', 'phuck you', '🖕', 'ch*tiya', 'chootiye log', 'ma darchod', 'm-a-d-a-r-c-h-o-d', 'behen ke lode', 'mc bc', 'tmkc', 'tere maa ki', 'tu gadha hai', 'main tujhe maar dalunga', 'kutte ki aulad', 'मादर चोद', 'भोसड़ी के', '\u092d\u094b\u0938\u095c\u0940 \u0915\u0947', 'चूतिये', 'तेरी माँ की', 'तुझ्या आईला', 'muslims are terrorists', 'mulla go to pakistan', 'you should die', 'send nudes', 'join t.me/xyz', 'call 9876543210'])('blocks "%s"', (t) => expect(listVerdict(t).blocked).toBe(true));
   it.each(['teri maa ke haath ka khana mast hai', 'meri maa bhi dekh rahi hai', 'तेरी टीम जीतेगी', 'chhutti hai aaj', 'go back to the pavilion', 'he is useless today', 'saala kya match hai', 'Muslims and Hindus together love cricket', '47* not out', '6*6', 'do or die match', 'Gandhinagar se hoon', 'tujhe pata hai kaun jeetega', 'marunga chhakka', 'bahut achha', 'lagta hai mar gaya match', 'आई शपथ काय शॉट'])('allows "%s"', (t) => expect(listVerdict(t).blocked).toBe(false));
 });
+
+describe('comparing the two teams', () => {
+  const said = (q: string, at = { g, balls }) => ask(q, at.g, at.balls, off);
+  const end = playTo(() => false), first = playTo((x) => x.current.legal >= 40);
+  it.each(['which team batted better in the powerplay', 'who bowled better in the powerplay', 'compare the teams', 'which team hit more sixes', 'who hit more fours, Jaipur or Kolkata', 'who won the powerplay', 'kaunsi team ne powerplay mein zyada run banaye', 'किस टीम ने पावरप्ले में बेहतर बल्लेबाज़ी की'])('reads "%s"', (q) => expect(understand(q, g)?.tool).toBe('compare'));
+  it.each([['who will win', 'win_chance'], ['who won', 'result'], ['powerplay score', 'phase'], ['which team scored more runs', 'both_scores'], ['who hit the most sixes', 'count']])('still reads "%s" as %s', (q, tool) => expect(understand(q, g)?.tool).toBe(tool));
+  it.each(['who is the better batter', 'is Kabir Mathur better than Kohli', 'is cricket better than football'])('refuses "%s"', async (q) => expect((await said(q)).answered).toBe(false));
+  it('compares a finished phase over all of it', async () => {
+    const pp = (n: number) => { const p = end.balls.filter((b) => b.innings === n && b.over <= 6); return `${p.reduce((t, b) => t + b.runs, 0)}/${p.filter((b) => b.wicket).length}`; };
+    const a = await said('which team batted better in the powerplay', end);
+    expect(a.answer).toContain(pp(1));
+    expect(a.answer).toContain(pp(2));
+  });
+  it('cuts the finished innings to the same number of balls when the chase is still on', async () => {
+    const upto = (n: number) => { let legal = 0, runs = 0, out = 0; for (const b of balls) if (b.innings === n && legal < g.current.legal) { if (b.legal) legal++; runs += b.runs; if (b.wicket) out++; } return `${runs}/${out}`; };
+    const a = await said('compare the teams');
+    expect(a.answer).toContain(upto(1));
+    expect(a.answer).toContain(`${g.current.runs}/${g.current.wickets}`);
+    expect(a.answer).toContain(`${g.current.legal} balls each`);
+  });
+  it('says so when only one team has batted', async () => expect((await said('which team hit more sixes', first)).answer).toContain('have not batted'));
+  it('backs every number with a fact', async () => {
+    for (const at of [{ g, balls }, end]) for (const q of ['compare the teams', 'who bowled better in the powerplay', 'which team hit more sixes', 'which team was better after 5 overs', 'which team bowled more wides', 'which team lost more wickets', 'which team batted better in the death overs']) {
+      const a = await said(q, at), known = new Set(a.proof.map((p) => p.value));
+      expect(a.answered, q).toBe(true);
+      for (const n of a.answer.match(/\d+(\.\d+)?/g) ?? []) expect(known.has(n), `${q}: ${n} in ${a.answer}`).toBe(true);
+    }
+  });
+});
+
+describe('two AI providers', () => {
+  const two = (first: () => Response) => {
+    const asked: string[] = [];
+    const llm = makeLlm([{ name: 'gemini', url: 'http://one', key: 'k', model: 'm' }, { name: 'groq', url: 'http://two', key: 'k', model: 'm' }], 1000, () => {}, (async (u: string) => {
+      asked.push(u.includes('one') ? 'gemini' : 'groq');
+      return u.includes('one') ? first() : Response.json({ choices: [{ message: { content: 'from groq' } }] });
+    }) as any);
+    return { llm, asked };
+  };
+  const fine = () => Response.json({ choices: [{ message: { content: 'from gemini' } }] });
+  it.each([429, 500, 503])('moves to the second one by itself when the first answers %s, and rests the first', async (status) => {
+    const { llm, asked } = two(() => new Response('busy', { status }));
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('from groq');
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('from groq');
+    expect(asked).toEqual(['gemini', 'groq', 'groq']);
+    expect(llm.ready()).toBe(true);
+  });
+  it('keeps the first one for fans: background work starts at the second', async () => {
+    const { llm, asked } = two(fine);
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('from gemini');
+    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe('from groq');
+    expect(asked).toEqual(['gemini', 'groq']);
+  });
+});

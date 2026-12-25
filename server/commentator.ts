@@ -54,7 +54,7 @@ export function makeCommentator(llm: Llm, o: {
         if (!llm.ready()) return;
         const langs = o.langs(batch[0]!.ball.matchId);
         const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
-          system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8,
+          system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8, background: true,
         });
         if (!Array.isArray(r?.lines)) continue;
         for (const { ball, facts } of batch) {

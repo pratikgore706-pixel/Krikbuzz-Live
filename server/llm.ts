@@ -3,7 +3,9 @@
  * OpenRouter all do). It never throws: null means "no AI answer", and the caller falls back.
  */
 export interface Provider { name: string; url: string; key: string; model: string; extra?: Record<string, unknown> }
-export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number }
+export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number;
+  /** Work nobody is waiting for. It tries the providers in reverse, so the first one's free quota is kept for fans' questions. */
+  background?: boolean }
 
 const KNOWN: Record<string, { url: string; model: string; extra?: Record<string, unknown> }> = {
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.1-flash-lite', extra: { reasoning_effort: 'low' } },
@@ -52,7 +54,7 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
     async ask(r: LlmRequest): Promise<string | null> {
       const today = new Date().toISOString().slice(0, 10);
       if (today !== day) { day = today; used = 0; }
-      for (const p of providers) {
+      for (const p of r.background ? [...providers].reverse() : providers) {
         if (used >= dailyLimit) return null;
         const cool = rest.get(p.name);
         if (cool && cool.until > Date.now()) continue;
