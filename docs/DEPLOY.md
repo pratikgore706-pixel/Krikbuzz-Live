@@ -2,14 +2,29 @@
 
 It is one Docker container plus a Postgres database. It must never sleep, because a sleeping server bowls no balls.
 
-## Render
+What it uses, measured on 25 December 2026 with a ball every 2.6 seconds and no AI key: about 130 MB of memory, 2% of one processor core, and about 5 MB of database for the 12 games it keeps. With the app held to a tenth of a core, 50 fans still got every ball, at most 0.1 seconds after it was bowled.
 
-1. Push this folder to a GitHub repository.
-2. On render.com choose **New, Blueprint**, and pick the repository. `render.yaml` sets up the server and the database.
-3. Fill in `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `GEMINI_API_KEY` when asked.
-4. Test the live link: `npm run load -- https://your-link.onrender.com 50 40`
+## Railway (first choice)
 
-Two things to know. The blueprint uses the paid Starter plan for the server, because free ones sleep after 15 quiet minutes. The free database is deleted 30 days after it is made (plus a grace period), so upgrade it if judging runs longer.
+1. On railway.com choose **New Project, Deploy from GitHub repo**, and pick this repository. Railway finds the `Dockerfile` by itself.
+2. In the same project choose **New, Database, PostgreSQL**.
+3. Open the app's **Variables** and add:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (typed exactly like this; "Postgres" is the database's name on the screen)
+   - `JWT_SECRET` = any long random text
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD` = the login that can control the match
+   - `GEMINI_API_KEY` = your key
+4. In **Settings**: under Networking choose **Generate Domain** (if it asks for a port, use 8080), set the region to Singapore for both the app and the database, set the healthcheck path to `/api/health`, and leave **Serverless** off, because that is what lets it sleep.
+5. Test the live link: `npm run load -- https://your-link.up.railway.app 50 40`
+
+The trial is $5 for 30 days, whichever ends first, and then everything stops. Move to the Hobby plan before that day. If the AI never answers, check that Railway has verified your GitHub account: until then it limits calls to the outside.
+
+## Render with Supabase (free backup)
+
+1. On supabase.com make a project in Singapore. Under **Connect**, copy the **Session pooler** address and put your database password in it.
+2. On render.com choose **New, Blueprint**, and pick the repository. Paste that address as `DATABASE_URL` and fill in the other boxes.
+3. Free servers sleep after 15 quiet minutes and take about a minute to wake. Set a free uptime checker to open `https://your-link.onrender.com/api/health` every 5 minutes.
+
+The free plan allows 5 GB of data out a month. Saving every ball to Supabase uses roughly 2 GB of that, by our estimate.
 
 ## Anywhere else
 
@@ -21,7 +36,7 @@ Set the same `DATABASE_URL`, `REDIS_URL` and `JWT_SECRET` on both. To try it on 
 
 ## AI budget
 
-A ball every 2.6 seconds is about 33,000 balls a day. Free AI plans allow far fewer calls than that. Use a key with billing on, and keep `LLM_DAILY_LIMIT` as the safety stop. On a free plan set `LLM_COMMENTARY_BATCH_MS=15000`. When the limit is reached, built-in commentary takes over and nothing breaks.
+A ball every 2.6 seconds is about 33,000 balls a day. The AI is called only while someone is watching, but a free AI plan can still run out. Use a key with billing on, and keep `LLM_DAILY_LIMIT` as the safety stop. On a free plan set `LLM_COMMENTARY_BATCH_MS=15000`. When the limit is reached, built-in commentary takes over and nothing breaks.
 
 ## Wicket alerts
 

@@ -45,9 +45,31 @@ CREATE TABLE IF NOT EXISTS push_subs (endpoint text PRIMARY KEY, match_id text N
 
 const SCHEMA_LOCK = 72170;
 
+/**
+ * How to encrypt the link to the database. Supabase signs its certificate itself, so Node refuses it
+ * unless we hold Supabase's own certificate: put that text in DATABASE_CA for a full identity check.
+ * Without it the link is still encrypted. Any other host follows what its address says (?sslmode=...).
+ */
+export function dbSsl(url: string, ca = ''): pg.PoolConfig['ssl'] {
+  if (ca) return { ca: ca.replaceAll('\\n', '\n') };
+  return /\.supabase\.(co|com)$/.test(new URL(url).hostname) ? { rejectUnauthorized: false } : undefined;
+}
+
+/** On a host, the app and the database often start together and the app wins. Wait for it instead of crashing. */
+async function untilReady(pool: pg.Pool, tries = 20) {
+  for (let i = 1; ; i++) {
+    try { return void (await pool.query('SELECT 1')); } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      if (i === tries || !/^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|57P03)$/.test(code)) throw e;
+      if (i === 1) console.log(`  Waiting for the database (${code})`);
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+
 export async function openDb(url: string, dataDir: string): Promise<Db> {
   if (url) {
-    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL || 10) });
+    const pool = new pg.Pool({ connectionString: url, ssl: dbSsl(url, process.env.DATABASE_CA), max: Number(process.env.PG_POOL || 10) });
     pool.on('error', () => { /* a dropped idle connection is replaced on next use */ });
     const db: Db = {
       kind: 'postgres',
@@ -66,6 +88,7 @@ export async function openDb(url: string, dataDir: string): Promise<Db> {
       },
       close: () => pool.end(),
     };
+    await untilReady(pool);
     // Two servers may boot together, so take turns creating the tables.
     await db.tx(async (q) => {
       await q.query('SELECT pg_advisory_xact_lock($1)', [SCHEMA_LOCK]);

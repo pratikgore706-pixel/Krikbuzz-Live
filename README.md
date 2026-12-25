@@ -2,6 +2,10 @@
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
+![The match screen in daylight: a 3D ground and scoreboard on the left, ball by ball commentary on the right](docs/img/match.jpg)
+
+![Four phone screens: the match, insights, the stumps camera, and an answer with tappable numbers](docs/img/phone.jpg)
+
 ## Start it
 
 You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the database is built in.
@@ -19,12 +23,34 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 
 | Feature | What a fan sees |
 |---|---|
-| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. |
+| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Tap **Bigger** for four cameras: TV, stumps, batter and above. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Open **Guide** and press **Cut my network** to try it. |
 | AI with proof | Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
+| Insights | What is worth noticing right now, each with the balls behind it and a question to ask next. Switch to **I'm new to it** for plain explanations. |
+| Turning points | The balls that moved the win chance most, and how much each player changed the match. |
 | What if? | Tap any ball, change it, and watch 3,000 matches play out from there on your phone. |
 | Your language | Commentary in English, Hinglish, Hindi and Marathi, on screen and spoken. |
+| Keep it on top | A small score window that floats over your other work (Chrome and Edge on a computer). |
+
+![The insights screen in the dark theme: what to notice, key numbers, the win chance graph and its turning points](docs/img/insights.jpg)
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  S[Match simulator] -->|1. save the ball| D[(Postgres)]
+  S -->|2. announce it| B{{Event bus: memory or Redis}}
+  B --> H[WebSocket hub] --> P[Every fan]
+  D -->|balls missed while away| H
+  B -.->|on the side, never in the way| A[AI commentary and Ask]
+  A -->|numbers and names checked against the balls| B
+```
+
+- `shared/`: the rules of cricket, the simulator and the insights, used by both the server and the browser.
+- `server/`: accounts, realtime, predictions, chat and AI.
+- `web/`: the screens and the 3D ground.
+- `tests/`: every rule, guardrail and line of the contract.
 
 ## The brief, line by line
 

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { buildApp } from '../server/app.ts';
 import { replay, bucketOf, predictionPoints } from '../shared/engine.ts';
+import { dbSsl } from '../server/db.ts';
 import { closeUnbowled, isLocked } from '../server/predictions.ts';
 import type { Ball } from '../shared/types.ts';
 
@@ -234,4 +235,13 @@ describe('ask, summaries and the endless match', () => {
     expect(c.all.find((m) => m.type === 'summary').summary.highlights).toHaveLength(3);
     c.sock.close();
   }, 60_000);
+});
+
+describe('hosting', () => {
+  it('encrypts the link to Supabase, checks identity when given a certificate, and leaves other hosts alone', () => {
+    expect(dbSsl('postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres')).toEqual({ rejectUnauthorized: false });
+    expect(dbSsl('postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres', 'one\\ntwo')).toEqual({ ca: 'one\ntwo' });
+    expect(dbSsl('postgres://u:p@postgres.railway.internal:5432/railway')).toBeUndefined();
+    expect(dbSsl('postgres://u:p@supabase.com.evil.example:5432/x')).toBeUndefined();
+  });
 });
