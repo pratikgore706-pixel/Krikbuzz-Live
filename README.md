@@ -28,11 +28,11 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 
 | What was tested | Result |
 |---|---|
-| 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.5 seconds, slowest 0.7 |
+| 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.1 seconds, slowest 0.3. An earlier run the same day: 0.5 and 0.7 |
 | Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
 | 12 network drops in a row | No ball lost or repeated |
 | Rules of cricket, predictions, chat, AI guardrails, API | 228 tests pass |
-| A fan's visit in a real browser, on a phone and a computer | 11 tests pass: guest login, predict, chat, network drop, proof, rewind |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 16 tests pass: guest login, predict, chat, network drop, proof, rewind |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
@@ -105,7 +105,7 @@ flowchart LR
 
 ```
 npm test                                          every rule, guardrail and contract line
-npm run build && npm run test:browser             a fan's visit in a real browser, phone and computer
+npm run build && npm run test:browser             a fan's visit in a real browser, three sizes
 npm run load -- http://localhost:8080 50 40       50 fans: speed, gaps, and replay after a drop
 npm run load -- http://one:8080,http://two:8080   the same, across two servers
 ```

@@ -1,4 +1,4 @@
-/** What a fan does, in a real browser, on a phone and on a computer, against the built app. */
+/** What a fan does, in a real browser, on a phone, a small laptop and a computer, against the built app. */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,6 +33,9 @@ async function open(width: number, height: number): Promise<Page> {
   await page.addInitScript(() => localStorage.setItem('kb.toured', '1'));
   await page.goto(`${BASE}/m/demo`);
   await page.locator('.row').first().waitFor();
+  // Once it has drawn, pause the ground: without a graphics card it would take the whole processor.
+  await page.waitForFunction(() => '__ground' in window);
+  await page.evaluate(() => (window as any).__ground.setVisible(false));
   return page;
 }
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
@@ -46,7 +49,7 @@ async function predictAsGuest(page: Page) {
   await page.locator('.bucket.mine').first().waitFor();
 }
 
-describe.each([['phone', 390, 844], ['computer', 1440, 900]] as const)('on a %s', (_name, width, height) => {
+describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 1440, 900]] as const)('on a %s', (_name, width, height) => {
   it('logs in as a guest, predicts, chats with another fan, and is told when a message is abuse', async () => {
     const one = await open(width, height), two = await open(width, height), hello = `Kya shot hai ${width}`;
     await predictAsGuest(one);

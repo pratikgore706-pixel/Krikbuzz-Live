@@ -11,7 +11,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-  # A fan's visit in a real browser, on a phone and on a computer.
+  # A fan's visit in a real browser, on a phone, a small laptop and a computer.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
