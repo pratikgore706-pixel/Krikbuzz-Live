@@ -13,8 +13,12 @@ jobs:
       - run: npm test
   # A fan's visit in a real browser, on a phone, a small laptop and a computer.
   browser:
+    name: browser (${{ matrix.screen }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { screen: [phone, small laptop, computer] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,7 +26,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run test:browser
+      - run: npm run test:browser -- -t "on a ${{ matrix.screen }}|script errors"
   # The real container against a real Postgres, with 50 fans.
   container:
     runs-on: ubuntu-latest

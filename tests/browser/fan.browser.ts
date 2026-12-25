@@ -29,15 +29,19 @@ afterAll(async () => {
 afterEach(async () => { await Promise.all((browser?.contexts() ?? []).map((c) => c.close())); });
 
 const errors: string[] = [];
+/** Drawn at half sharpness: the layout is the same, and a test machine without a graphics card has a quarter of the work. */
 async function open(width: number, height: number): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' })).newPage();
+  const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 0.5, serviceWorkers: 'block' })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => localStorage.setItem('kb.toured', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('kb.toured', '1');
+    // Hold the ground still from the start: without a graphics card it would take the whole processor. draw(true) lets it go.
+    let ground: any;
+    Object.defineProperty(window, '__ground', { configurable: true, get: () => ground, set: (g) => { ground = g; g.draw = g.setVisible.bind(g); g.setVisible = () => {}; g.draw(false); } });
+  });
   await page.goto(`${BASE}/m/demo`);
   await page.locator('.row').first().waitFor();
-  // Once it has drawn, pause the ground: without a graphics card it would take the whole processor.
-  await page.waitForFunction(() => '__ground' in window);
-  await page.evaluate(() => (window as any).__ground.setVisible(false));
+  await page.waitForFunction(() => !!(window as any).__ground);
   return page;
 }
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
@@ -122,7 +126,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('lets the fan bat the last over, and keeps the live score going', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
     await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
-    await page.evaluate(() => (window as any).__ground.setVisible(true));
+    await page.evaluate(() => (window as any).__ground.draw(true));
     const before = await score.innerText();
     await page.getByRole('button', { name: "I'm ready" }).click();
     await page.locator('.turn-word').waitFor({ timeout: 40_000 });
