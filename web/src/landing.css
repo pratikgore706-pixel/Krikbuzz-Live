@@ -2,11 +2,11 @@
 .front { background: var(--page); }
 .front .topbar { padding-inline: clamp(12px, 3vw, 36px); }
 a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
-.go { display: inline-block; background: #ffc23d; color: #1c1400; font-weight: 700; font-size: 18px; text-decoration: none; padding: 16px 26px; border-radius: 17px; white-space: nowrap; transition: transform .15s; } .go:hover { transform: scale(1.03); } .go:active { transform: scale(.98); }
+.go { display: inline-block; background: var(--go); color: var(--on-go); font-weight: 700; font-size: 18px; text-decoration: none; padding: 16px 26px; border-radius: 17px; white-space: nowrap; transition: transform .15s; } .go:hover { transform: scale(1.03); } .go:active { transform: scale(.98); }
 
 .day { position: relative; }
 .world { position: sticky; top: calc(60px + env(safe-area-inset-top)); height: calc(100svh - 60px - env(safe-area-inset-top)); background: linear-gradient(#58b3e6, #cfeaf6 45%, #46a04a 47%); overflow: hidden; z-index: 0; }
-[data-theme='night'] .world { background: linear-gradient(#0a143a, #263a80 45%, #1f5a35 47%); }
+[data-theme='night'] .world { background: linear-gradient(var(--night-top), var(--night-low) 45%, #1f5a35 47%); }
 .world canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 .world::after { content: ''; position: absolute; inset: 0; background: #070b14; opacity: 0; transition: opacity .5s; pointer-events: none; } .world.dark::after { opacity: .86; }
 .acts { position: relative; z-index: 1; margin-top: calc(-100svh + 60px); pointer-events: none; } .acts a, .acts .card { pointer-events: auto; }
@@ -21,9 +21,9 @@ a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
 .cue { position: absolute; left: 0; right: 0; top: calc(100svh - 60px - 56px); display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 600; } .cue svg { animation: nod 1.6s ease-in-out infinite; } @keyframes nod { 50% { transform: translateY(6px); } }
 
 /* This over, filling up as you go. */
-.strip-over { position: absolute; z-index: 3; right: 24px; top: 50%; transform: translateY(-50%); display: grid; gap: 4px; background: #0f2440; color: #fff; border-radius: 22px; padding: 8px; opacity: 0; visibility: hidden; transition: opacity .4s; } .strip-over.on { opacity: 1; visibility: visible; }
-.strip-over a { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; padding: 0 5px 0 12px; border-radius: 14px; color: #b9c8de; text-decoration: none; font-weight: 600; font-size: 15.5px; } .strip-over a:hover, .strip-over [aria-current] { color: #fff; background: #24395a; }
-.strip-over .mark:not(.four, .six, .wicket) { background: #2c456b; color: #fff; } .strip-over .mark.empty { background: none; box-shadow: inset 0 0 0 1.5px #47608a; } .strip-over .mark.dot i { background: #dbe5f3; } .strip-over .mark.four { background: #ffc23d; color: #2b1a00; } .strip-over .mark.six { background: #ff6db0; color: #2c0018; } .strip-over .mark.wicket { background: #d92b3a; }
+.strip-over { position: absolute; z-index: 3; right: 24px; top: 50%; transform: translateY(-50%); display: grid; gap: 4px; background: var(--board); color: #fff; border-radius: 22px; padding: 8px; opacity: 0; visibility: hidden; transition: opacity .4s; } .strip-over.on { opacity: 1; visibility: visible; }
+.strip-over a { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; padding: 0 5px 0 12px; border-radius: 14px; color: var(--board-ink2); text-decoration: none; font-weight: 600; font-size: 15.5px; } .strip-over a:hover, .strip-over [aria-current] { color: #fff; background: var(--board-mark); }
+.strip-over .mark:not(.four, .six, .wicket) { background: var(--strip-mark); color: #fff; } .strip-over .mark.empty { background: none; box-shadow: inset 0 0 0 1.5px var(--board-ring); } .strip-over .mark.dot i { background: var(--board-ink3); } .strip-over .mark.four { background: #ffc23d; color: #2b1a00; } .strip-over .mark.six { background: #ff6db0; color: #2c0018; } .strip-over .mark.wicket { background: #d92b3a; }
 .mark.empty { background: none; box-shadow: inset 0 0 0 2px var(--line); }
 
 .act { min-height: 175svh; outline: none; }

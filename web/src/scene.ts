@@ -43,6 +43,14 @@ const LIGHT = [
   { t: 1, top: 0x070f30, low: 0x1c2d6b, sun: 0xeef4ff, sunI: 2.9, amb: 0xa2b5ee, ambI: 1.4, haze: 0x1a2960, y: 75, lamp: 1 },
 ];
 
+/** The night colours live in styles.css with the rest of the dark theme. */
+function nightColours() {
+  const css = getComputedStyle(document.documentElement), of = (k: string, or: number) => new THREE.Color(css.getPropertyValue(`--night-${k}`).trim() || or).getHex();
+  const top = of('top', 0x050505), low = of('low', 0x2b2b2b), haze = of('haze', 0x1f1f1f), glow = of('glow', 0xc9c9c9);
+  for (const l of LIGHT.slice(3)) Object.assign(l, { top, low, haze, amb: glow, sun: 0xffffff });
+  return { trim: of('trim', 0x262626) };
+}
+
 interface Figure { root: THREE.Group; legs: THREE.Mesh[]; arms: THREE.Group[]; body: THREE.Mesh; home: THREE.Vector3; at: THREE.Vector3; goal: THREE.Vector3 | null; speed: number; run: number; cheer: number; bat?: THREE.Group }
 
 export class Ground {
@@ -60,6 +68,8 @@ export class Ground {
   private crowdU = { uTime: { value: 0 }, uHype: { value: 0 }, uDim: { value: 0 } };
   private crowd!: THREE.InstancedMesh;
   private lamps: THREE.Object3D[] = [];
+  private night = nightColours();
+  private trim = new THREE.MeshBasicMaterial({ color: 0x23406f, side: THREE.BackSide });
   private windows!: THREE.PointsMaterial;
   private board!: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; text: string; colour: string; until: number; base: string; baseColour: string };
   private fielders: Figure[] = [];
@@ -261,7 +271,7 @@ export class Ground {
     const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 96, from, len), new THREE.MeshLambertMaterial({ color: 0x8fa3bd, side: THREE.DoubleSide }));
     this.scene.add(bowl);
     // A band of glass boxes between the two tiers.
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(76 + 8 * 2.2 - 0.15, 76 + 8 * 2.2 - 0.15, 3.2, 96, 1, true, from, len), new THREE.MeshBasicMaterial({ color: 0x23406f, side: THREE.BackSide }));
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(76 + 8 * 2.2 - 0.15, 76 + 8 * 2.2 - 0.15, 3.2, 96, 1, true, from, len), this.trim);
     glass.position.y = 2.4 + 8 * 1.15 + 2.7;
     this.scene.add(glass);
     // Roof: a white sail ring held by masts.
@@ -742,6 +752,9 @@ export class Ground {
     this.lamps.forEach((l) => {
       if (l instanceof THREE.Sprite) { l.material.opacity = lamp * 0.9; l.visible = lamp > 0.02; } else (((l as THREE.InstancedMesh).material as THREE.MeshBasicMaterial).color.setScalar(0.72 + lamp * 0.28));
     });
+    const dark = clamp((t - 0.62) / 0.18, 0, 1), base = dark > 0.5 ? `#${new THREE.Color(this.night.trim).getHexString()}` : '#0f2440';
+    this.trim.color.set(0x23406f).lerp(new THREE.Color(this.night.trim), dark);
+    if (base !== this.board.baseColour) { this.board.baseColour = base; if (!this.board.until) this.drawBoard(this.board.base, base); }
     if (this.windows) this.windows.opacity = clamp((t - 0.5) / 0.3, 0, 1) * 0.85;
     this.crowdU.uDim.value = clamp((t - 0.55) / 0.3, 0, 1);
   }
@@ -779,7 +792,7 @@ export class Ground {
     this.resize();
     const time = (this.crowdU.uTime.value += this.still ? 0 : dt);
     this.sinceBall += dt;
-    if (Math.abs(this.light - this.lightGoal) > 0.0005) { this.light = lerp(this.light, this.lightGoal, 1 - Math.exp(-dt * 0.9)); this.applyLight(); }
+    if (Math.abs(this.light - this.lightGoal) > 0.0005) { this.light = lerp(this.light, this.lightGoal, 1 - Math.exp(-dt * (this.lightGoal >= 0.8 && this.light < 0.79 ? 3 : 0.9))); this.applyLight(); }
     this.act(dt);
     this.people(dt, time);
     this.hype = Math.max(0, this.hype - dt * 0.42);

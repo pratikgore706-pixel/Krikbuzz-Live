@@ -43,7 +43,7 @@ export function MatchPage({ id }: { id: string }) {
 
   const theme = themePref === 'auto' ? (game?.current.no === 2 ? 'night' : 'day') : themePref;
   document.documentElement.dataset.theme = theme;
-  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'night' ? '#0c1744' : '#8fcdee'); }, [theme]);
+  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()); }, [theme]);
   useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} | Krikbuzz Live`; }, [game]);
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };

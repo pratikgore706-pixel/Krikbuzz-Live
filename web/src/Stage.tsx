@@ -9,11 +9,11 @@ import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** How far the day has gone: afternoon through innings one, dusk at the break, floodlit after. */
+/** How far the day has gone: afternoon through innings one, floodlit from the first ball after the break. */
 export function lightOf(innings: 1 | 2, legal: number, pref: string) {
   if (pref === 'day') return 0.12;
   if (pref === 'night') return 0.9;
-  return innings === 1 ? (legal / 120) * 0.5 : 0.66 + Math.min(1, legal / 40) * 0.34;
+  return innings === 1 ? (legal / 120) * 0.5 : 0.8 + Math.min(1, legal / 40) * 0.2;
 }
 
 export function Stage() {

@@ -125,7 +125,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
       if (!g) return;
       const a = POSES[i]!, b = POSES[Math.min(6, i + 1)]!, k = calm.matches ? 0 : smooth(Math.max(0, (f - 0.62) / 0.38)), m = (x: number, y: number) => x + (y - x) * k;
       g.setPose({ pos: [0, 1, 2].map((n) => m(a.pos[n]!, b.pos[n]!)) as Pose['pos'], look: [0, 1, 2].map((n) => m(a.look[n]!, b.look[n]!)) as Pose['look'], fov: m(wide3(i), wide3(Math.min(6, i + 1))), follow: a.follow });
-      g.setLight(0.05 + 0.95 * Math.min(1, (i + f) / 6.2));
+      g.setLight(i >= 4 ? 0.8 + 0.2 * Math.min(1, (i - 4 + f) / 2) : 0.05 + 0.4 * Math.min(1, (i + f) / 4)); // the floodlights come on with the dark theme
       if (i !== 0) g.setShift(narrow.matches ? 0 : -0.2, narrow.matches ? 0.21 : 0); else g.setShift(0, narrow.matches ? 0.12 : 0.18);
       if (i !== 1) g.setOrbit(0);
       g.setView(i === 3 ? 'shots' : 'live');
