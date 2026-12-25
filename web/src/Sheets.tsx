@@ -5,7 +5,7 @@ import { forecast, liteOf } from '@shared/sim';
 import { lineFor } from '@shared/commentary';
 import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
-import { get, isWide, openSheet, playReplay, set, signIn, toast, useStore, type CatchUp } from './store';
+import { get, isWide, openSheet, playReplay, set, signIn, toast, useShown, useStore, type CatchUp } from './store';
 import { BallMark, Dialog, GroundMap, Photo, teamVar } from './bits';
 import { ballsOf } from './Scorecard';
 import { speak, hush } from './voice';
@@ -45,9 +45,16 @@ function Login({ first = 'signup', why, then, close }: { first?: 'login' | 'sign
       then?.();
     } catch (err: any) { setError(err.message); setBusy(false); }
   };
+  const guest = async () => {
+    setBusy(true);
+    setError(null);
+    try { await signIn('guest'); close(); then?.(); } catch (err: any) { setError(err.message); setBusy(false); }
+  };
   return (
     <Dialog title={mode === 'signup' ? 'Create your account' : 'Log in'} onClose={close}>
       {why && <p className="lead">{why}</p>}
+      <div className="guest"><button className="second" disabled={busy} onClick={guest}>Try it as a guest</button><small>One tap, no email. You can predict, chat and earn points.</small></div>
+      <p className="or"><span>or use your email</span></p>
       <form className="form" onSubmit={submit}>
         {mode === 'signup' && <label>Name<input name="name" required maxLength={40} autoComplete="nickname" placeholder="What fans will see" /></label>}
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
@@ -108,7 +115,7 @@ function Proof({ title, value, how, seqs, close }: { title: string; value?: stri
 }
 
 function Player({ name, close }: { name: string; close: () => void }) {
-  const { game, balls } = useStore();
+  const { game, balls } = useShown();
   const team = playerInfo(name)!.team;
   const faced = balls.filter((b) => b.striker === name && b.extraType !== 'wide'), bowled = balls.filter((b) => b.bowler === name);
   const bat = game?.innings.flatMap((i) => i.batters).find((b) => b.name === name), bowl = game?.innings.flatMap((i) => i.bowlers).find((b) => b.name === name);

@@ -11,6 +11,7 @@ import { hasVoice, hush, speak } from './voice';
 import { setSound } from './sound';
 import { alertsOn, turnAlerts } from './alerts';
 import { canFloat, floatScore } from './float';
+import { startRewind } from './Rewind';
 
 type P = { close: () => void };
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
@@ -160,6 +161,7 @@ export function Guide({ close }: P) {
   const turn = balls.findLast((b) => ['wicket', 'six', 'four'].includes(ballKind(b))) ?? balls.at(-1);
   const items: { icon: string; name: string; say: ReactNode; act: string; run: () => void; off?: boolean }[] = [
     { icon: 'fork', name: 'Change what happened', say: 'What if that wicket had been a six? The rest of the match is played out 3,000 times to find out.', act: 'Try it on the last big ball', run: () => turn && openSheet({ kind: 'whatif', seq: turn.seq }), off: !turn },
+    { icon: 'rewind', name: 'Rewind the match', say: 'Slide back to any ball. The ground, the score, the insights and even your questions go back to that moment.', act: 'Go back in time', run: watch(startRewind), off: balls.length < 7 },
     { icon: 'tunnel', name: 'Lose your network', say: 'Cut your own connection, wait, then come back. Nothing is missed, and you get the story of what happened.', act: 'Cut my network', run: watch(enterTunnel), off: conn !== 'live' },
     { icon: 'insights', name: 'See what matters', say: 'What is happening, which balls turned the match and who changed it. You can have it explained as if you were new to cricket.', act: 'Open insights', run: tab('insights') },
     { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The camera buttons are on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },

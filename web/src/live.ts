@@ -109,7 +109,7 @@ export function startLive() {
 export const relang = () => { if (get().conn === 'live') { everLive = false; ws?.close(); tries = 0; } };
 
 export function enterTunnel() {
-  set({ conn: 'tunnel', lostAt: Date.now(), catchUp: null });
+  set({ conn: 'tunnel', lostAt: Date.now(), catchUp: null, at: null });
   ws?.close();
   clearTimeout(timer);
 }

@@ -68,6 +68,15 @@ describe('health and auth', () => {
     expect((await call('/api/auth/signup', { email: 'a@b.in', password: '1', name: 'x' })).status).toBe(400);
     expect((await call('/api/auth/signup', { email: `sneaky.${run}@b.in`, password: 'secret123', name: 'x', role: 'admin' })).body.user.role).toBe('fan');
   });
+  it('lets a visitor in as a guest with one tap: an ordinary fan who can predict, and nobody can log in as them', async () => {
+    const one = await call('/api/auth/guest', {}), two = await call('/api/auth/guest', {});
+    expect(one.status).toBe(201);
+    expect(one.body.user).toMatchObject({ role: 'fan', name: expect.stringMatching(/^Guest \d{4}$/) });
+    expect(two.body.user.id).not.toBe(one.body.user.id);
+    expect((await call('/api/matches/demo/simulate', { action: 'ball' }, one.body.token)).status).toBe(403);
+    expect((await call('/api/matches/demo/chat', { text: 'Hello from a guest' }, one.body.token)).status).toBe(201);
+    expect((await call('/api/auth/login', { email: one.body.user.email, password: 'guest' })).status).toBe(401);
+  });
   it('keeps simulate for admins', async () => {
     expect((await call('/api/matches/demo/simulate', {})).status).toBe(401);
     expect((await call('/api/matches/demo/simulate', {}, 'forged.token.here')).status).toBe(401);
@@ -226,6 +235,16 @@ describe('ask, summaries and the endless match', () => {
     expect(a.body.answer).toEqual(expect.any(String));
     expect((await call('/api/matches/demo/ask', { question: 'Who won the 2011 World Cup?' })).body.answered).toBe(false);
     expect((await call('/api/matches/demo/ask', {})).status).toBe(400);
+  });
+  it('answers a rewound question as of that ball, with nothing from later', async () => {
+    const m = server.matches.get('demo')!, now = () => m.balls.filter((b) => b.game === m.row.game);
+    await until(() => now().length > 12);
+    const mine = now();
+    const then = mine[Math.floor(mine.length / 2)]!;
+    const r = (await call('/api/matches/demo/ask', { question: 'score', at: then.seq })).body;
+    expect(r.answer).toContain(`${then.score.runs}/${then.score.wickets}`);
+    expect(Math.max(...r.proof.flatMap((p: any) => p.seqs))).toBeLessThanOrEqual(then.seq);
+    expect((await call('/api/matches/demo/ask', { question: 'score', at: -1 })).status).toBe(400);
   });
   it('writes a summary with 3 highlights and rolls into the next match without a break in seq', async () => {
     const c = listen(server.matches.get('demo')!.lastSeq), g = server.matches.get('demo')!.row.game;

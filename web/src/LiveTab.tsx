@@ -4,7 +4,7 @@ import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
 import { oversText, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
-import { openSheet, playReplay, set, useStore, type Summary } from './store';
+import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
 import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
 import { PredictNudge } from './Predict';
 import { TopInsight } from './Insights';
@@ -12,7 +12,7 @@ import { forecast, liteOf } from '@shared/sim';
 import { markToured, toured } from './Tour';
 
 export function LiveTab({ wide }: { wide: boolean }) {
-  const { game, summaries } = useStore();
+  const { game, summaries, at } = useShown();
   if (!game) return null;
   // The innings story matters at the break and at the end. After that it waits in the scorecard.
   const story = game.result ? summaries : game.current.no === 2 && game.current.legal < 6 ? summaries.filter((s) => s.innings === 1) : [];
@@ -20,7 +20,7 @@ export function LiveTab({ wide }: { wide: boolean }) {
     <div className="live">
       <div className="lead-in">
         <Welcome />
-        <PredictNudge />
+        {at == null && <PredictNudge />}
         {!wide && <Now />}
         <TopInsight />
       </div>
@@ -46,7 +46,7 @@ function Welcome() {
 
 /** Who is batting, who is bowling, and who is likely to win. */
 export function Now() {
-  const { game } = useStore();
+  const { game } = useShown();
   if (!game) return null;
   const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
   return <div className="now"><Crease inn={inn} /><WinBar /></div>;
@@ -80,7 +80,7 @@ function Crease({ inn }: { inn: Innings }) {
 }
 
 function WinBar() {
-  const { balls, game } = useStore();
+  const { balls, game } = useShown();
   const chance = balls.at(-1)?.winChance;
   if (!chance || !game) return null;
   const [a, b] = [...game.meta.teams].sort();
@@ -96,7 +96,7 @@ function WinBar() {
 
 /** The four numbers a fan looks for next. Each one opens the balls it was counted from. */
 export function Facts({ inn }: { inn: Innings }) {
-  const { balls, game } = useStore();
+  const { balls, game } = useShown();
   // Played out on this device, once an over, so the number does not twitch on every ball.
   const likely = useMemo(() => {
     if (!game || game.current.no === 2 || inn.done || inn.legal < 6) return null;
@@ -137,7 +137,7 @@ export function SummaryCard({ s }: { s: Summary }) {
 
 const KEY = (b: Ball) => ['wicket', 'six', 'four'].includes(ballKind(b));
 export function Feed() {
-  const { balls, lang, game } = useStore();
+  const { balls, lang, game } = useShown();
   const [key, setKey] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [count, setCount] = useState(40);
@@ -153,7 +153,7 @@ export function Feed() {
           <button aria-pressed={key} onClick={() => setKey(true)}>Big moments</button>
         </div>
       </div>
-      {list.length > 0 && <p className="hint">Tap any ball to watch it again, or to ask what if.</p>}
+      {list.length > 0 && <p className="hint">Tap any ball to watch it again, change it, or go back to it.</p>}
       {!list.length && <p className="empty">{key ? 'No boundary or wicket yet. They will show up here.' : 'The first ball is on its way.'}</p>}
       <p className="sr" aria-live="polite">{balls.length > 0 && KEY(balls.at(-1)!) ? lineFor(balls.at(-1)!, lang) : ''}</p>
       <ul lang={lang === 'hinglish' ? 'hi-Latn' : lang}>
@@ -192,6 +192,7 @@ const Row = memo(function Row({ b, lang, open, fresh, toggle }: { b: Ball; lang:
           <div>
             <button className="chip" onClick={() => { set({ shots: null }); playReplay([b]); scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon name="replay" size={17} /> Watch again</button>
             <button className="chip" onClick={() => openSheet({ kind: 'whatif', seq: b.seq })}><Icon name="fork" size={17} /> What if?</button>
+            <button className="chip" onClick={() => { rewindTo(b.seq); if (!isWide()) scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon name="rewind" size={17} /> Go back to here</button>
           </div>
         </div>
       )}

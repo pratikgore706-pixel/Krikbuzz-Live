@@ -10,7 +10,7 @@ export interface Prediction { id: string; game: number; innings: number; over: n
 export interface Leader { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
-export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string }
+export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
 export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat' | 'ask';
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel';
 export type ThemePref = 'auto' | 'day' | 'night';
@@ -32,6 +32,8 @@ interface State {
   game: GameState | null;
   balls: Ball[];
   lastSeq: number;
+  /** The ball a fan has rewound to, or null when they are watching live. */
+  at: number | null;
   summaries: Summary[];
   conn: Conn;
   lostAt: number | null;
@@ -55,7 +57,7 @@ interface State {
   sound: boolean;
   voice: boolean;
   shots: { seqs: number[] | null; label: string } | null;
-  /** The ground is small unless a fan opens it up. */
+  /** The ground is opened up. */
   big: boolean;
   cam: Cam;
   /** Explain insights to someone new to cricket. */
@@ -65,7 +67,7 @@ interface State {
 const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
 
 export const useStore = create<State>(() => ({
-  matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, summaries: [],
+  matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
   conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
   lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
@@ -144,7 +146,7 @@ export function addBalls(list: Ball[], live: boolean): boolean {
   return true;
 }
 export function startGame(meta: GameMeta) {
-  set({ meta, game: replay(meta, []), balls: [], summaries: [], shots: null, status: 'ready' });
+  set({ meta, game: replay(meta, []), balls: [], at: null, summaries: [], shots: null, status: 'ready' });
 }
 export function setCommentary(seq: number, c: Commentary) {
   const { balls } = get();
@@ -176,7 +178,7 @@ export async function loadUser() {
   if (!hasToken()) return;
   try { set({ user: (await api<{ user: User }>('/auth/me')).user }); await loadMine(); } catch (e: any) { if (e.status === 401) setToken(null); }
 }
-export async function signIn(mode: 'login' | 'signup', body: Record<string, string>) {
+export async function signIn(mode: 'login' | 'signup' | 'guest', body: Record<string, string> = {}) {
   const r = await api<{ token: string; user: User }>(`/auth/${mode}`, body);
   setToken(r.token);
   set({ user: r.user });
@@ -199,13 +201,33 @@ export async function loadChat() {
 }
 export const addChat = (m: ChatMsg) => set((s) => (s.chat.some((x) => x.id === m.id) ? s : { chat: [...s.chat, m].slice(-200), unread: s.tab === 'chat' ? 0 : s.unread + 1 }));
 
+// ---------- rewind ----------
+let past: { meta: GameMeta; at: number; balls: Ball[]; game: GameState } | null = null;
+/** The match as this fan is looking at it: live, or as it stood at the ball they rewound to. */
+export function useShown(): State {
+  const s = useStore();
+  if (s.at == null || !s.meta) return s;
+  if (past?.at !== s.at || past.meta !== s.meta) {
+    const balls = s.balls.filter((b) => b.seq <= s.at!);
+    past = { meta: s.meta, at: s.at, balls, game: replay(s.meta, balls) };
+  }
+  const over = (no: number) => past!.balls.some((b) => b.innings === no && b.ends.innings);
+  return { ...s, balls: past.balls, game: past.game, summaries: s.summaries.filter((x) => over(x.innings)) };
+}
+export function rewindTo(seq: number | null) {
+  const { balls } = get();
+  if (seq != null && !balls.some((b) => b.seq === seq)) return;
+  set({ at: seq });
+  if (seq == null) { set({ shots: null }); const b = balls.at(-1); if (b) playReplay([b]); }
+}
+
 let qaId = 0;
 export async function askMatch(q: string) {
-  const id = ++qaId;
-  set((s) => ({ qa: [...s.qa, { id, q }] }));
+  const id = ++qaId, { at, balls } = get(), b = at == null ? null : balls.find((x) => x.seq === at);
+  set((s) => ({ qa: [...s.qa, { id, q, when: b ? `As it was at over ${b.over - 1}.${b.ball}` : undefined }] }));
   const patch = (p: Partial<QA>) => set((s) => ({ qa: s.qa.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
   try {
-    const r = await api(`/matches/${get().matchId}/ask`, { question: q, lang: get().lang });
+    const r = await api(`/matches/${get().matchId}/ask`, { question: q, lang: get().lang, ...(at == null ? {} : { at }) });
     patch({ a: r.answer, answered: r.answered, source: r.source, how: r.how, proof: r.proof });
     return r.answer as string;
   } catch (e: any) { patch({ error: e.message }); return null; }

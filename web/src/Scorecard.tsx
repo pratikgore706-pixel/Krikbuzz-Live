@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
 import { dismissal, oversText, rate, type Innings, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
-import { openSheet, useStore } from './store';
+import { openSheet, useShown } from './store';
 import { Crest, teamVar } from './bits';
 import { SummaryCard } from './LiveTab';
 
 export function CardTab() {
-  const { game, summaries } = useStore();
+  const { game, summaries } = useShown();
   const [pick, setPick] = useState<number | null>(null);
   if (!game) return null;
   const inn = game.innings[(pick ?? game.current.no) - 1] ?? game.current;
@@ -63,7 +63,7 @@ const W = 340, H = 168, L = 28, R = 58, T = 10, B = 22;
 
 /** Runs as they built up, ball by ball, one line for each side. */
 export function RunsChart() {
-  const { game, balls } = useStore();
+  const { game, balls } = useShown();
   const [at, setAt] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   if (!game || balls.length < 2) return null;

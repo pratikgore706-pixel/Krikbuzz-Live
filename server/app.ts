@@ -6,6 +6,7 @@ import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
+import { replay } from '../shared/engine.ts';
 import { BUCKETS, LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Config } from './config.ts';
 import { openDb, setting } from './db.ts';
@@ -38,7 +39,7 @@ const Prediction = z.object({
   bucket: z.enum(BUCKETS as [string, ...string[]]), game: z.coerce.number().int().min(1).optional(),
 });
 const Text = z.object({ text: z.string().trim().min(1, 'Write something first.').max(300, 'Keep it under 300 characters.') });
-const Question = z.object({ question: z.string().trim().min(2, 'Type a question first.').max(300, 'Keep the question under 300 characters.'), lang: z.enum(LANGS as [Lang, ...Lang[]]).optional() });
+const Question = z.object({ question: z.string().trim().min(2, 'Type a question first.').max(300, 'Keep the question under 300 characters.'), lang: z.enum(LANGS as [Lang, ...Lang[]]).optional(), at: z.number().int().min(0).optional() });
 const Simulate = z.object({ action: z.enum(['ball', 'queue', 'start']).default('ball'), event: z.enum(['wicket', 'six', 'four', 'dot', 'wide']).optional() });
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
 const Sub = z.object({
@@ -152,6 +153,12 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
     return reply.code(201).send(await auth.signup(b.email, b.password, b.name));
   });
+  // One tap, no form: a new, ordinary fan each time, so two visitors never share points or a name.
+  app.post('/api/auth/guest', async (req, reply) => {
+    await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
+    const id = randomUUID();
+    return reply.code(201).send(await auth.signup(`guest-${id}@guest.krikbuzz.local`, randomUUID(), `Guest ${id.replace(/\D/g, '').slice(0, 4).padEnd(4, '7')}`));
+  });
   app.post('/api/auth/login', async (req) => {
     const b = parse(Login, req.body);
     await slow(`login:${b.email}`, 20, 600_000, 'Too many login attempts.');
@@ -231,10 +238,13 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   app.post('/api/matches/:id/ask', async (req) => {
     const m = matchOf(req);
-    const { question, lang } = parse(Question, req.body);
+    const { question, lang, at } = parse(Question, req.body);
     const user: User | null = await auth.fromRequest(req);
     await slow(`ask:${user?.id ?? req.ip}`, 20, 60_000, 'That is a lot of questions.');
     if (!m.state) return { answer: 'This match has not started yet, so there is nothing to answer from.', answered: false, source: 'computed', how: null, proof: [] };
+    // A fan who has rewound asks about the match as it stood then, so later balls must not leak into the answer.
+    const then = at == null || at >= m.lastSeq ? [] : m.balls.filter((b) => b.seq <= at);
+    if (then.length) return ask(question, replay(m.state.meta, then), then, llm, lang);
     // Work on a snapshot, so a ball bowled mid-answer cannot mix two scores.
     return ask(question, structuredClone(m.state), [...m.balls], llm, lang);
   });

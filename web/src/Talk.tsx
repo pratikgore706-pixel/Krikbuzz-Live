@@ -55,9 +55,12 @@ export function ChatTab() {
 }
 
 const IDEAS = ['Who is the top scorer?', 'Who is likely to win?', 'How many runs in the last 5 overs?', 'Who hit the first six?', 'Sabse zyada run kisne banaye?'];
+/** Only once both teams have batted, or there is nothing to compare. */
+const BOTH_BATTED = 'Which team batted better in the powerplay?';
 
 export function AskTab() {
-  const { qa, lang, voice, conn } = useStore();
+  const { qa, lang, voice, conn, at, balls } = useStore(), back = at == null ? null : balls.find((b) => b.seq === at);
+  const ideas = (back ?? balls.at(-1))?.innings === 2 ? [BOTH_BATTED, ...IDEAS.slice(0, 4)] : IDEAS;
   const [text, setText] = useState('');
   const [hearing, setHearing] = useState(false);
   const stop = useRef<(() => void) | null>(null), box = useRef<HTMLDivElement>(null);
@@ -89,17 +92,17 @@ export function AskTab() {
       <div className="log" ref={box} role="log" aria-label="Questions and answers" tabIndex={0}>
         {!qa.length && (
           <div className="intro">
-            <h2>Ask about this match</h2>
-            <p>Type a question, or say it. Tap any number in the answer to see the balls it was counted from.</p>
-            <ul className="starters">{IDEAS.map((q) => <li key={q}><button onClick={() => go(q)}>{q}<Icon name="send" size={16} /></button></li>)}</ul>
+            <h2>{back ? `Ask about over ${back.over - 1}.${back.ball}` : 'Ask about this match'}</h2>
+            <p>{back && 'You have rewound the match, so answers are as they stood at that ball. '}Type a question, or say it. Tap any number in the answer to see the balls it was counted from.</p>
+            <ul className="starters">{ideas.map((q) => <li key={q}><button onClick={() => go(q)}>{q}<Icon name="send" size={16} /></button></li>)}</ul>
           </div>
         )}
         {qa.map((x) => <Answer key={x.id} x={x} />)}
       </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void go(text); }}>
-        {qa.length > 0 && <div className="quick" aria-label="Example questions">{IDEAS.map((q) => <button type="button" key={q} onClick={() => go(q)}>{q}</button>)}</div>}
+        {qa.length > 0 && <div className="quick" aria-label="Example questions">{ideas.map((q) => <button type="button" key={q} onClick={() => go(q)}>{q}</button>)}</div>}
         <div className="field">
-          <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={hearing ? 'Listening…' : 'Ask about this match'} aria-label="Question" />
+          <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={hearing ? 'Listening…' : back ? `Ask as of over ${back.over - 1}.${back.ball}` : 'Ask about this match'} aria-label="Question" />
           {canListen && <button type="button" className={`icon ${hearing ? 'hot' : ''}`} onClick={talk} aria-pressed={hearing} aria-label={hearing ? 'Stop listening' : 'Ask by voice'}><Icon name="mic" /></button>}
           <button className="icon solid" disabled={!text.trim() || conn === 'tunnel'} aria-label="Ask"><Icon name="send" /></button>
         </div>
@@ -133,6 +136,7 @@ function Answer({ x }: { x: QA }) {
           <p>{withProof(x.a, x.proof ?? []).map((p, i) => (typeof p === 'string' ? p : (
             <button key={i} className="num" onClick={() => openSheet({ kind: 'proof', title: p.label, value: p.value, how: x.how, seqs: p.seqs })} aria-label={`${p.value}, ${p.label}. Show the balls`}>{p.value}</button>
           )))}</p>
+          {x.when && <small className="when">{x.when}</small>}
           {x.answered && x.how && <small>{x.how} {x.source === 'ai' ? 'Worded by AI, numbers checked.' : ''}</small>}
         </div>
       )}

@@ -3,8 +3,9 @@ import { TEAMS } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
-import { isWide, onBall, onReplay, playReplay, remember, set, useStore, type Cam } from './store';
+import { get, isWide, onBall, onReplay, playReplay, remember, set, useShown, useStore, type Cam } from './store';
 import { enterTunnel, leaveTunnel } from './live';
+import { startRewind } from './Rewind';
 import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +24,7 @@ export function Stage() {
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale, big, cam } = useStore();
+  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale, big, cam, at } = useShown();
   const inn = game?.current;
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function Stage() {
         ground.current = g;
         g.still = calm.matches;
         (window as any).__ground = g;
-        off.push(onBall((b) => g.playBall(b, isLeftHanded(b.striker))), onReplay((list) => g.playMany(list, (b) => isLeftHanded(b.striker))));
+        off.push(onBall((b) => { if (get().at == null) g.playBall(b, isLeftHanded(b.striker)); }), onReplay((list) => g.playMany(list, (b) => isLeftHanded(b.striker))));
         // Do not draw what nobody can see.
         const io = new IntersectionObserver(([e]) => g.setVisible(e!.isIntersecting && !document.hidden));
         io.observe(canvas.current);
@@ -68,7 +69,7 @@ export function Stage() {
   const resize = () => { set({ big: !big, ...(big ? { shots: null } : {}) }); if (isWide()) remember('ground', big ? 'small' : 'big'); else scrollTo({ top: 0, behavior: 'smooth' }); };
 
   useEffect(() => onBall((b) => {
-    if (!b.wicket && !(b.boundary && b.runsBat >= 4)) return;
+    if (get().at != null || (!b.wicket && !(b.boundary && b.runsBat >= 4))) return;
     const n = b.seq;
     setTimeout(() => setMoment({ ball: b, n }), 420);
     setTimeout(() => setMoment((m) => (m?.n === n ? null : m)), 2300);
@@ -91,9 +92,10 @@ export function Stage() {
 
       {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span></div>}
 
-      <p className="onair"><i className={`pulse ${conn}`} />{conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
+      <p className="onair"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
       {last && mode === '3d' && <div className="stage-tools">
         {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
+        {!shots && at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={18} />Rewind</button>}
         {(big || shots) && <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>}
         <button className="glass" aria-expanded={big} onClick={resize}><Icon name={big ? 'shrink' : 'expand'} size={18} />{big ? 'Smaller' : 'Bigger'}</button>
       </div>}
@@ -125,7 +127,7 @@ function Tunnel({ since }: { since: number }) {
 
 /** The scoreboard under the ground. It says in words what each number is. */
 export function Scoreboard() {
-  const { game, balls } = useStore();
+  const { game, balls } = useShown();
   const inn = game?.current, shown = inn?.overs.at(-1) ?? game?.innings[0]?.overs.at(-1);
   if (!game || !inn) return null;
   const sc = scoreOf(inn, game.meta.overs), other = game.innings.find((i) => i !== inn), end = game.result;
@@ -154,7 +156,7 @@ export function Scoreboard() {
 
 /** The score in one line, for the top bar on a phone once the scoreboard has scrolled away. */
 export function MiniScore() {
-  const { game } = useStore(), [away, setAway] = useState(false);
+  const { game } = useShown(), [away, setAway] = useState(false);
   useEffect(() => {
     const el = document.querySelector('.scoreboard');
     if (!el) return;

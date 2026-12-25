@@ -4,7 +4,7 @@ import { TEAMS, surname } from '@shared/teams';
 import { oversText, type Innings } from '@shared/engine';
 import { impact, insights, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
-import { askMatch, isWide, openSheet, remember, set, useStore } from './store';
+import { askMatch, isWide, openSheet, remember, set, useShown, useStore } from './store';
 import { BallMark, Icon, Photo, ballWords, teamVar } from './bits';
 import { Facts } from './LiveTab';
 import { RunsChart } from './Scorecard';
@@ -30,7 +30,7 @@ function Card({ x }: { x: Insight }) {
         <button className="chip" onClick={() => askNow(x.ask)}><Icon name="ask" size={17} />{x.ask}</button></div></li>
   );
 }
-const useInsights = () => { const { game, balls } = useStore(); return useMemo(() => (game ? insights(game, balls) : []), [game, balls]); };
+const useInsights = () => { const { game, balls } = useShown(); return useMemo(() => (game ? insights(game, balls) : []), [game, balls]); };
 
 /** The single most interesting thing right now, for the commentary screen. */
 export function TopInsight() {
@@ -44,7 +44,7 @@ export function TopInsight() {
 }
 
 export function InsightsTab() {
-  const { game, balls } = useStore(), list = useInsights();
+  const { game, balls } = useShown(), list = useInsights();
   if (!game) return null;
   return (
     <div className="insights-tab">
@@ -82,7 +82,7 @@ const VIEWS = { win: 'Win chance', runs: 'Runs', overs: 'Overs', balls: 'Every b
 type ViewId = keyof typeof VIEWS;
 
 function Charts() {
-  const { balls } = useStore();
+  const { balls } = useShown();
   const [view, setView] = useState<ViewId>('win');
   if (balls.length < 2) return null;
   return (
@@ -100,7 +100,7 @@ const at = (x: number, el: SVGSVGElement) => { const r = el.getBoundingClientRec
 
 /** One line. Above the middle one side is ahead, below it the other. */
 function WinChart() {
-  const { balls, game } = useStore();
+  const { balls, game } = useShown();
   const [pick, setPick] = useState<number | null>(null);
   const turns = useMemo(() => turningPoints(balls), [balls]);
   if (!game) return null;
@@ -135,16 +135,16 @@ function WinChart() {
 
 /** Which innings the chart is about. */
 function Sides({ pick, onPick }: { pick: Innings; onPick: (n: number) => void }) {
-  const { game } = useStore(), list = game!.innings.filter((i) => i.overs.length);
+  const { game } = useShown(), list = game!.innings.filter((i) => i.overs.length);
   return list.length < 2 ? <p className="hint">{TEAMS[pick.batting].name}</p> : (
     <div className="seg fit" role="group" aria-label="Innings">{list.map((i) => <button key={i.no} aria-pressed={i === pick} onClick={() => onPick(i.no)}>{TEAMS[i.batting].city}</button>)}</div>
   );
 }
-const useSide = () => { const { game } = useStore(), [no, setNo] = useState<number | null>(null), played = game!.innings.filter((i) => i.overs.length); return [played.find((i) => i.no === no) ?? played.at(-1)!, setNo] as const; };
+const useSide = () => { const { game } = useShown(), [no, setNo] = useState<number | null>(null), played = game!.innings.filter((i) => i.overs.length); return [played.find((i) => i.no === no) ?? played.at(-1)!, setNo] as const; };
 const overProof = (inn: Innings, over: number) => { const o = inn.overs.find((x) => x.over === over); if (o) openSheet({ kind: 'proof', title: `runs in over ${over}`, value: String(o.runs), how: `${o.bowler} bowled it to ${TEAMS[inn.batting].name}.`, seqs: o.seqs }); };
 
 function OverBars() {
-  const { game } = useStore(), [inn, setNo] = useSide(), max = game!.meta.overs, [hot, setHot] = useState<number | null>(null);
+  const { game } = useShown(), [inn, setNo] = useSide(), max = game!.meta.overs, [hot, setHot] = useState<number | null>(null);
   const top = Math.max(12, ...inn.overs.map((o) => o.runs)), step = top > 18 ? 10 : 6, ceil = Math.ceil(top / step) * step, w = (W - L - R) / max;
   const Y = (v: number) => T + 8 + (1 - v / ceil) * (H - T - 8 - B), sel = inn.overs.find((o) => o.over === hot);
   const over = (e: { clientX: number; currentTarget: SVGSVGElement }) => Math.floor((at(e.clientX, e.currentTarget) - L) / w) + 1;
@@ -166,7 +166,7 @@ function OverBars() {
 
 /** Every ball of an innings on one page. Rows are overs. */
 function BallMap(): ReactNode {
-  const { balls } = useStore(), [inn, setNo] = useSide();
+  const { balls } = useShown(), [inn, setNo] = useSide();
   const by = useMemo(() => { const m = new Map<number, Ball[]>(); for (const b of balls) if (b.innings === inn.no) m.set(b.over, [...(m.get(b.over) ?? []), b]); return m; }, [balls, inn.no]);
   return (
     <>
