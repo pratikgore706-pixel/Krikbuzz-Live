@@ -25,7 +25,7 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 
 | Feature | What a fan sees |
 |---|---|
-| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Tap **Bigger** for four cameras: TV, stumps, batter and above. |
+| The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Open **Guide** and press **Cut my network** to try it. |
 | AI with proof | Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |

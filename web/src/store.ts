@@ -81,7 +81,7 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
-export const remember = (k: 'lang' | 'theme' | 'simple' | 'text', v: string) => localStorage.setItem(`kb.${k}`, v);
+export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: string) => localStorage.setItem(`kb.${k}`, v);
 
 /** Things that want to know about each ball as it lands: the 3D ground, sound and speech. */
 type BallListener = (b: Ball, live: boolean) => void;
@@ -215,6 +215,8 @@ export const go = (path: string) => { history.pushState(null, '', path); dispatc
 /** Wide screens show the ground and one panel side by side. Phones show one thing at a time. */
 export const wideQuery = matchMedia('(min-width: 1160px)');
 export const isWide = () => wideQuery.matches;
+/** On a computer the ground opens big, unless this fan made it smaller last time. On a phone it opens small, so the score and sections show. */
+export const opensBig = () => wideQuery.matches && saved<string>('ground', 'big') === 'big';
 
 export async function rename(name: string) {
   const { user } = await api<{ user: User }>('/auth/me', { name }, 'PATCH');

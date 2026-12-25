@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
-import { catchUpFromLastVisit, get, go, loadLeaders, loadMatch, onBall, openSheet, set, useStore, wideQuery, type Tab } from './store';
+import { catchUpFromLastVisit, get, go, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
 import { MiniScore, Scoreboard, Stage } from './Stage';
 import { InsightsTab } from './Insights';
@@ -22,12 +22,12 @@ const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id
 export function MatchPage({ id }: { id: string }) {
   const { status, error, tab, game, themePref, sound, voice, user, toast, unread, big, text } = useStore();
   const [wide, setWide] = useState(wideQuery.matches);
-  useEffect(() => { const f = () => setWide(wideQuery.matches); wideQuery.addEventListener('change', f); return () => wideQuery.removeEventListener('change', f); }, []);
+  useEffect(() => { const f = () => { setWide(wideQuery.matches); set({ big: opensBig() }); }; wideQuery.addEventListener('change', f); return () => wideQuery.removeEventListener('change', f); }, []);
 
   useEffect(() => {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, big: false });
+    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       stop = startLive();

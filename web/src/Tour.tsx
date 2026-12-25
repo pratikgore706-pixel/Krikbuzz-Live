@@ -7,7 +7,7 @@ export const toured = () => !!localStorage.getItem(seenKey);
 export const markToured = () => localStorage.setItem(seenKey, '1');
 
 const STEPS = [
-  { at: '.stage', title: 'The ground', text: 'Each ball is acted out here as it is bowled. Press Bigger to open it up and change the camera.' },
+  { at: '.stage', title: 'The ground', text: 'Each ball is acted out here as it is bowled. Change the camera, or use the Bigger and Smaller button to resize it.' },
   { at: '.scoreboard', title: 'The score', text: 'Runs and wickets so far, what is still needed, and every ball of this over.' },
   { at: '.sections', title: 'The rest of the match', text: 'Commentary, insights, the scorecard, predictions, fan chat and questions. These buttons are always in reach.' },
   { at: '.feed .head', title: 'Every ball has more inside', text: 'Tap any ball in this list to watch it again, or to see how the match would change if it had gone differently.' },

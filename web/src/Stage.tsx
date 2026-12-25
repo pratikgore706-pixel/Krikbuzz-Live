@@ -3,7 +3,7 @@ import { TEAMS } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
-import { isWide, onBall, onReplay, playReplay, set, useStore, type Cam } from './store';
+import { isWide, onBall, onReplay, playReplay, remember, set, useStore, type Cam } from './store';
 import { enterTunnel, leaveTunnel } from './live';
 import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
 
@@ -65,7 +65,7 @@ export function Stage() {
   }, [inn?.no, inn?.legal, themePref, mode]);
   const shown = shots ? balls.filter((b) => (shots.seqs ? shots.seqs.includes(b.seq) : b.innings === (balls.at(-1)?.innings ?? 1))) : [];
   useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live', big ? cam : 'tv'); }, [shots, shots && shown.length, mode, big, cam]);
-  const resize = () => { set({ big: !big, ...(big ? { shots: null } : {}) }); if (!isWide()) scrollTo({ top: 0, behavior: 'smooth' }); };
+  const resize = () => { set({ big: !big, ...(big ? { shots: null } : {}) }); if (isWide()) remember('ground', big ? 'small' : 'big'); else scrollTo({ top: 0, behavior: 'smooth' }); };
 
   useEffect(() => onBall((b) => {
     if (!b.wicket && !(b.boundary && b.runsBat >= 4)) return;
