@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { applyDelivery, replay, type GameState } from '@shared/engine';
-import { storyOf, type Story, type StoryLine } from '@shared/story';
+import { storyOf, thisMatch, type Story, type StoryLine } from '@shared/story';
 import type { Ball, Bucket, Commentary, GameMeta, Lang } from '@shared/types';
 import { api, hasToken, setToken } from './api';
 
@@ -21,7 +21,7 @@ export type Sheet =
   | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' } | { kind: 'director' }
   | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' }
   | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
-export interface CatchUp { story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
+export interface CatchUp { /** Whole matches that finished before the one this story is about. */ earlier: number; story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
 
 interface State {
   matchId: string;
@@ -38,6 +38,8 @@ interface State {
   conn: Conn;
   lostAt: number | null;
   viewers: number;
+  /** Milliseconds from the server to this screen, measured now and then. */
+  delay: number | null;
   catchUp: CatchUp | null;
   tab: Tab;
   sheet: Sheet | null;
@@ -68,7 +70,7 @@ const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.$
 
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
-  conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
+  conn: 'connecting', lostAt: null, viewers: 0, delay: null, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
   lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
   big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
@@ -154,10 +156,11 @@ export function setCommentary(seq: number, c: Commentary) {
   if (i >= 0) set({ balls: balls.with(i, { ...balls[i]!, commentary: c }) });
 }
 
-export function showCatchUp(balls: Ball[], why: CatchUp['why'], secondsAway: number) {
+export function showCatchUp(missed: Ball[], why: CatchUp['why'], secondsAway: number) {
   const { lang, matchId } = get();
+  const { balls, earlier } = thisMatch(missed);
   const since = balls[0]!.seq - 1;
-  set({ catchUp: { balls, why, secondsAway, story: storyOf(balls, lang) } });
+  set({ catchUp: { balls, earlier, why, secondsAway, story: storyOf(balls, lang) } });
   // Our own story shows at once. If the AI tells it better, swap that in.
   api<Story & { told: string | null }>(`/matches/${matchId}/catchup?since=${since}&lang=${lang}`).then((r) => {
     const c = get().catchUp;

@@ -159,8 +159,8 @@ function CatchMeUp({ c }: { c: CatchUp }) {
   const strip = balls.slice(-48);
   const away = c.secondsAway >= 120 ? `${Math.round(c.secondsAway / 60)} minutes` : `${c.secondsAway} seconds`;
   return (
-    <Dialog title={`You missed ${story.missed} ball${story.missed > 1 ? 's' : ''}`} onClose={close} clear>
-      <p className="lead">{c.why === 'network' ? `Your network dropped for ${away}.` : `You were away for ${away}.`} Every ball is back, in order. Here is the story.</p>
+    <Dialog title={`You missed ${story.missed} ball${story.missed > 1 ? 's' : ''}`} onClose={close} clear side>
+      <p className="lead">{c.why === 'network' ? `Your network dropped for ${away}.` : `You were away for ${away}.`} {c.earlier > 0 ? `${c.earlier === 1 ? 'One match' : `${c.earlier} matches`} finished in that time. This is the story of the one being played now.` : 'Every ball is back, in order. Here is the story.'}</p>
       <div className="strip" aria-label={`${story.runs} runs and ${story.wickets} wickets while you were away`}>{strip.map((b, i) => <span key={b.seq} className={i < seen - (balls.length - strip.length) ? 'on' : ''}><BallMark ball={b} /></span>)}</div>
       <div className="track" aria-hidden="true"><i style={{ transform: `scaleX(${at})` }} /></div>
       {story.told ? <p className="told">{story.told}</p> : (

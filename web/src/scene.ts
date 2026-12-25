@@ -125,6 +125,7 @@ export class Ground {
   private stumps: { mesh: THREE.Mesh; home: THREE.Vector3; v: THREE.Vector3; spin: number }[] = [];
   private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   private shotGroup = new THREE.Group();
+  private overGroup = new THREE.Group();
   private roof = new THREE.Group();
   private play: { ball: Ball; t: number; speed: number; path: THREE.CatmullRomCurve3 | null; flight: number; stop: THREE.Vector3; chaser: Figure | null; done: boolean; runs: number; flags: Set<string> } | null = null;
   private queue: Ball[] = [];
@@ -188,7 +189,7 @@ export class Ground {
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), this.sky);
-    this.scene.add(dome, this.amb, this.sun, this.sun.target, this.shotGroup);
+    this.scene.add(dome, this.amb, this.sun, this.sun.target, this.shotGroup, this.overGroup);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(innerWidth > 900 ? 2048 : 1024);
     Object.assign(this.sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 10, far: 260 });
@@ -663,7 +664,7 @@ export class Ground {
     this.lightGoal = clamp(t, 0, 1);
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
-  setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.roof.visible = v === 'live' && cam !== 'above'; }
+  setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.overGroup.visible = v === 'live' && (cam === 'tv' || cam === 'above'); this.roof.visible = v === 'live' && cam !== 'above'; }
   /** Puts the camera somewhere particular, or hands it back to the broadcast view with null. */
   setPose(p: Pose | null) { this.pose = p; }
   /** Slides the picture so its middle sits beside a panel, not behind it. Fractions of the canvas. */
@@ -677,14 +678,17 @@ export class Ground {
   }
 
   /** Draws a set of shots as arcs over the ground. */
-  setShots(balls: Ball[]) {
-    this.shotGroup.children.forEach((c) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).material as THREE.Material).dispose()));
-    this.shotGroup.clear();
+  setShots(balls: Ball[]) { this.drawShots(this.shotGroup, balls, 1); }
+  /** The shots of this over stay on the ground until the next one starts. */
+  setOver(balls: Ball[]) { this.drawShots(this.overGroup, balls, 0.72); }
+  private drawShots(group: THREE.Group, balls: Ball[], strength: number) {
+    group.children.forEach((c) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).material as THREE.Material).dispose()));
+    group.clear();
     for (const b of balls) {
       if (!b.shot || (!b.runsBat && !b.wicket)) continue;
       const p = this.pathOf(b), big = b.boundary && b.runsBat >= 4;
       const colour = b.wicket ? 0xff3b4e : b.runsBat === 6 ? 0xff5fa8 : b.runsBat === 4 ? 0xffbf1f : 0xffffff;
-      this.shotGroup.add(new THREE.Mesh(new THREE.TubeGeometry(p, 26, big ? 0.42 : 0.24, 5), new THREE.MeshBasicMaterial({ color: colour, toneMapped: false, transparent: true, opacity: big || b.wicket ? 0.95 : 0.6 })));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(p, 26, big ? 0.42 : 0.24, 5), new THREE.MeshBasicMaterial({ color: colour, toneMapped: false, transparent: true, opacity: (big || b.wicket ? 0.95 : 0.6) * strength, depthWrite: false })));
     }
   }
 

@@ -48,6 +48,14 @@ const T = {
 
 const line = (b: Ball) => `${b.score.runs}/${b.score.wickets}`;
 
+/** After a long break, only the match being played now is worth telling. The ones that came and went are counted. */
+export function thisMatch(missed: Ball[]): { balls: Ball[]; earlier: number } {
+  const game = missed.at(-1)!.game, now = missed.filter((b) => b.game === game);
+  // A match that has only just begun has no story yet, so the one before it is told too.
+  const balls = now.length >= 6 ? now : missed.filter((b) => b.game >= game - 1);
+  return { balls, earlier: balls[0]!.game - missed[0]!.game };
+}
+
 export function storyOf(balls: Ball[], lang: Lang = 'en'): Story {
   const t = T[lang];
   const lines: StoryLine[] = [];

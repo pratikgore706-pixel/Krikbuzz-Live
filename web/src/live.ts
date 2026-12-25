@@ -25,12 +25,19 @@ function connect() {
     watchdog = window.setTimeout(() => sock.close(), 12_000);
   };
   alive();
+  // Half of a there-and-back trip is how long a ball takes to get here.
+  let sent = 0;
+  const trips: number[] = [];
+  const ping = () => { if (sock.readyState === 1 && document.visibilityState === 'visible') { sent = performance.now(); sock.send('{"type":"ping"}'); } };
+  // Not while the page is still being built, or the phone's own work would be counted. The quickest of the last few is the truest.
+  const first = window.setTimeout(ping, 3000), beat = window.setInterval(ping, 8000);
 
   sock.onmessage = async (e) => {
     if (ws !== sock) return;
     alive();
     const m = JSON.parse(e.data);
     switch (m.type) {
+      case 'pong': trips.push((performance.now() - sent) / 2); set({ delay: Math.max(1, Math.round(Math.min(...trips.slice(-4)))) }); break;
       case 'hello': set({ viewers: m.viewers }); break;
       case 'ball':
         if (syncing) syncing.push(m);
@@ -57,6 +64,8 @@ function connect() {
     }
   };
   sock.onclose = () => {
+    clearTimeout(first);
+    clearInterval(beat);
     if (ws !== sock) return;
     clearTimeout(watchdog);
     if (stopped) return;

@@ -24,7 +24,7 @@ export function Stage() {
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale, big, cam, at } = useShown();
+  const { game, balls, conn, viewers, delay, tab, shots, themePref, lostAt, stale, big, cam, at } = useShown();
   const inn = game?.current;
 
   useEffect(() => {
@@ -67,6 +67,14 @@ export function Stage() {
   }, [inn?.no, inn?.legal, themePref, mode]);
   const shown = shots ? balls.filter((b) => (shots.seqs ? shots.seqs.includes(b.seq) : b.innings === (balls.at(-1)?.innings ?? 1))) : [];
   useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live', big ? cam : 'tv'); }, [shots, shots && shown.length, mode, big, cam]);
+  // The newest shot joins the others once it has been played out, so the line never gives the ball away.
+  const over = inn?.overs.at(-1), lineKey = `${game?.meta.game}.${inn?.no}.${over?.over}.${over?.seqs.length}.${at}`;
+  useEffect(() => {
+    const list = over ? balls.filter((b) => over.seqs.includes(b.seq)) : [];
+    ground.current?.setOver(list.slice(0, -1));
+    const t = setTimeout(() => ground.current?.setOver(list), 2100);
+    return () => clearTimeout(t);
+  }, [lineKey, mode]);
   const resize = () => { set({ big: !big, ...(big ? { shots: null } : {}) }); if (isWide()) remember('ground', big ? 'small' : 'big'); else scrollTo({ top: 0, behavior: 'smooth' }); };
 
   useEffect(() => onBall((b) => {
@@ -93,7 +101,7 @@ export function Stage() {
 
       {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
 
-      <p className="onair"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
+      <p className="onair"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
       {last && mode === '3d' && <div className="stage-tools">
         {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
         {!shots && at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={18} />Rewind</button>}

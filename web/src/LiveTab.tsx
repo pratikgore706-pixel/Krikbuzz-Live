@@ -19,8 +19,8 @@ export function LiveTab({ wide }: { wide: boolean }) {
   return (
     <div className="live">
       <div className="lead-in">
-        <Welcome />
         {at == null && <QuickPredict />}
+        <Welcome />
         {!wide && <Now />}
         <TopInsight />
       </div>
@@ -62,7 +62,7 @@ function Crease({ inn }: { inn: Innings }) {
       <div><h2>Batting now</h2>
         {pair.map((b) => (
           <button key={b.name} className={`who ${b.name === inn.striker ? 'facing' : ''}`} onClick={() => openSheet({ kind: 'player', name: b.name })}>
-            <Photo name={b.name} team={inn.batting} size={38} />
+            <Photo name={b.name} team={inn.batting} size={46} />
             <span className="n">{surname(b.name)}{b.name === inn.striker && <small>facing now</small>}</span>
             <span className="v"><b>{b.runs}</b> run{b.runs === 1 ? '' : 's'}<small>from {b.balls} ball{b.balls === 1 ? '' : 's'}</small></span>
           </button>
@@ -70,7 +70,7 @@ function Crease({ inn }: { inn: Innings }) {
       </div>
       {bowler && <div><h2>Bowling now</h2>
         <button className="who" onClick={() => openSheet({ kind: 'player', name: bowler.name })}>
-          <Photo name={bowler.name} team={inn.bowling} size={38} />
+          <Photo name={bowler.name} team={inn.bowling} size={46} />
           <span className="n">{surname(bowler.name)}<small>{oversPhrase(bowler.legal)} so far</small></span>
           <span className="v"><b>{bowler.wickets}</b> wicket{bowler.wickets === 1 ? '' : 's'}<small>for {bowler.runs} run{bowler.runs === 1 ? '' : 's'}</small></span>
         </button>

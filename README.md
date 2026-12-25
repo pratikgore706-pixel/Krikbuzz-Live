@@ -31,7 +31,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.1 seconds, slowest 0.3. An earlier run the same day: 0.5 and 0.7 |
 | Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
 | 12 network drops in a row | No ball lost or repeated |
-| Rules of cricket, predictions, chat, AI guardrails, API | 228 tests pass |
+| Rules of cricket, predictions, chat, AI guardrails, API | 229 tests pass |
 | A fan's visit in a real browser, on a phone, a small laptop and a computer | 16 tests pass: guest login, predict, chat, network drop, proof, rewind |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |

@@ -8,7 +8,7 @@ import { isGrounded, matchesBall } from '../server/grounding.ts';
 import { makeLlm } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
 import { summarise } from '../server/summary.ts';
-import { storyOf } from '../shared/story.ts';
+import { storyOf, thisMatch } from '../shared/story.ts';
 
 const meta: GameMeta = { game: 1, teams: ['JAI', 'KOL'], toss: { winner: 'JAI', elected: 'bat' }, venue: 'Aravalli Oval, Jaipur', overs: 20 };
 export function playTo(stop: (g: GameState) => boolean, seed = 4) {
@@ -92,6 +92,12 @@ describe('fact checker', () => {
   it('tells a missed spell with the right totals', () => {
     const part = balls.slice(20, 33), s = storyOf(part);
     expect(s).toMatchObject({ missed: 13, runs: part.reduce((n, b) => n + b.runs, 0), wickets: part.filter((b) => b.wicket).length });
+  });
+  it('after a long break tells the match being played now, and counts the ones that finished', () => {
+    const games = (n: number[]) => n.flatMap((count, i) => balls.slice(0, count).map((b) => ({ ...b, game: i + 1 })));
+    expect(thisMatch(games([90, 100, 40]))).toMatchObject({ earlier: 2, balls: { length: 40 } });
+    expect(thisMatch(games([90, 100, 3]))).toMatchObject({ earlier: 1, balls: { length: 103 } });
+    expect(thisMatch(games([12]))).toMatchObject({ earlier: 0, balls: { length: 12 } });
   });
 });
 
