@@ -235,7 +235,7 @@ export async function askMatch(q: string) {
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
 
 /** Wide screens show the ground and one panel side by side. Phones show one thing at a time. */
-export const wideQuery = matchMedia('(min-width: 1160px)');
+export const wideQuery = matchMedia('(min-width: 960px)');
 export const isWide = () => wideQuery.matches;
 /** On a computer the ground opens big, unless this fan made it smaller last time. On a phone it opens small, so the score and sections show. */
 export const opensBig = () => wideQuery.matches && saved<string>('ground', 'big') === 'big';

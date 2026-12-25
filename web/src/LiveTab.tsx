@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
-import { oversText, scoreOf } from '@shared/engine';
+import { oversText, oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
 import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
@@ -71,7 +71,7 @@ function Crease({ inn }: { inn: Innings }) {
       {bowler && <div><h2>Bowling now</h2>
         <button className="who" onClick={() => openSheet({ kind: 'player', name: bowler.name })}>
           <Photo name={bowler.name} team={inn.bowling} size={38} />
-          <span className="n">{surname(bowler.name)}<small>{oversText(bowler.legal)} overs so far</small></span>
+          <span className="n">{surname(bowler.name)}<small>{oversPhrase(bowler.legal)} so far</small></span>
           <span className="v"><b>{bowler.wickets}</b> wicket{bowler.wickets === 1 ? '' : 's'}<small>for {bowler.runs} run{bowler.runs === 1 ? '' : 's'}</small></span>
         </button>
       </div>}

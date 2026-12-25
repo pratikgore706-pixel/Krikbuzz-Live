@@ -71,7 +71,7 @@ button.glass:not(.icon) { display: inline-flex; align-items: center; gap: 7px; h
 .topbar nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 10px; border-radius: 13px; font-weight: 600; font-size: 15.5px; white-space: nowrap; } .btn:hover { background: var(--raised); } .btn.on { background: var(--four); color: var(--on-four); } .btn.login { background: var(--solid); color: var(--on-solid); padding: 0 16px; margin: 0 6px; }
 .mine-btn { border-radius: 50%; padding: 2px; flex: none; margin-left: 4px; } .avatar { display: grid; place-items: center; border-radius: 50%; color: #fff; font-style: normal; font-weight: 700; flex: none; line-height: 1; padding-top: .1em; } .avatar.none { width: 40px; height: 40px; background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); padding: 0; } .mine-btn:hover .avatar { box-shadow: 0 0 0 3px var(--line); }
-@media (max-width: 1159px) { .has-back .brand b, .roomy, .has-back .login { display: none; } .topbar.has-back h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .has-back .brand { gap: 7px; } }
+@media (max-width: 959px) { .has-back .brand b, .roomy, .has-back .login { display: none; } .topbar.has-back h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .has-back .brand { gap: 7px; } }
 @media (max-width: 640px) { .topbar:not(.has-back) .hide-small { display: none; } }
 
 /* ---------- the ground ---------- */
@@ -326,7 +326,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font-weight: 620; pad
   .sheet { width: 480px; margin: auto; border-radius: 26px; } .sheet.wide { width: 560px; }
   .proof:has(.gmap) { grid-template-columns: 180px 1fr; align-items: start; }
 }
-@media (min-width: 1160px) {
+@media (min-width: 960px) {
   /* The ground and the score on the left, and the wide side for whatever the fan opened. "Bigger" swaps the two. */
   .match { display: grid; grid-template-columns: clamp(390px, 31vw, 480px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; padding: 0; }
   .match.big { grid-template-columns: minmax(0, 1fr) clamp(400px, 35vw, 540px); }
@@ -345,6 +345,13 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font-weight: 620; pad
   .sheet.drawer { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: 440px; border-radius: 26px 0 0 26px; animation-name: slide; } @keyframes slide { from { transform: translateX(60%); } }
   .toast { top: auto; bottom: 28px; }
 }
+/* A small laptop, or one zoomed in: the same two sides, with the score and the players in two rows instead of one. */
+@media (min-width: 960px) and (max-width: 1159px) {
+  .topbar { gap: 8px; padding-inline: 12px; } .topbar .btn { padding-inline: 10px; }
+  .match.big { grid-template-columns: minmax(0, 1fr) 390px; } .big .stage { flex-basis: 230px; }
+  .big .scoreboard { grid-template-columns: auto minmax(0, 1fr); gap: 10px 30px; } .big .over { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; } .big .runs { font-size: 62px; }
+  .big .watch .crease { grid-template-columns: 1fr 1fr; } .big .watch .crease > div:first-child { display: block; }
+}
 @container panel (max-width: 620px) { .tabs { justify-content: space-between; padding: 6px 8px 0; } .tabs button { flex-direction: column; gap: 2px; font-size: 13.5px; padding: 6px 6px 9px; } .tabs em { position: absolute; top: 1px; left: calc(50% + 7px); } #content { padding-inline: 18px; } }
 @container panel (min-width: 700px) {
   .live { grid-template-columns: minmax(0, 1fr) minmax(260px, 36%); gap: 26px; align-items: start; } .live .feed { order: -1; grid-row: 1 / span 20; } .live .summary, .live .lead-in { grid-column: 2; } .live .lead-in { position: sticky; top: 0; }
@@ -352,7 +359,7 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font-weight: 620; pad
   .card-tab { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; } .card-tab > .seg.wide { grid-column: 1 / -1; max-width: 460px; }
   .predict-tab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; align-items: start; } .predict-tab .panel-head { grid-column: 1 / -1; margin: 0; } .predict-tab .leaders { grid-column: 2; grid-row: 2 / span 2; }
 }
-@media (max-width: 1159px) { .stage.tucked { display: none; } .match:not(.tab-live) .scoreboard { grid-template-columns: auto 1fr; align-items: center; padding: 9px 14px; } .match:not(.tab-live) :is(.over, .other, .side .team span, .runs small) { display: none; } .match:not(.tab-live) .side { grid-column: auto; display: flex; align-items: center; gap: 10px; } .match:not(.tab-live) .side strong { display: none; } .match:not(.tab-live) .state { grid-column: auto; text-align: right; } .match:not(.tab-live) .runs { font-size: 34px; margin: 4px 0 0; } .match:not(.tab-live) .need { font-size: 15.5px; } }
+@media (max-width: 959px) { .stage.tucked { display: none; } .match:not(.tab-live) .scoreboard { grid-template-columns: auto 1fr; align-items: center; padding: 9px 14px; } .match:not(.tab-live) :is(.over, .other, .side .team span, .runs small) { display: none; } .match:not(.tab-live) .side { grid-column: auto; display: flex; align-items: center; gap: 10px; } .match:not(.tab-live) .side strong { display: none; } .match:not(.tab-live) .state { grid-column: auto; text-align: right; } .match:not(.tab-live) .runs { font-size: 34px; margin: 4px 0 0; } .match:not(.tab-live) .need { font-size: 15.5px; } }
 @media (max-width: 420px) { .has-back:has(.mini) .btn > svg { display: none; } .has-back:has(.mini) .btn { padding: 0 7px; } }
 @media (max-width: 480px) { .big .onair { padding-right: 11px; } .big .onair .w { display: none; } }
 @media (max-width: 350px) { .has-back:has(.mini) .btn { display: none; } .cams button { padding: 0 8px; } .welcome { flex-wrap: wrap; } .welcome p { flex: 1 0 calc(100% - 60px); order: 0; } .welcome .icon { order: 1; } .welcome .chip { order: 2; } .bucket b { font-size: 25px; } .over { gap: 9px; } .over .marks { gap: 3px; } .over .mark { width: 30px; height: 30px; } .match:not(.tab-live) .need { font-size: 14.5px; } .match:not(.tab-live) .runs { font-size: 28px; } .has-back .btn > svg { display: none; } .has-back .btn { padding: 0 8px; } .stage-tools button.glass { font-size: 14px; padding: 0 10px 0 8px; } }

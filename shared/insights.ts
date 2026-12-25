@@ -4,7 +4,7 @@
  * Every finding carries the balls it came from, so a fan can check it.
  */
 import { TEAMS, surname, type TeamCode } from './teams.ts';
-import { oversText, rate, scoreOf, tally, type GameState, type Innings } from './engine.ts';
+import { oversPhrase, rate, scoreOf, tally, type GameState, type Innings } from './engine.ts';
 import type { Ball } from './types.ts';
 
 export interface Swing { ball: Ball; /** Points the batting side's chance of winning moved. */ by: number; before: number; after: number }
@@ -73,7 +73,7 @@ export function insights(g: GameState, all: Ball[]): Insight[] {
     const then = sameStage(inn, g.innings[0]!, all);
     if (then) {
       const d = inn.runs - then.runs, way = d === 0 ? 'level with' : d > 0 ? 'ahead of' : 'behind', by = d ? `${s(Math.abs(d), 'run')} ` : '';
-      out.push({ id: 'stage', weight: 9, title: `${bat} are ${by}${way} ${bowl}'s pace`, text: `After ${oversText(inn.legal)} overs ${bat} have ${tally(inn)}. ${bowl} had ${then.runs}/${then.wickets} at the same point.`, simple: `Both teams get ${g.meta.overs} overs. At this same point of their turn, ${bowl} had ${s(then.runs, 'run')}. ${bat} have ${inn.runs}.`, seqs: seqs(balls), ask: 'What do they need to win?' });
+      out.push({ id: 'stage', weight: 9, title: `${bat} are ${by}${way} ${bowl}'s pace`, text: `After ${oversPhrase(inn.legal)} ${bat} have ${tally(inn)}. ${bowl} had ${then.runs}/${then.wickets} at the same point.`, simple: `Both teams get ${g.meta.overs} overs. At this same point of their turn, ${bowl} had ${s(then.runs, 'run')}. ${bat} have ${inn.runs}.`, seqs: seqs(balls), ask: 'What do they need to win?' });
     }
   }
   const sc = scoreOf(inn, g.meta.overs);
@@ -99,7 +99,7 @@ export function insights(g: GameState, all: Ball[]): Insight[] {
     if (runs >= 24 && runs > usual * 1.35) out.push({ id: 'surge', weight: 8, title: `${runs} runs in the last 2 overs`, text: `${bat} have sped up. Their average is ${Math.round(usual)} in two overs.`, simple: `${bat} usually make about ${Math.round(usual)} runs in two overs. They just made ${runs}.`, seqs: seqs(balls.filter((b) => b.seq >= late[0]!.seq)), ask: 'What happened in the last 2 overs?' });
   }
   const tight = inn.bowlers.filter((b) => b.legal >= 12).sort((a, b) => a.runs / a.legal - b.runs / b.legal)[0];
-  if (tight && rate(tight.runs, tight.legal) < rate(inn.runs, inn.legal) - 1.5) out.push({ id: `tight.${tight.name}`, weight: 5, title: `${surname(tight.name)} is hard to hit`, text: `Only ${rate(tight.runs, tight.legal).toFixed(1)} an over from ${surname(tight.name)}. ${bat} score ${rate(inn.runs, inn.legal).toFixed(1)} an over overall.`, simple: `A bowler tries to give away few runs. ${surname(tight.name)} has given ${tight.runs} in ${oversText(tight.legal)} overs, the fewest per over in the team.`, seqs: seqs(balls.filter((b) => b.bowler === tight.name)), ask: `How is ${surname(tight.name)} doing?` });
+  if (tight && rate(tight.runs, tight.legal) < rate(inn.runs, inn.legal) - 1.5) out.push({ id: `tight.${tight.name}`, weight: 5, title: `${surname(tight.name)} is hard to hit`, text: `Only ${rate(tight.runs, tight.legal).toFixed(1)} an over from ${surname(tight.name)}. ${bat} score ${rate(inn.runs, inn.legal).toFixed(1)} an over overall.`, simple: `A bowler tries to give away few runs. ${surname(tight.name)} has given ${tight.runs} in ${oversPhrase(tight.legal)}, the fewest per over in the team.`, seqs: seqs(balls.filter((b) => b.bowler === tight.name)), ask: `How is ${surname(tight.name)} doing?` });
 
   const big = turningPoints(all, 1)[0];
   if (big) {

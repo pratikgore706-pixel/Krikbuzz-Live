@@ -1,7 +1,7 @@
 /** What the numbers are saying: what is happening now, how the match has moved, and who moved it. */
 import { useMemo, useState, type ReactNode } from 'react';
 import { TEAMS, surname } from '@shared/teams';
-import { oversText, type Innings } from '@shared/engine';
+import { oversPhrase, type Innings } from '@shared/engine';
 import { impact, insights, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
 import { askMatch, isWide, openSheet, remember, set, useShown, useStore } from './store';
@@ -172,7 +172,7 @@ function BallMap(): ReactNode {
     <>
       <Sides pick={inn} onPick={setNo} />
       <ol className="ballmap">{inn.overs.map((o) => <li key={o.over}><button onClick={() => overProof(inn, o.over)} aria-label={`Over ${o.over}, ${o.runs} runs, bowled by ${o.bowler}`}><span>{o.over}</span><span className="marks">{by.get(o.over)?.map((b) => <BallMark key={b.seq} ball={b} />)}</span><b>{o.runs}</b></button></li>)}</ol>
-      <p className="legend"><span>One row is one over. The number on the right is its runs. After {oversText(inn.legal)} overs.</span></p>
+      <p className="legend"><span>One row is one over. The number on the right is its runs. After {oversPhrase(inn.legal)}.</span></p>
     </>
   );
 }

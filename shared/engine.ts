@@ -37,6 +37,8 @@ export interface GameState {
 }
 
 export const oversText = (legal: number) => (legal % 6 ? `${Math.floor(legal / 6)}.${legal % 6}` : `${legal / 6}`);
+/** "1 over", "3.2 overs". */
+export const oversPhrase = (legal: number) => `${oversText(legal)} over${legal === 6 ? '' : 's'}`;
 export const rate = (runs: number, balls: number) => (balls ? Math.round((runs * 600) / balls) / 100 : 0);
 export const bucketOf = (runs: number): Bucket => (runs <= 5 ? '0-5' : runs <= 10 ? '6-10' : '11+');
 export function predictionPoints(pick: Bucket, runs: number) {

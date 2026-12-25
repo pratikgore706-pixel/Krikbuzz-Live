@@ -1,7 +1,7 @@
 /** A tiny always-on-top window with the score, for fans who are meant to be working. Chrome and Edge on a computer. */
 import { createRoot } from 'react-dom/client';
 import { TEAMS } from '@shared/teams';
-import { oversText, scoreOf } from '@shared/engine';
+import { oversPhrase, scoreOf } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { get, toast, useStore } from './store';
 import { BallMark, Crest } from './bits';
@@ -16,7 +16,7 @@ function Score() {
   const inn = game.current, sc = scoreOf(inn, game.meta.overs);
   return (
     <div className="floating">
-      <p className="team"><Crest code={inn.batting} size={22} /><strong>{TEAMS[inn.batting].city}</strong><span>{conn === 'live' ? sc.need != null && !game.result ? `${sc.need} needed from ${sc.ballsLeft}` : `${oversText(inn.legal)} overs` : 'Reconnecting'}</span></p>
+      <p className="team"><Crest code={inn.batting} size={22} /><strong>{TEAMS[inn.batting].city}</strong><span>{conn === 'live' ? sc.need != null && !game.result ? `${sc.need} needed from ${sc.ballsLeft}` : `${oversPhrase(inn.legal)}` : 'Reconnecting'}</span></p>
       <p className="runs"><span>{sc.runs}</span><i>/</i><span>{sc.wickets}</span><BallMark ball={last} key={last.seq} enter /></p>
       <p className="say">{lineFor(last, lang)}</p>
     </div>

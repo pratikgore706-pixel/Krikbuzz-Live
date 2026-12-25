@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
-import { dismissal, oversText, rate, type Innings, tally } from '@shared/engine';
+import { dismissal, oversText, oversPhrase, rate, type Innings, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import { openSheet, useShown } from './store';
 import { Crest, teamVar } from './bits';
@@ -21,7 +21,7 @@ export function CardTab() {
       )}
       {summaries.filter((s) => s.innings === inn.no).map((s) => <SummaryCard key={s.innings} s={s} />)}
       <section>
-        <h2>{TEAMS[inn.batting].name} <small>{tally(inn)} in {oversText(inn.legal)} overs</small></h2>
+        <h2>{TEAMS[inn.batting].name} <small>{tally(inn)} in {oversPhrase(inn.legal)}</small></h2>
         <div className="scroll"><table>
           <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th><abbr title="Strike rate">SR</abbr></th></tr></thead>
           <tbody>{inn.batters.map((b) => (
@@ -87,7 +87,7 @@ export function RunsChart() {
           <tbody>{Array.from({ length: Math.max(...game.innings.map((i) => i.overs.length)) }, (_, k) => <tr key={k}><th scope="row">{k + 1}</th>{game.innings.map((i) => { const o = i.overs[k]; return <td key={i.no}>{o ? `${o.runs}${o.wickets ? `, ${o.wickets}w` : ''}` : '-'}</td>; })}</tr>)}</tbody></table></div>
       ) : (
         <div className="plot">
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={lines.map((l) => `${TEAMS[l.inn.batting].name} ${l.inn.runs} runs in ${oversText(l.inn.legal)} overs`).join('. ')}
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={lines.map((l) => `${TEAMS[l.inn.batting].name} ${l.inn.runs} runs in ${oversPhrase(l.inn.legal)}`).join('. ')}
             onPointerMove={(e) => move(e.clientX, e.currentTarget)} onPointerDown={(e) => move(e.clientX, e.currentTarget)} onPointerLeave={() => setAt(null)}>
             {Array.from({ length: ceil / step + 1 }, (_, i) => i * step).map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="grid" /><text x={L - 6} y={Y(v) + 3.5} textAnchor="end">{v}</text></g>)}
             {[5, 10, 15, 20].map((o) => <text key={o} x={X(o * 6)} y={H - 7} textAnchor="middle">{o}</text>)}
@@ -98,7 +98,7 @@ export function RunsChart() {
             {lines.flatMap((l) => l.pts.filter((p) => p.out).map((p, i) => <circle key={`${l.inn.no}${i}`} cx={X(p.x)} cy={Y(p.y)} r="4" fill={teamVar(l.inn.batting)} className="dot" />))}
             {ends.map(({ l, y }) => <text key={l.inn.no} x={X(l.inn.legal) + 7 > W - R + 4 ? W - R + 5 : X(l.inn.legal) + 8} y={y + 4} className="end">{TEAMS[l.inn.batting].city}</text>)}
           </svg>
-          {at != null && <div className="tip" style={{ left: `${(X(at) / W) * 100}%` }}><small>After {oversText(at)} overs</small>{game.innings.filter((i) => i.overs.length).map((i) => <span key={i.no}><i style={{ background: teamVar(i.batting) }} />{TEAMS[i.batting].city} <b>{read(i, at) ?? 'not yet'}</b></span>)}</div>}
+          {at != null && <div className="tip" style={{ left: `${(X(at) / W) * 100}%` }}><small>After {oversPhrase(at)}</small>{game.innings.filter((i) => i.overs.length).map((i) => <span key={i.no}><i style={{ background: teamVar(i.batting) }} />{TEAMS[i.batting].city} <b>{read(i, at) ?? 'not yet'}</b></span>)}</div>}
           <p className="legend">{lines.map((l) => <span key={l.inn.no}><i style={{ background: teamVar(l.inn.batting) }} />{TEAMS[l.inn.batting].name}</span>)}<span><i className="w" />Wicket</span></p>
         </div>
       )}

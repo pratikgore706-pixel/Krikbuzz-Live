@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TEAMS } from '@shared/teams';
-import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
+import { isLeftHanded, scoreOf, oversText, oversPhrase, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
 import { get, isWide, onBall, onReplay, playReplay, remember, set, useShown, useStore, type Cam } from './store';
@@ -137,7 +137,7 @@ export function Scoreboard() {
     <section className="scoreboard" aria-label="Score">
       <div className="side">
         <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong>{!end && <span>batting</span>}</p>
-        <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span><small>{oversText(inn.legal)} overs</small></p>
+        <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span><small>{oversPhrase(inn.legal)}</small></p>
       </div>
       <div className="state">
         <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>

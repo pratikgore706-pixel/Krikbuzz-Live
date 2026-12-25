@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { TEAMS, isTeam, playerInfo, surname, type TeamCode } from '../shared/teams.ts';
-import { tally, dismissal, oversText, rate, scoreOf, type GameState, type Innings } from '../shared/engine.ts';
+import { tally, dismissal, oversText, oversPhrase, rate, scoreOf, type GameState, type Innings } from '../shared/engine.ts';
 import { LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Llm } from './llm.ts';
 import { isGrounded } from './grounding.ts';
@@ -188,7 +188,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
   const of = (inn: Innings) => balls.filter((b) => b.innings === inn.no);
   const T = (c: TeamCode) => TEAMS[c].name, Ts = (c: TeamCode) => `${T(c)}${T(c).endsWith('s') ? "'" : "'s"}`;
   const batted = (x: Innings) => !team || x.batting === team;
-  const scoreText = (inn: Innings) => `${T(inn.batting)} ${inn.done ? 'made' : 'are'} ${tally(inn)} ${inn.done ? 'in' : 'after'} ${oversText(inn.legal)} overs`;
+  const scoreText = (inn: Innings) => `${T(inn.batting)} ${inn.done ? 'made' : 'are'} ${tally(inn)} ${inn.done ? 'in' : 'after'} ${oversPhrase(inn.legal)}`;
   const scoreFacts = (inn: Innings) => [fact(inn.runs, 'runs, added up ball by ball', of(inn)), fact(inn.wickets, 'wickets', of(inn).filter((b) => b.wicket)), fact(oversText(inn.legal), 'overs, legal balls only', of(inn).filter((b) => b.legal))];
 
   switch (i.tool) {
@@ -208,7 +208,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       };
     }
     case 'run_rate':
-      return { text: `${T(cur.batting)} ${cur.done ? 'scored' : 'are scoring'} at ${rate(cur.runs, cur.legal)} runs an over: ${cur.runs} runs in ${oversText(cur.legal)} overs.`, facts: [fact(rate(cur.runs, cur.legal), 'runs divided by legal balls, times 6', of(cur)), ...scoreFacts(cur)], how: 'Runs divided by overs, counting legal balls only.' };
+      return { text: `${T(cur.batting)} ${cur.done ? 'scored' : 'are scoring'} at ${rate(cur.runs, cur.legal)} runs an over: ${cur.runs} runs in ${oversPhrase(cur.legal)}.`, facts: [fact(rate(cur.runs, cur.legal), 'runs divided by legal balls, times 6', of(cur)), ...scoreFacts(cur)], how: 'Runs divided by overs, counting legal balls only.' };
     case 'top_scorer': {
       const pool = (team ? inns.filter((x) => x.batting === team) : inns).flatMap((x) => x.batters.map((b) => ({ b, x })));
       if (!pool.length || pool.every((p) => p.b.runs === 0)) return { text: 'Nobody has scored a run off the bat yet.', facts: [], how: 'Checked every batter.' };
@@ -224,7 +224,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       pool.sort((a, b) => b.b.wickets - a.b.wickets || a.b.runs - b.b.runs);
       const { b, x } = pool[0]!;
       const mine = of(x).filter((y) => y.bowler === b.name);
-      return { text: `${b.name} of ${T(x.bowling)} has the best figures, ${b.wickets}/${b.runs} in ${oversText(b.legal)} overs.`, facts: [fact(b.wickets, `wickets by ${b.name}`, mine.filter((y) => y.wicket && y.wicket.kind !== 'run out')), fact(b.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(b.legal), 'overs', mine.filter((y) => y.legal))], how: 'Most wickets, then fewest runs. Run-outs are not credited to a bowler.' };
+      return { text: `${b.name} of ${T(x.bowling)} has the best figures, ${b.wickets}/${b.runs} in ${oversPhrase(b.legal)}.`, facts: [fact(b.wickets, `wickets by ${b.name}`, mine.filter((y) => y.wicket && y.wicket.kind !== 'run out')), fact(b.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(b.legal), 'overs', mine.filter((y) => y.legal))], how: 'Most wickets, then fewest runs. Run-outs are not credited to a bowler.' };
     }
     case 'player': {
       if (!player) return null;
@@ -240,7 +240,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
         const w = x.bowlers.find((y) => y.name === player);
         if (w) {
           const mine = of(x).filter((y) => y.bowler === player);
-          bits.push(`${bits.length ? 'With the ball' : player}: ${w.wickets}/${w.runs} in ${oversText(w.legal)} overs.`);
+          bits.push(`${bits.length ? 'With the ball' : player}: ${w.wickets}/${w.runs} in ${oversPhrase(w.legal)}.`);
           facts.push(fact(w.wickets, 'wickets', mine.filter((y) => y.wicket && y.wicket.kind !== 'run out')), fact(w.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(w.legal), 'overs', mine.filter((y) => y.legal)));
         }
       }
@@ -264,7 +264,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       if (!o) return { text: 'The innings is about to start.', facts: [], how: 'No ball bowled yet.' };
       const w = inn.bowlers.find((x) => x.name === o.bowler)!;
       const mine = of(inn).filter((y) => y.bowler === o.bowler);
-      return { text: `${o.bowler} bowled the latest ball, with figures of ${w.wickets}/${w.runs} in ${oversText(w.legal)} overs.`, facts: [fact(w.wickets, 'wickets', mine.filter((y) => y.wicket && y.wicket.kind !== 'run out')), fact(w.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(w.legal), 'overs', mine.filter((y) => y.legal))], how: 'The bowler of the latest ball.' };
+      return { text: `${o.bowler} bowled the latest ball, with figures of ${w.wickets}/${w.runs} in ${oversPhrase(w.legal)}.`, facts: [fact(w.wickets, 'wickets', mine.filter((y) => y.wicket && y.wicket.kind !== 'run out')), fact(w.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(w.legal), 'overs', mine.filter((y) => y.legal))], how: 'The bowler of the latest ball.' };
     }
     case 'over': {
       const done = cur.overs.filter((o) => o.legal === 6 || cur.done);
@@ -417,7 +417,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       if (!end) return { text: 'The innings is about to start.', facts: [], how: 'No ball bowled yet.' };
       // "Last 5 overs" means the last 30 legal balls, so a half-finished over is counted fairly.
       const legal = all.filter((b) => b.legal), from = legal.length > n * 6 ? legal.at(-n * 6)!.seq : 0, p = all.filter((b) => b.seq >= from), r = p.reduce((a, b) => a + b.runs, 0), w = p.filter((b) => b.wicket), got = p.filter((b) => b.legal);
-      return { text: `${T(cur.batting)} ${cur.done ? 'scored' : 'have scored'} ${s(r, 'run')} and lost ${s(w.length, 'wicket')} in the last ${oversText(got.length)} overs.`, facts: [fact(r, 'runs in those overs', p), fact(w.length, 'wickets in those overs', w), fact(oversText(got.length), 'overs, legal balls only', got)], how: `The last ${got.length} legal balls, and any extras between them.` };
+      return { text: `${T(cur.batting)} ${cur.done ? 'scored' : 'have scored'} ${s(r, 'run')} and lost ${s(w.length, 'wicket')} in the last ${oversPhrase(got.length)}.`, facts: [fact(r, 'runs in those overs', p), fact(w.length, 'wickets in those overs', w), fact(oversText(got.length), 'overs, legal balls only', got)], how: `The last ${got.length} legal balls, and any extras between them.` };
     }
     case 'score_after': {
       const n = i.over ?? 0;
@@ -430,7 +430,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       const inn = g.current, sc = scoreOf(inn, g.meta.overs), lost = of(inn).filter((b) => b.wicket);
       if (g.result) return { text: `The match is over. ${g.result.text}.`, facts: digits(g.result.text).map((n) => fact(n, 'winning margin', of(inn))), how: 'Final result.' };
       const n = g.meta.overs * 6 - inn.legal;
-      return { text: `${T(inn.batting)} have ${s(n, 'ball')} left (${oversText(n)} overs) and ${s(10 - inn.wickets, 'wicket')} in hand${sc.need != null ? `. They need ${sc.need} more to win` : ''}.`, facts: [fact(n, 'balls in the innings minus legal balls bowled', of(inn).filter((b) => b.legal)), fact(oversText(n), 'overs left', []), fact(10 - inn.wickets, '10 minus wickets lost', lost), ...(sc.need != null ? [fact(sc.need, 'target minus runs so far', of(inn))] : [])], how: 'Balls and wickets in an innings, minus those used.' };
+      return { text: `${T(inn.batting)} have ${s(n, 'ball')} left (${oversPhrase(n)}) and ${s(10 - inn.wickets, 'wicket')} in hand${sc.need != null ? `. They need ${sc.need} more to win` : ''}.`, facts: [fact(n, 'balls in the innings minus legal balls bowled', of(inn).filter((b) => b.legal)), fact(oversText(n), 'overs left', []), fact(10 - inn.wickets, '10 minus wickets lost', lost), ...(sc.need != null ? [fact(sc.need, 'target minus runs so far', of(inn))] : [])], how: 'Balls and wickets in an innings, minus those used.' };
     }
     case 'cheapest_over': {
       const all = inns.filter(batted).flatMap((x) => x.overs.filter((o) => o.legal === 6).map((o) => ({ o, x }))).sort((a, b) => a.o.runs - b.o.runs);
@@ -442,7 +442,7 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       const pool = inns.filter((x) => !team || x.bowling === team).flatMap((x) => x.bowlers.filter((b) => b.legal >= 12).map((b) => ({ b, x }))).sort((p, q) => p.b.runs / p.b.legal - q.b.runs / q.b.legal);
       if (!pool.length) return { text: 'No bowler has bowled 2 overs yet, so it is too early to compare.', facts: [fact(2, 'overs needed to be compared', [])], how: 'Only bowlers with 2 overs or more are compared.' };
       const { b, x } = pool[0]!, mine = of(x).filter((y) => y.bowler === b.name), e = rate(b.runs, b.legal);
-      return { text: `${b.name} of ${T(x.bowling)} has been the most economical, giving ${e} runs an over: ${b.runs} runs in ${oversText(b.legal)} overs.`, facts: [fact(e, 'runs per over', mine), fact(b.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(b.legal), 'overs', mine.filter((y) => y.legal))], how: 'Compared every bowler with at least 2 overs.' };
+      return { text: `${b.name} of ${T(x.bowling)} has been the most economical, giving ${e} runs an over: ${b.runs} runs in ${oversPhrase(b.legal)}.`, facts: [fact(e, 'runs per over', mine), fact(b.runs, 'runs conceded', mine.filter((y) => y.runs)), fact(oversText(b.legal), 'overs', mine.filter((y) => y.legal))], how: 'Compared every bowler with at least 2 overs.' };
     }
     case 'strike_rate': {
       const pool = inns.filter(batted).flatMap((x) => x.batters.filter((b) => b.balls >= 10).map((b) => ({ b, x }))).sort((p, q) => q.b.runs / q.b.balls - p.b.runs / p.b.balls);
