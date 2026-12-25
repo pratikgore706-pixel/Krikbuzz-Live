@@ -4,12 +4,13 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
-import { get, go, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type ThemePref } from './store';
+import { get, go, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type TextSize, type ThemePref } from './store';
 import { enterTunnel, relang } from './live';
 import { Avatar, Dialog, Icon, ballKind } from './bits';
 import { hasVoice, hush, speak } from './voice';
 import { setSound } from './sound';
 import { alertsOn, turnAlerts } from './alerts';
+import { canFloat, floatScore } from './float';
 
 type P = { close: () => void };
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
@@ -56,7 +57,8 @@ export function Menu({ close }: P) {
       <div className="rows">
         <Row icon="globe" label="Commentary language" value={LANG_NAMES[lang]} onClick={open({ kind: 'language' })} />
         {inMatch() && <Row icon="sound" label="Voice and sound" value={voice && sound ? 'Both on' : voice ? 'Voice on' : sound ? 'Crowd on' : 'Off'} onClick={open({ kind: 'listen' })} />}
-        {inMatch() && <Row icon="sun" label="Day or night look" value={LOOKS[themePref]} onClick={open({ kind: 'look' })} />}
+        {inMatch() && <Row icon="sun" label="Look and text size" value={LOOKS[themePref]} onClick={open({ kind: 'look' })} />}
+        {inMatch() && canFloat() && <Row icon="window" label="Keep the score on top of other windows" onClick={() => { close(); void floatScore(); }} />}
         {inMatch() && <Switch on={!!alerts} disabled={alerts == null} label="Tell me when a wicket falls" note={alerts == null ? 'This browser cannot show alerts here.' : 'Works even when the app is closed.'} onChange={async (v) => { try { setAlerts(await turnAlerts(v)); if (v) toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } }} />}
       </div>
       <div className="rows">
@@ -125,11 +127,14 @@ export function Language({ close }: P) {
   );
 }
 export function Look({ close }: P) {
-  const { themePref } = useStore();
+  const { themePref, text } = useStore();
+  const sizes: Record<TextSize, string> = { normal: 'Normal text', large: 'Bigger text' };
   const notes: Record<ThemePref, string> = { auto: 'Daylight in the first innings, floodlights in the second.', day: 'Bright colours all the time.', night: 'Dark colours, easier on the eyes at night.' };
   return (
-    <Dialog title="Day or night look" onClose={close} onBack={toMenu} side>
+    <Dialog title="Look and text size" onClose={close} onBack={toMenu} side>
       <div className="choices" role="group" aria-label="Look">{(Object.keys(LOOKS) as ThemePref[]).map((k) => <button key={k} aria-pressed={themePref === k} onClick={() => { set({ themePref: k }); remember('theme', k); }}><b>{LOOKS[k]}</b><small>{notes[k]}</small></button>)}</div>
+      <h3>Text size</h3>
+      <div className="seg wide" role="group" aria-label="Text size">{(Object.keys(sizes) as TextSize[]).map((k) => <button key={k} aria-pressed={text === k} onClick={() => { set({ text: k }); remember('text', k); }}>{sizes[k]}</button>)}</div>
     </Dialog>
   );
 }
@@ -156,10 +161,12 @@ export function Guide({ close }: P) {
   const items: { icon: string; name: string; say: ReactNode; act: string; run: () => void; off?: boolean }[] = [
     { icon: 'fork', name: 'Change what happened', say: 'What if that wicket had been a six? The rest of the match is played out 3,000 times to find out.', act: 'Try it on the last big ball', run: () => turn && openSheet({ kind: 'whatif', seq: turn.seq }), off: !turn },
     { icon: 'tunnel', name: 'Lose your network', say: 'Cut your own connection, wait, then come back. Nothing is missed, and you get the story of what happened.', act: 'Cut my network', run: watch(enterTunnel), off: conn !== 'live' },
+    { icon: 'insights', name: 'See what matters', say: 'What is happening, which balls turned the match and who changed it. You can have it explained as if you were new to cricket.', act: 'Open insights', run: tab('insights') },
+    { icon: 'expand', name: 'Stand on the pitch', say: 'Make the ground bigger, then watch from the stumps, through the batter\'s eyes, or from above.', act: 'Make the ground bigger', run: watch(() => set({ big: true, shots: null })) },
     { icon: 'ask', name: 'Ask a question', say: 'Type or say any question about this match. Tap a number in the answer to see the balls behind it.', act: 'Ask something', run: tab('ask') },
     { icon: 'predict', name: 'Predict the next over', say: 'Pick how many runs will come. 10 points if you are right, 3 if you are close.', act: 'Make a prediction', run: tab('predict') },
     { icon: 'sound', name: 'Listen instead of reading', say: 'Commentary read aloud in English, Hinglish, Hindi or Marathi.', act: 'Turn on the voice', run: () => openSheet({ kind: 'listen' }) },
-    { icon: 'shots', name: 'See every shot at once', say: 'Look down from above at where every run was scored.', act: 'Show all shots', run: watch(() => set({ shots: { seqs: null, label: 'Every scoring shot this innings' } })), off: !balls.length },
+    { icon: 'shots', name: 'See every shot at once', say: 'Look down from above at where every run was scored.', act: 'Show all shots', run: watch(() => set({ big: true, shots: { seqs: null, label: 'Every scoring shot this innings' } })), off: !balls.length },
   ];
   return (
     <Dialog title="What you can do here" onClose={close} side>

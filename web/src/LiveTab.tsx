@@ -7,6 +7,8 @@ import type { Ball, Lang } from '@shared/types';
 import { openSheet, playReplay, set, useStore, type Summary } from './store';
 import { BallMark, Icon, Photo, ballKind, teamVar } from './bits';
 import { PredictNudge } from './Predict';
+import { TopInsight } from './Insights';
+import { forecast, liteOf } from '@shared/sim';
 import { markToured, toured } from './Tour';
 
 export function LiveTab({ wide }: { wide: boolean }) {
@@ -16,9 +18,12 @@ export function LiveTab({ wide }: { wide: boolean }) {
   const story = game.result ? summaries : game.current.no === 2 && game.current.legal < 6 ? summaries.filter((s) => s.innings === 1) : [];
   return (
     <div className="live">
-      <Welcome />
-      <PredictNudge />
-      {!wide && <Now />}
+      <div className="lead-in">
+        <Welcome />
+        <PredictNudge />
+        {!wide && <Now />}
+        <TopInsight />
+      </div>
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
       <Feed />
     </div>
@@ -92,6 +97,12 @@ function WinBar() {
 /** The four numbers a fan looks for next. Each one opens the balls it was counted from. */
 export function Facts({ inn }: { inn: Innings }) {
   const { balls, game } = useStore();
+  // Played out on this device, once an over, so the number does not twitch on every ball.
+  const likely = useMemo(() => {
+    if (!game || game.current.no === 2 || inn.done || inn.legal < 6) return null;
+    const t = forecast({ innings: 1, batting: inn.batting, bowling: inn.bowling, target: null, lite: liteOf(inn), maxBalls: game.meta.overs * 6 }, 800).totals;
+    return { lo: t[Math.floor(t.length * 0.2)]!, hi: t[Math.floor(t.length * 0.8)]! };
+  }, [inn.no, inn.overs.length, game?.meta.game]);
   if (!game || !inn.legal || inn.done) return null;
   const sc = scoreOf(inn, game.meta.overs), all = balls.filter((b) => b.game === game.meta.game && b.innings === inn.no), out = inn.fow.at(-1);
   const legal = all.filter((b) => b.legal), late = legal.length > 30 ? all.filter((b) => b.seq >= legal.at(-30)!.seq) : all;
@@ -103,6 +114,7 @@ export function Facts({ inn }: { inn: Innings }) {
     { k: 'Last wicket', v: gone ? surname(gone.name) : 'None', s: gone ? `${gone.runs} off ${gone.balls}` : 'nobody is out', seqs: gone ? all.filter((b) => b.striker === gone.name || b.seq === out!.seq) : [], how: 'Every ball this batter faced.' },
     sc.requiredRate != null
       ? { k: 'Needed an over', v: `${sc.requiredRate}`, s: `scoring at ${sc.runRate.toFixed(2)}`, seqs: all, how: `${sc.need} runs needed from ${sc.ballsLeft} balls.` }
+      : likely ? { k: 'Likely total', v: `${likely.lo}–${likely.hi}`, s: `after ${game.meta.overs} overs`, seqs: all, how: 'The rest of the innings, played out 800 times from here. Six times out of ten it ends in this range.' }
       : { k: 'At this rate', v: `${Math.round((inn.runs / inn.legal) * game.meta.overs * 6)}`, s: `after ${game.meta.overs} overs`, seqs: all, how: 'Runs so far, stretched over the full innings. It is a guide, not a forecast.' },
   ];
   return (

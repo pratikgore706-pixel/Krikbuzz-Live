@@ -3,7 +3,8 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import { catchUpFromLastVisit, get, go, loadLeaders, loadMatch, onBall, openSheet, set, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
-import { Scoreboard, Stage } from './Stage';
+import { MiniScore, Scoreboard, Stage } from './Stage';
+import { InsightsTab } from './Insights';
 import { LiveTab, Now } from './LiveTab';
 import { Header } from './Header';
 import { Tour } from './Tour';
@@ -16,17 +17,17 @@ import { Icon } from './bits';
 import { ballSound } from './sound';
 import { hush, speak } from './voice';
 
-const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }, { id: 'ask', label: 'Ask' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }, { id: 'ask', label: 'Ask' }];
 
 export function MatchPage({ id }: { id: string }) {
-  const { status, error, tab, game, themePref, sound, voice, user, toast, unread } = useStore();
+  const { status, error, tab, game, themePref, sound, voice, user, toast, unread, big, text } = useStore();
   const [wide, setWide] = useState(wideQuery.matches);
   useEffect(() => { const f = () => setWide(wideQuery.matches); wideQuery.addEventListener('change', f); return () => wideQuery.removeEventListener('change', f); }, []);
 
   useEffect(() => {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null });
+    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, big: false });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       stop = startLive();
@@ -54,14 +55,15 @@ export function MatchPage({ id }: { id: string }) {
       </button>
     ))}</nav>
   );
-  const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : tab === 'chat' ? <ChatTab /> : <AskTab />;
+  const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : tab === 'chat' ? <ChatTab /> : <AskTab />;
   const names = game?.meta.teams.map((t) => TEAMS[t].name);
 
   return (
-    <div className={`match tab-${tab}`}>
+    <div className={`match tab-${tab} ${big ? 'big' : ''} ${text === 'large' ? 'large' : ''}`}>
       <a className="skip" href="#content">Skip to the commentary</a>
       <Header back title={<h1>{names ? <>{names[0]} <span>against</span> {names[1]}</> : 'Live match'}</h1>}>
         {status !== 'error' && status !== 'waiting' && <>
+          {!wide && tab === 'live' && <MiniScore />}
           <button className="btn" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={20} />Guide</button>
           <button className={`btn ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={20} />Listen</button>
           <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={20} />Share</button>

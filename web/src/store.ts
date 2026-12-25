@@ -11,9 +11,12 @@ export interface Leader { rank: number; userId: string; name: string; points: nu
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
 export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string }
-export type Tab = 'live' | 'card' | 'predict' | 'chat' | 'ask';
+export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat' | 'ask';
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel';
 export type ThemePref = 'auto' | 'day' | 'night';
+export type TextSize = 'normal' | 'large';
+/** Where the camera stands on the 3D ground. */
+export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 export type Sheet =
   | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' } | { kind: 'director' }
   | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' }
@@ -52,6 +55,12 @@ interface State {
   sound: boolean;
   voice: boolean;
   shots: { seqs: number[] | null; label: string } | null;
+  /** The ground is small unless a fan opens it up. */
+  big: boolean;
+  cam: Cam;
+  /** Explain insights to someone new to cricket. */
+  simple: boolean;
+  text: TextSize;
 }
 const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
 
@@ -60,6 +69,7 @@ export const useStore = create<State>(() => ({
   conn: 'connecting', lostAt: null, viewers: 0, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
   lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
+  big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
 export const set = useStore.setState;
 export const get = useStore.getState;
@@ -71,7 +81,7 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
-export const remember = (k: 'lang' | 'theme', v: string) => localStorage.setItem(`kb.${k}`, v);
+export const remember = (k: 'lang' | 'theme' | 'simple' | 'text', v: string) => localStorage.setItem(`kb.${k}`, v);
 
 /** Things that want to know about each ball as it lands: the 3D ground, sound and speech. */
 type BallListener = (b: Ball, live: boolean) => void;

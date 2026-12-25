@@ -3,7 +3,7 @@ import { TEAMS } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
-import { onBall, onReplay, playReplay, set, useStore } from './store';
+import { isWide, onBall, onReplay, playReplay, set, useStore, type Cam } from './store';
 import { enterTunnel, leaveTunnel } from './live';
 import { BallMark, Crest, GroundMap, Icon, ballWords, clock } from './bits';
 
@@ -16,12 +16,14 @@ export function lightOf(innings: 1 | 2, legal: number, pref: string) {
   return innings === 1 ? (legal / 120) * 0.5 : 0.8 + Math.min(1, legal / 40) * 0.2;
 }
 
+const CAMS: Record<Cam, string> = { tv: 'TV', stumps: 'Stumps', batter: 'Batter', above: 'Above' };
+
 export function Stage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale } = useStore();
+  const { game, balls, conn, viewers, tab, shots, themePref, lostAt, stale, big, cam } = useStore();
   const inn = game?.current;
 
   useEffect(() => {
@@ -62,7 +64,8 @@ export function Stage() {
     first.current = false;
   }, [inn?.no, inn?.legal, themePref, mode]);
   const shown = shots ? balls.filter((b) => (shots.seqs ? shots.seqs.includes(b.seq) : b.innings === (balls.at(-1)?.innings ?? 1))) : [];
-  useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live'); }, [shots, shots && shown.length, mode]);
+  useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live', big ? cam : 'tv'); }, [shots, shots && shown.length, mode, big, cam]);
+  const resize = () => { set({ big: !big, ...(big ? { shots: null } : {}) }); if (!isWide()) scrollTo({ top: 0, behavior: 'smooth' }); };
 
   useEffect(() => onBall((b) => {
     if (!b.wicket && !(b.boundary && b.runsBat >= 4)) return;
@@ -88,11 +91,13 @@ export function Stage() {
 
       {word && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span></div>}
 
-      <p className="onair"><i className={`pulse ${conn}`} />{conn === 'live' ? <><b>Live</b>{viewers > 0 && ` ${viewers.toLocaleString('en-IN')} watching`}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
+      <p className="onair"><i className={`pulse ${conn}`} />{conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</p>
       {last && mode === '3d' && <div className="stage-tools">
-        {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay last ball</button>}
-        <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>
+        {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
+        {(big || shots) && <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>}
+        <button className="glass" aria-expanded={big} onClick={resize}><Icon name={big ? 'shrink' : 'expand'} size={18} />{big ? 'Smaller' : 'Bigger'}</button>
       </div>}
+      {big && !shots && mode === '3d' && conn !== 'tunnel' && <div className="cams" role="group" aria-label="Camera">{(Object.keys(CAMS) as Cam[]).map((c) => <button key={c} aria-pressed={cam === c} onClick={() => set({ cam: c })}>{CAMS[c]}</button>)}</div>}
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
       {conn === 'tunnel' && <Tunnel since={lostAt!} />}
@@ -145,4 +150,19 @@ export function Scoreboard() {
       </div>
     </section>
   );
+}
+
+/** The score in one line, for the top bar on a phone once the scoreboard has scrolled away. */
+export function MiniScore() {
+  const { game } = useStore(), [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = document.querySelector('.scoreboard');
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setAway(!e!.isIntersecting && e!.boundingClientRect.top < 100), { rootMargin: '-60px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [!!game]);
+  if (!game || !away) return null;
+  const inn = game.current, need = scoreOf(inn, game.meta.overs);
+  return <button className="mini" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })} aria-label={`${TEAMS[inn.batting].name} ${tally(inn)}. Back to the top`}><b>{tally(inn)}</b><small>{need.need != null && !game.result ? `${need.need} off ${need.ballsLeft}` : `${oversText(inn.legal)} ov`}</small></button>;
 }

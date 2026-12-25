@@ -8,6 +8,7 @@ import type { Ball } from '@shared/types';
 
 export interface GroundTeams { batting: string; bowling: string; home: string; away: string }
 export type View = 'live' | 'shots';
+export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 /** A camera position chosen by the page. `follow` is how far the camera turns with the ball. */
 export interface Pose { pos: [number, number, number]; look: [number, number, number]; fov: number; follow: number }
 
@@ -90,6 +91,7 @@ export class Ground {
   private sinceBall = 9;
   private leftHanded = false;
   private view: View = 'live';
+  private angle: Cam = 'tv';
   private orbit = { a: 0, goal: 0 };
   private pose: Pose | null = null;
   private shift = { x: 0, y: 0, gx: 0, gy: 0 };
@@ -486,7 +488,7 @@ export class Ground {
     this.lightGoal = clamp(t, 0, 1);
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
-  setView(v: View) { this.view = v; this.shotGroup.visible = v === 'shots'; this.roof.visible = v === 'live'; }
+  setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.roof.visible = v === 'live' && cam !== 'above'; }
   /** Puts the camera somewhere particular, or hands it back to the broadcast view with null. */
   setPose(p: Pose | null) { this.pose = p; }
   /** Slides the picture so its middle sits beside a panel, not behind it. Fractions of the canvas. */
@@ -704,7 +706,16 @@ export class Ground {
       pos.set(pos.x * c + pos.z * s, pos.y, pos.z * c - pos.x * s).add(look);
       this.cam.fov = o.fov * (tall ? 1.25 : 1);
       if (p?.path && p.t > 0.4 && o.follow) look.lerp(this.ball.position, o.follow * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))));
-    } else if (this.view === 'shots') {
+    } else if (this.view === 'live' && (this.angle === 'stumps' || this.angle === 'batter')) {
+      // Down on the pitch: from the bowler's stumps, or through the batter's eyes. Turn your head to follow the hit.
+      const eyes = this.angle === 'batter';
+      this.orbit.a = lerp(this.orbit.a, this.orbit.goal, 1 - Math.exp(-dt * 5));
+      pos = eyes ? V(-0.2, 3.3, BAT_Z + 1.4) : V(0.2, 1.5, BOWL_Z - 1.2);
+      look = eyes ? V(0.6, 2.8, BOWL_Z) : V(0, 2.3, BAT_Z);
+      look.sub(pos).applyAxisAngle(V(0, 1, 0), this.orbit.a).add(pos);
+      this.cam.fov = (eyes ? 40 : 34) * (tall ? 1.25 : 1);
+      if (p?.path && p.t > 0.4) look.lerp(this.ball.position, 0.75 * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))));
+    } else if (this.view === 'shots' || this.angle === 'above') {
       const h = tall ? 150 / Math.max(0.75, this.aspect) : 172;
       pos = V(0, h, 46);
       look = V(0, 0, tall ? 6 : 4);

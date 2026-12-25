@@ -4,7 +4,7 @@ import { dismissal, oversText, rate, type Innings, tally } from '@shared/engine'
 import type { Ball } from '@shared/types';
 import { openSheet, useStore } from './store';
 import { Crest, teamVar } from './bits';
-import { Facts, SummaryCard } from './LiveTab';
+import { SummaryCard } from './LiveTab';
 
 export function CardTab() {
   const { game, summaries } = useStore();
@@ -19,8 +19,6 @@ export function CardTab() {
           {game.innings.map((i) => <button key={i.no} aria-pressed={i === inn} onClick={() => setPick(i.no)}><Crest code={i.batting} size={20} /> {TEAMS[i.batting].city} {tally(i)}</button>)}
         </div>
       )}
-      {inn === game.current && <Facts inn={inn} />}
-      <Charts />
       {summaries.filter((s) => s.innings === inn.no).map((s) => <SummaryCard key={s.innings} s={s} />)}
       <section>
         <h2>{TEAMS[inn.batting].name} <small>{tally(inn)} in {oversText(inn.legal)} overs</small></h2>
@@ -52,6 +50,10 @@ export function CardTab() {
         <h2>Fall of wickets</h2>
         <ol className="fow">{inn.fow.map((f) => <li key={f.seq}><b>{f.runs}/{f.wicket}</b> {surname(f.player)} <small>{f.overs} ov</small></li>)}</ol>
       </section>}
+      <section>
+        <h2>About this match</h2>
+        <dl className="about"><div><dt>Ground</dt><dd>{game.meta.venue}</dd></div><div><dt>Toss</dt><dd>{TEAMS[game.meta.toss.winner].name} won it and chose to {game.meta.toss.elected}</dd></div><div><dt>Length</dt><dd>{game.meta.overs} overs for each side</dd></div></dl>
+      </section>
     </div>
   );
 }
@@ -59,7 +61,8 @@ export function CardTab() {
 // ---------- charts ----------
 const W = 340, H = 168, L = 28, R = 58, T = 10, B = 22;
 
-export function Charts() {
+/** Runs as they built up, ball by ball, one line for each side. */
+export function RunsChart() {
   const { game, balls } = useStore();
   const [at, setAt] = useState<number | null>(null);
   const [table, setTable] = useState(false);
@@ -78,8 +81,7 @@ export function Charts() {
   const read = (inn: Innings, ball: number) => { const p = lines.find((l) => l.inn === inn)!.pts.filter((q) => q.x <= ball).at(-1)!; const done = ball <= inn.legal; return done ? p.y : null; };
   const move = (clientX: number, el: SVGSVGElement) => { const r = el.getBoundingClientRect(); setAt(Math.round(Math.min(max, Math.max(0, (((clientX - r.left) / r.width) * W - L) / (W - L - R) * max)))); };
   return (
-    <section className="chart">
-      <div className="head"><h2>Runs, ball by ball</h2><button className="link" onClick={() => setTable(!table)} aria-expanded={table}>{table ? 'Show chart' : 'Show as table'}</button></div>
+    <>
       {table ? (
         <div className="scroll"><table><thead><tr><th>Over</th>{game.innings.map((i) => <th key={i.no}>{TEAMS[i.batting].city}</th>)}</tr></thead>
           <tbody>{Array.from({ length: Math.max(...game.innings.map((i) => i.overs.length)) }, (_, k) => <tr key={k}><th scope="row">{k + 1}</th>{game.innings.map((i) => { const o = i.overs[k]; return <td key={i.no}>{o ? `${o.runs}${o.wickets ? `, ${o.wickets}w` : ''}` : '-'}</td>; })}</tr>)}</tbody></table></div>
@@ -100,7 +102,8 @@ export function Charts() {
           <p className="legend">{lines.map((l) => <span key={l.inn.no}><i style={{ background: teamVar(l.inn.batting) }} />{TEAMS[l.inn.batting].name}</span>)}<span><i className="w" />Wicket</span></p>
         </div>
       )}
-    </section>
+      <button className="link" onClick={() => setTable(!table)} aria-expanded={table}>{table ? 'Show as a chart' : 'Show as a table'}</button>
+    </>
   );
 }
 

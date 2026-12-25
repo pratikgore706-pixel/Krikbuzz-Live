@@ -30,6 +30,11 @@ const PATHS: Record<string, ReactNode> = {
   down: <path d="m6 9.5 6 6 6-6" />,
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.3 3.6 8.5s-1 5.9-3.6 8.5c-2.6-2.6-3.6-5.3-3.6-8.5s1-5.9 3.6-8.5z" /></>,
   out: <path d="M10 4.5H5v15h5M14.5 8l4 4-4 4M18 12H9.5" />,
+  insights: <><path d="M9 17.5h6M10 20.5h4" /><path d="M12 3.5a6 6 0 0 1 3.6 10.8c-.5.4-.6.8-.6 1.4H9c0-.6-.1-1-.6-1.4A6 6 0 0 1 12 3.5z" /></>,
+  expand: <path d="M14 4.5h5.500v5.500M19.5 4.5 13.5 10.500M10 19.500H4.500V14M4.5 19.5 10.5 13.5" />,
+  shrink: <path d="M19.5 4.5 14 10M14 5v5h5M4.5 19.5 10 14M10 19v-5H5" />,
+  window: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="11.5" y="11.5" width="6.5" height="5" rx="1" /></>,
+  text: <path d="M4 18 9 6l5 12M5.7 14h6.600M15 18l2.8-7 2.7 7M16 15.700h3.7" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
 };
 export const Icon = ({ name, size = 22 }: { name: string; size?: number }) => (
