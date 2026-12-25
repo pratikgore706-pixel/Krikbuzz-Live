@@ -11,6 +11,18 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+  # A fan's visit in a real browser, on a phone and on a computer.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:browser
   # The real container against a real Postgres, with 50 fans.
   container:
     runs-on: ubuntu-latest

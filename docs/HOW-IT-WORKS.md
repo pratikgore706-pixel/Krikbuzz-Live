@@ -27,7 +27,7 @@ The app also hangs up if it hears nothing for 12 seconds, because phones often d
 
 The AI never does the counting.
 
-1. **Understand.** The question is matched to one of 36 fixed lookups. Common questions are matched by rules. Unusual ones go to the AI, which may only name a lookup.
+1. **Understand.** The question is matched to one of 37 fixed lookups. Common questions are matched by rules. Unusual ones go to the AI, which may only name a lookup.
 2. **Compute.** Our code counts the answer from stored balls and keeps the ball numbers.
 3. **Word it.** The AI may rephrase the finished sentence.
 4. **Check.** Every number and player in its wording must be in the computed facts. "47" cannot become "48", "fifty" or "४८". If the check fails, the fan sees our sentence.
@@ -51,5 +51,8 @@ What does not break: the AI. It sees each ball once, however many fans watch.
 - **Locking a prediction.** Saving a ball and saving a guess both take the same row lock. So a guess is either fully before the first ball of the over, or refused. The database also refuses a second guess, even from ten taps at once.
 - **Win chance.** After each ball the server plays the rest of the match 3,000 times and counts, in small slices so no fan waits. We began with 240, but then luck alone moved the number by 3 points, and ordinary balls looked like turning points. "What if?" does the same on the fan's own phone, so it costs us nothing.
 - **One simulator.** Servers take turns through a 6-second lease in the database. If the leader dies, another continues from the last saved ball. We tested this by killing it. Balls pause for up to about 8 seconds during that switch.
+- **Rewind.** The phone already holds every ball, and the rules of cricket are one shared piece of code. So going back is only "play balls 1 to 57 through the rules again", with no saved snapshots to keep in step. Live balls keep arriving behind it. When a rewound fan asks a question, the phone sends the ball number, and the server answers from the balls up to that one, so nothing from later can leak in.
+- **Comparing teams.** While the chase is on, the finished innings is cut to the same number of balls before we compare. 95 after 50 balls against 196 after 120 would not be fair.
+- **A second AI.** With two keys set, fans' questions go to the first service and commentary to the second, so commentary cannot use up the free questions. If either is busy or down, the other answers and the broken one is left alone for a while.
 - **AI cost.** While one AI call is running, new balls wait and go together in the next call. A slow or limited AI writes bigger groups, not a longer queue. With nobody watching, it is not called at all.
 - **Old balls.** The last 12 games of the endless demo are kept. Predictions and points are kept for good.

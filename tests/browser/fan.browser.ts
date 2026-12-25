@@ -1,0 +1,116 @@
+/** What a fan does, in a real browser, on a phone and on a computer, against the built app. */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const PORT = 20_000 + Math.floor(Math.random() * 20_000), BASE = `http://localhost:${PORT}`;
+const data = mkdtempSync(join(tmpdir(), 'krikbuzz-'));
+let server: ChildProcess, browser: Browser;
+
+beforeAll(async () => {
+  server = spawn(process.execPath, ['dist/server.js'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: data, DATABASE_URL: '', BALL_MS: '1200' }, stdio: 'ignore' });
+  for (let i = 0; ; i++) {
+    if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) break;
+    if (i > 100) throw new Error('The app did not start. Run "npm run build" first.');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  // The ground needs WebGL, and test machines have no graphics card.
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+});
+afterAll(async () => {
+  await browser?.close();
+  if (server) { const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; }
+  rmSync(data, { recursive: true, force: true });
+});
+
+const errors: string[] = [];
+async function open(width: number, height: number): Promise<Page> {
+  const page = await (await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('kb.toured', '1'));
+  await page.goto(`${BASE}/m/demo`);
+  await page.locator('.row').first().waitFor();
+  return page;
+}
+const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
+/** Predicting asks a visitor to log in, which is how most fans will meet the login. */
+async function predictAsGuest(page: Page) {
+  await tab(page, 'Predict');
+  await page.locator('.bucket:not([disabled])').first().click();
+  await page.getByRole('button', { name: /guest/i }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  if (!await page.locator('.bucket.mine').count()) await page.locator('.bucket:not([disabled])').first().click();
+  await page.locator('.bucket.mine').first().waitFor();
+}
+
+describe.each([['phone', 390, 844], ['computer', 1440, 900]] as const)('on a %s', (_name, width, height) => {
+  it('logs in as a guest, predicts, chats with another fan, and is told when a message is abuse', async () => {
+    const one = await open(width, height), two = await open(width, height), hello = `Kya shot hai ${width}`;
+    await predictAsGuest(one);
+    await tab(two, 'Chat');
+    await tab(one, 'Chat');
+    const box = one.getByPlaceholder('Message the crowd');
+    await box.fill(hello);
+    await box.press('Enter');
+    await two.getByText(hello).waitFor();
+    await box.fill('tu ch*tiya hai');
+    await box.press('Enter');
+    await one.getByText(/reads as abuse/).first().waitFor();
+    await one.context().close();
+    await two.context().close();
+  });
+
+  it('gets every missed ball back after the network drops', async () => {
+    const page = await open(width, height);
+    const numbers = () => page.evaluate(async () => (await (await fetch('/api/matches/demo/balls?since=0')).json()).balls.length as number);
+    const before = await numbers();
+    await page.getByRole('button', { name: 'Guide' }).click();
+    await page.getByRole('button', { name: /Cut my network/ }).click();
+    while (await numbers() < before + 5) await page.waitForTimeout(400);
+    await page.getByRole('button', { name: /Come out/ }).click();
+    await page.getByText(/You missed \d+ balls/).waitFor();
+    await page.getByRole('button', { name: 'Back to live' }).click();
+    await page.context().close();
+  });
+
+  it('answers with numbers that open the balls they came from', async () => {
+    const page = await open(width, height);
+    await tab(page, 'Ask');
+    const box = page.getByLabel('Question', { exact: true });
+    await box.fill('what is the score');
+    await box.press('Enter');
+    await page.locator('.ans .num').first().click();
+    await page.getByRole('dialog').waitFor();
+    await page.context().close();
+  });
+
+  it('rewinds the match, holds still while the live game goes on, and comes back', async () => {
+    const page = await open(width, height), score = page.locator('.scoreboard');
+    while (await page.locator('.row').count() < 9) await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Rewind' }).click();
+    await page.getByText(/\d+ balls? ago/).waitFor();
+    const ago = async () => Number(/(\d+) balls? ago/.exec(await page.locator('.rewind').innerText())![1]);
+    const first = await ago();
+    await page.waitForTimeout(1500);
+    const held = await score.innerText();
+    while (await ago() < first + 3) await page.waitForTimeout(300);
+    expect(await score.innerText()).toBe(held);
+    await page.getByRole('button', { name: 'Back to live' }).click();
+    await page.locator('.rewind').waitFor({ state: 'detached' });
+    await page.context().close();
+  });
+
+  it('never scrolls sideways', async () => {
+    const page = await open(width, height);
+    for (const name of ['Insights', 'Scorecard', 'Predict', 'Chat', 'Ask']) {
+      await tab(page, name);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+    }
+    await page.context().close();
+  });
+});
+
+it('had no script errors in any of it', () => expect(errors).toEqual([]));

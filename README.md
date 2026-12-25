@@ -8,7 +8,36 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ![The match screen in daylight: a 3D ground and scoreboard on the left, ball by ball commentary on the right](docs/img/match.jpg)
 
+![The match rewound to over 17.4: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+
+*The match rewound 97 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
+
 ![Four phone screens: the match, insights, the stumps camera, and an answer with tappable numbers](docs/img/phone.jpg)
+
+## Try it in two minutes
+
+1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**.
+2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
+3. Open **Predict**, pick a range for a coming over, and choose **Try it as a guest**. No form to fill in.
+4. Open **Guide**, press **Cut my network**, wait a few balls, and come back. Every ball you missed is there, in order, with the story.
+5. Open **Ask** and type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
+
+## Test results
+
+GitHub repeats the tests, the browser visit and a 50-fan run on every change. The badge at the top shows the latest run.
+
+| What was tested | Result |
+|---|---|
+| 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.5 seconds, slowest 0.7 |
+| Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
+| 12 network drops in a row | No ball lost or repeated |
+| Rules of cricket, predictions, chat, AI guardrails, API | 228 tests pass |
+| A fan's visit in a real browser, on a phone and a computer | 11 tests pass: guest login, predict, chat, network drop, proof, rewind |
+| AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
+| First AI service busy or down | The second one answers by itself |
+| Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
+
+The live link was measured on 25 December 2026 from an ordinary laptop. Repeat it with `npm run load`.
 
 ## Start it
 
@@ -29,8 +58,9 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 |---|---|
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
+| Rewind the match | Drag back to any ball. The score, scorecard, insights, win chance and even day or night go back with you, and **Ask** answers as of that ball. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Open **Guide** and press **Cut my network** to try it. |
-| AI with proof | Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
+| AI with proof | Ask who is top scorer, or which team batted better in the powerplay. Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
 | Insights | What is worth noticing right now, each with the balls behind it and a question to ask next. Switch to **I'm new to it** for plain explanations. |
 | Turning points | The balls that moved the win chance most, and how much each player changed the match. |
 | What if? | Tap any ball, change it, and watch 3,000 matches play out from there on your phone. |
@@ -60,7 +90,7 @@ flowchart LR
 
 | | Where |
 |---|---|
-| M1 Auth and roles | `server/auth.ts`. scrypt passwords, signed tokens, role read from the database on every request |
+| M1 Auth and roles | `server/auth.ts`. scrypt passwords, signed tokens, role read from the database on every request. One-tap guest login, always an ordinary fan |
 | M2 Live feed | `shared/engine.ts`. One set of cricket rules, used by both server and browser |
 | M3 Realtime | `server/hub.ts` |
 | M4 Predictions | `server/predictions.ts`. Locked by a database row lock, unique per fan per over |
@@ -75,18 +105,26 @@ flowchart LR
 
 ```
 npm test                                          every rule, guardrail and contract line
+npm run build && npm run test:browser             a fan's visit in a real browser, phone and computer
 npm run load -- http://localhost:8080 50 40       50 fans: speed, gaps, and replay after a drop
 npm run load -- http://one:8080,http://two:8080   the same, across two servers
 ```
 
 ## API
 
-`POST /api/auth/signup` · `POST /api/auth/login` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
+`POST /api/auth/signup` · `POST /api/auth/login` · `POST /api/auth/guest` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
 
 - `over` counts from 1, so the first over of an innings is over 1, in balls and in predictions.
+- `ask` takes `{"question":"..."}`. Add `"at": 57` to have it answered as the match stood at ball 57.
 - `simulate` takes `{"action":"ball","event":"six"}`. Events: `wicket`, `six`, `four`, `dot`, `wide`. Empty body bowls the next ball now.
 - Refusals: 401 not logged in, 403 not an admin, 409 locked or already predicted, 422 abusive message, 429 too fast.
 - The leaderboard covers the demo match across all its games. Add `?scope=game` for the current game only.
+
+## Known limits
+
+- The match is simulated and the teams are invented, so there is no real-world score feed.
+- Spoken commentary uses the voices on the fan's own device. Some phones have no Marathi voice.
+- The floating score window works in Chrome and Edge on a computer only.
 
 ## Put it online
 
