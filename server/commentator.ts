@@ -10,7 +10,7 @@ import type { Llm } from './llm.ts';
 import { isGrounded, matchesBall } from './grounding.ts';
 
 const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish (Hindi in Latin letters, the way friends text)', hi: 'Hindi in Devanagari', mr: 'Marathi in Devanagari' };
-const MAX_BATCH = 6;
+const MAX_BATCH = 8;
 /** Someone who has just arrived gets quick lines. After this long, balls are gathered three times longer, so a forgotten tab does not use up the day's free calls. */
 const QUICK_MS = 180_000;
 
@@ -40,7 +40,7 @@ export function makeCommentator(llm: Llm, o: {
   batchMs: number; langs: (matchId: string) => Lang[]; viewers: (matchId: string) => number;
   save: (b: Ball, c: Commentary) => Promise<void>; log: (m: string) => void;
 }) {
-  const queue: { ball: Ball; facts: ReturnType<typeof ballFacts> }[] = [];
+  const queue: { ball: Ball; facts: ReturnType<typeof ballFacts>; again?: boolean }[] = [];
   const stats = { written: 0, rejected: 0 };
   let busy = false, crowd = 0, arrived = 0, late = 0;
 
@@ -49,7 +49,7 @@ export function makeCommentator(llm: Llm, o: {
     if (!llm.ready(job)) return false;
     const langs = o.langs(batch[0]!.ball.matchId);
     const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
-      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 6000, temperature: 0.8, background: job,
+      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8, background: job,
     });
     if (!Array.isArray(r?.lines)) return false;
     for (const { ball, facts } of batch) {
@@ -73,8 +73,11 @@ export function makeCommentator(llm: Llm, o: {
         // While one call is in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
         queue.length = 0;
+        if (await write(batch, 'quick')) continue;
+        // A single slow answer: these balls go in with the next ones, once.
+        if (llm.ready('quick') && !batch.some((x) => x.again)) { queue.unshift(...batch.map((x) => ({ ...x, again: true }))); continue; }
         // The slow models work beside the queue, never in front of it.
-        if (await write(batch, 'quick') || late >= 2 || !llm.ready('slow')) continue;
+        if (late >= 2 || !llm.ready('slow')) continue;
         late++;
         void write(batch, 'slow').catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { late--; });
       }

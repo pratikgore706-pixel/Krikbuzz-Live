@@ -280,6 +280,20 @@ describe('one Gemini key, several free models', () => {
     await soon();
     expect(saved.some((x) => x.startsWith(`${dots[0]!.seq} A late`))).toBe(true);
   });
+  it('asks once more for balls whose answer never came', async () => {
+    const saved: number[] = [];
+    let calls = 0;
+    const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (_u: string, init: any) => {
+      if (!calls++) throw new Error('took too long');
+      return good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ seq: x.seq, en: 'Nothing off that one.' })) }));
+    }) as any);
+    const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => 1, log: () => {}, save: async (b) => { saved.push(b.seq); } });
+    const dot = balls.find((b) => b.legal && !b.runs && !b.wicket)!;
+    c.push(dot);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(saved).toEqual([dot.seq]);
+    expect(calls).toBe(2);
+  });
   it('keeps chat, answers and commentary working when every free call is gone', async () => {
     const { llm } = run(() => new Response('used up', { status: 429 }));
     const check = makeModerator(llm);
