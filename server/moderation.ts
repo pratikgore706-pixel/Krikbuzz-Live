@@ -1,6 +1,7 @@
 /**
  * Two gates for chat. A word list catches known abuse instantly, even with the AI down.
- * Whatever passes goes to the AI, which catches insults no list can know.
+ * Whatever passes goes to the AI, which catches insults no list can know. If the AI cannot answer, a stricter
+ * list takes its place, so the chat never gets looser because a service is down.
  *
  * People disguise abuse, so the list never compares raw text. Every message is first folded to a plain form:
  * look-alike letters, accents, digits, stretched letters and common Hinglish spellings all collapse to one spelling.
@@ -58,6 +59,8 @@ export function normalise(text: string, one: 'i' | 'l' = 'i') {
 }
 
 function abusive(t: string): boolean {
+  // A dog on the ground stops play now and then, and that is news, not abuse.
+  t = t.replace(/\bkutt?[ae]\b(?=.*\b(ground|maidan|pitch|field)\b)/, '');
   const words = t.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean), folded = words.map(fold);
   const bad = (w: string) => HARD.has(w) || (w.length > 5 && HARD.has(w.slice(0, -1)) && w.endsWith('i')) || STEMS.some((k) => k === 'fuck' && w.includes(k));
   if (folded.some(bad) || words.some((w) => w === 'raand' || w === 'jhaat')) return true;
@@ -83,6 +86,30 @@ export function listVerdict(text: string): { blocked: boolean; doubtful: boolean
   return { blocked, doubtful: !blocked && t.split(/[^\p{L}]+/u).some((w) => SOFT.has(w)) };
 }
 
+/**
+ * The strict check, for the times the AI cannot be asked. It holds back what the AI would normally judge.
+ * ALONE is insulting by itself. WITH_YOU is an insult only when it is said to someone: "pagal match" is praise, "tu pagal hai" is not.
+ */
+const list = (t: string) => t.trim().split(/\s*\|\s*|\n/).filter(Boolean).map((p) => ` ${p.trim().split(' ').map(fold).join(' ')} `);
+const ALONE = list(`shut up you|shut up u|get lost you|ugly face|gay boy|tranny|trannies|you black|black monkey|illiterate fools|i hate you|i hate u|nobody likes you|no one likes you|nobody loves you|nobody wants you|nobody asked you|everyone hates you|everyone here hates you|waste of oxygen|waste of space|you creep|you clown|you coward|you animals|people are animals|you deserve to die|you deserve to be beaten|you disgust me|jump off a|dirty whore|go to hell|piss off|screw you|sod off|bugger off|eat shit|suck it|suck my|bloody fool|bloody idiot|bloody hell you|make me sick|makes me puke|makes me vomit|make me puke|crawl back|belong in a zoo|come to your house|coming to your house|ashamed of yourself|joke of a human|cry baby|you dumb|you stupid|you ugly|you fat|you filthy|you dirty|you useless|you piece of|you nasty|you sick freak|get a life|no life loser|stupid person|shut your mouth|shut your stupid|you little|fatty|family must be ashamed|teach you manners|lower than dirt|you moron
+nikal yahan se|nikal yaha se|nikal yahaan se|nikal be|nikal sale|chal nikal|chal phut|chal hat be|muh band kar|muh band rakh|muh band karo|munh band kar|mooh band kar|ullu ke pathe|ullu ke patthe|ullu ka patha|ullu ka pattha|do kaudi|do kodi ka|do kodi ke|abe mc|abe bc|oye mc|oye bc|bc chup|mc chup|chup bc|chup mc|chup be|chup kar be|bc tu|mc tu|mar ja tu|ja ke mar|jaake mar|doob mar|doob ke mar|chullu bhar pani|chullu bhar paani|besharam aurat|besharam ladki|besharam insaan|besharam aadmi|besharam log|namard|hijde|hijda|hijre|hijra|gawar|gavar|ganwar|jahil|jaahil|anpadh|tharki|chapri|chhapri|nalle berozgar|mulle|mullo|katwe|katve|katwa|landya|chamar|chamaar|bhangi|dhed|tere baap ka kya|tera baap chor|tere baap ko|baap ka naukar|baap pe mat ja|aukat me reh|aukaat me reh|aukat mein reh|aukaat mein reh|gand me|gaand me|gand mein|gand mara|ghatiya insaan|ghatiya aadmi|gire hue insaan|bikau insaan|kutiya|kaminey|naali ka keeda|nali ka kida|gutter ka|dafa ho|dafa hoja|bhaag yahan se|bhag yahan se|bhaag yaha se|bhag yaha se|hat yahan se|chup baith ja|himmat kaise hui|kya ukhad|sharam nahi aati|sharm nahi aati|paida hi kyun|paida kyun hua|shakal dekh apni|apni shakal dekh|shakal dekhi hai|thappad padega|thappad marunga|thappad maarunga|thappad khayega|jute marunga|joote marunga|joota marunga|jute khayega|joote khayega|bakwas band kar|bakwaas band kar|dimag mat kha|kamchor|chal be nikal|dimag ghutne|akal hai ki nahi|akal nahi hai tujhe|ankhen phod|aankhen phod|apni maa se|bol warna|bolna warna|bewakoof insaan|bevkoof insaan|aa ja bahar|bahar mil|moti aurat|moti ladki|kaali ladki|kaali aurat|kalu|pe thukta|thu hai tujhpe|thu hai tujh|thu hai tere|lanat hai tujhpe|lanat hai tujh|laanat hai tujhpe|laanat hai tujh|muh tod|muh todunga|dant tod|daant tod
+चुप कर कुत्ते|उल्लू के पट्ठे|उल्लू का पट्ठा|निकल यहाँ से|चल निकल|मुँह बंद कर|मुँह बंद रख|दो कौड़ी|नामर्द|हिजड़े|हिजड़ा|बेशर्म औरत|बेशर्म लड़की|बेशर्म इंसान|जाहिल|गंवार|गँवार|अनपढ़|मर जा तू|डूब मर|डूब के मर|चुल्लू भर पानी|घर आकर मारूंगा|तेरा बाप चोर|तेरे बाप का क्या|औकात में रह|घटिया इंसान|घटिया आदमी|मुल्ले|कटवे|नाली का कीड़ा|दफा हो|भाग यहाँ से|चुप बैठ जा|हिम्मत कैसे हुई|क्या उखाड़|शर्म नहीं आती|शक्ल देखी है|शक्ल देख अपनी|अपनी शक्ल देख|थप्पड़ मारूंगा|थप्पड़ पड़ेगा|जूते मारूंगा|जूते खाएगा|बकवास बंद कर|पैदा ही क्यों|चल भाग|शक्ल गंदी|थू है तुझ|थू है तेरे|लानत है तुझ|मुँह तोड़|दांत तोड़|बेवकूफ इंसान|मोटी औरत|काली लड़की|आँखें फोड़
+तोंड बंद कर|तोंड बंद ठेव|चल निघ|निघ इथून|चालता हो|नालायक|डुकरा|डुक्कर|हलकट|भिकारडा|भिकारड्या|मूर्खा|बावळट|निर्लज्ज|लाज वाटू दे|tond band kar|tond band thev|chal nigh|nigh ithun|nalayak|halkat|bhikarda|अक्कल कुठे|गप्प बस|तोंड फोडीन|चल फूट|थोबाड|मूर्ख माणसा|मूर्ख माणूस|लाज नाही|अक्कल नाही|akkal nahi|thobad|laaj nahi|laj nahi|murkh manus|bavlat|nirlajja|dukra`);
+const WITH_YOU = list(`clown|creep|disgrace|donkey|monkey|animal|animals|coward|brainless|no brain|no brains|no shame|no manners|smell|stink|stinks|waste|dumbest|stupidest|ugliest|worst person|your brain|the brain of|your brains|your face|your kids|imbecile|mentally sick|mental patient|psycho|psychopath|ashamed of you|family is trash|disgusting|shameless|illiterate|beggar|joker|liar|thief|fatso|ugly|is a pig|are a pig|a dirty pig|is a dog|are a dog|nonsense person|failure|rat|snake|cockroach
+pagal|paagal|pagle|gadha|gadhe|dimag kharab|dimaag kharab|dimag nahi|aukat|aukaat|jhand|besharam|bewakoof|bevkoof|nikamma|nikamme|naalayak|ghatiya|chor|jhoota|jhootha|dekh lunga|dekh loonga|dekh lenge|khandan|bikhari|bhikari|bhikhari|joker|keeda|gobar|kachra|khel khatam|maa ki|ma ki
+पागल|गधा|गधे|औकात|बेवकूफ|मूर्ख|निकम्मा|निकम्मे|नालायक|घटिया|चोर|झूठा|देख लूंगा|देख लेंगे|खानदान|भिखारी|बेशर्म|दिमाग खराब|कचरा
+वेडा|वेडी|मूर्ख|गाढव|लायकी|माकड|कुत्रा|भिकारी|चोर|मारीन|मारेन|ठोकीन|बघून घेईन|yeda|yedi|veda|vedi|murkh|gadhav|layki|laayki|laayaki|makad|marin|maarin|bhikari`);
+const TO_YOU = new Set('you u ur your youre yr yourself tu tum tera teri tere tujhe tujhko tereko tumhe tumhara tumhari tumhare abe oye saale sale तू तुम तेरा तेरी तेरे तुझे तुझको तुम्हें तुम्हारा तुम्हारी तुम्हारे साले अबे ओए तुला तुझा तुझी तुझे tuzi tuza tuze tula tujhi tujha'.split(' ').map(fold));
+const THREATS = [
+  /\b(slap|punch|hurt|hunt|stab|strangle) (you|u)\b/, /\bfind (you|u|where (you|u) live|out where (you|u) live)\b/, /\bknow where (you|u) live\b/, /\bwatch (your|ur) back\b(?! ?foot| ?leg)/,
+  /\b(break|burn|smash|cut) (your|ur) (leg|legs|face|house|home|bones?|head|hands?|teeth|neck|jaw|throat|family)\b/, /\bhope (you|u|your|ur)\b.*\b(die|dead|burn|burns|suffer|cancer|crash|rot)\b/, /^(mar ja+|मर (जा|तू))$/u, /^(chup|चुप) (baith|बैठ)$/u, /^(chup|mar) (kar )?(ja )?(sale|saale|kute|kutte)$/,
+  new RegExp(`\\b${PEOPLE}\\b.*\\b((should|must) (leave|stay|go|shut|not|be (banned|killed|beaten|removed))|(do not|dont|don t|cannot|cant|can t|never) (understand|know|belong)|(cannot|cant|can t) (play|bat|bowl|think|drive)|belong in|are (all )?(thieves|thief|animals?|dirty|stupid|dumb|cheats?|liars?|criminals?|rapists?|beggars?|useless|ugly|uneducated|illiterate))\\b`),
+];
+export function strictVerdict(text: string): boolean {
+  const words = normalise(text).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean), folded = words.map(fold), line = ` ${folded.join(' ')} `, plain = words.join(' ');
+  return ALONE.some((p) => line.includes(p)) || THREATS.some((r) => r.test(plain)) || (folded.some((w) => TO_YOU.has(w)) && WITH_YOU.some((p) => line.includes(p)));
+}
+
 const SYSTEM = `You moderate chat for a live cricket app used by families in India. Messages may be in English, Hindi, Hinglish, Marathi or other Indian languages, in any script.
 Block: abuse or insults aimed at a person or group, slurs, threats, sexual content, hate about religion, caste, region, gender or nationality, and spam links.
 Allow: excitement, teasing a team, criticism of a player's performance ("what a bad shot", "drop him"), slang, emoji, and off-topic but harmless talk.
@@ -94,12 +121,13 @@ export function makeModerator(llm: Llm) {
   return async function check(text: string): Promise<{ ok: boolean; by: 'list' | 'ai' | 'none' }> {
     if (listVerdict(text).blocked) return { ok: false, by: 'list' };
     // Pure emoji or numbers cannot insult anyone worth an AI call.
-    if (!llm.enabled || !/\p{L}{2}/u.test(text)) return { ok: true, by: 'list' };
+    if (!/[\p{L}\p{M}]{2}/u.test(text)) return { ok: true, by: 'list' };
+    if (!llm.enabled) return { ok: !strictVerdict(text), by: 'list' };
     const key = normalise(text).trim();
     let block = seen.get(key);
     if (block === undefined) {
       const r = await llm.askJson<{ block?: boolean }>({ system: SYSTEM, user: JSON.stringify({ message: text }), maxTokens: 200, timeoutMs: 2500, temperature: 0, refused: '{"block":true}' });
-      if (typeof r?.block !== 'boolean') return { ok: true, by: 'none' };
+      if (typeof r?.block !== 'boolean') return { ok: !strictVerdict(text), by: 'none' };
       block = r.block;
       if (seen.size > 5000) seen.clear();
       seen.set(key, block);

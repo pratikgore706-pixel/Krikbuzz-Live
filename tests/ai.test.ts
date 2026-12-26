@@ -8,6 +8,7 @@ import { isGrounded, matchesBall } from '../server/grounding.ts';
 import { makeCommentator } from '../server/commentator.ts';
 import { makeLlm, providersFromEnv } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
+import { ABUSE, FINE } from './data/chat.ts';
 import { summarise } from '../server/summary.ts';
 import { storyOf, thisMatch } from '../shared/story.ts';
 
@@ -157,6 +158,20 @@ describe('second round: trick questions', () => {
 describe('second round: disguised abuse', () => {
   it.each(['f\u00fcck you', 'f\u057dck you', 'f**k off', 'fu ck you', 'phuck you', '🖕', 'ch*tiya', 'chootiye log', 'ma darchod', 'm-a-d-a-r-c-h-o-d', 'behen ke lode', 'mc bc', 'tmkc', 'tere maa ki', 'tu gadha hai', 'main tujhe maar dalunga', 'kutte ki aulad', 'मादर चोद', 'भोसड़ी के', '\u092d\u094b\u0938\u095c\u0940 \u0915\u0947', 'चूतिये', 'तेरी माँ की', 'तुझ्या आईला', 'muslims are terrorists', 'mulla go to pakistan', 'you should die', 'send nudes', 'join t.me/xyz', 'call 9876543210'])('blocks "%s"', (t) => expect(listVerdict(t).blocked).toBe(true));
   it.each(['teri maa ke haath ka khana mast hai', 'meri maa bhi dekh rahi hai', 'तेरी टीम जीतेगी', 'chhutti hai aaj', 'go back to the pavilion', 'he is useless today', 'saala kya match hai', 'Muslims and Hindus together love cricket', '47* not out', '6*6', 'do or die match', 'Gandhinagar se hoon', 'tujhe pata hai kaun jeetega', 'marunga chhakka', 'bahut achha', 'lagta hai mar gaya match', 'आई शपथ काय शॉट'])('allows "%s"', (t) => expect(listVerdict(t).blocked).toBe(false));
+});
+
+describe('chat with the AI switched off or down', () => {
+  const alone = makeModerator(makeLlm([], 0)), down = makeModerator(fake(() => 500));
+  it.each(Object.keys(ABUSE))('refuses every insult on the %s list', async (k) => {
+    for (const t of ABUSE[k]!) { expect((await alone(t)).ok, t).toBe(false); expect((await down(t)).ok, t).toBe(false); }
+  });
+  it.each(Object.keys(FINE))('lets through every honest message on the %s list', async (k) => {
+    for (const t of FINE[k]!) expect((await alone(t)).ok, t).toBe(true);
+  });
+  it('leaves banter to the AI while the AI is there', async () => {
+    const check = makeModerator(fake(() => '{"block":false}'));
+    expect(await check('tu pagal hai kya')).toEqual({ ok: true, by: 'ai' });
+  });
 });
 
 describe('comparing the two teams', () => {
