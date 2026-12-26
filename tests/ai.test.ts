@@ -8,7 +8,7 @@ import { isGrounded, matchesBall } from '../server/grounding.ts';
 import { makeCommentator } from '../server/commentator.ts';
 import { makeLlm, providersFromEnv } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
-import { ABUSE, FINE } from './data/chat.ts';
+import { ABUSE, FINE, NEW_INSULTS, TO_A_FRIEND } from './data/chat.ts';
 import { summarise } from '../server/summary.ts';
 import { storyOf, thisMatch } from '../shared/story.ts';
 
@@ -167,6 +167,16 @@ describe('chat with the AI switched off or down', () => {
   });
   it.each(Object.keys(FINE))('lets through every honest message on the %s list', async (k) => {
     for (const t of FINE[k]!) expect((await alone(t)).ok, t).toBe(true);
+  });
+  it('holds back new insults no list has, when they are said to someone, and lets friendly ones through', async () => {
+    for (const t of NEW_INSULTS) expect((await down(t)).ok, t).toBe(false);
+    for (const t of TO_A_FRIEND) expect((await down(t)).ok, t).toBe(true);
+  });
+  it('does not call a message abuse when it only could not be checked', async () => {
+    expect(await down('you absolute walnut')).toEqual({ ok: false, by: 'none', unsure: true });
+    expect((await down('saale ne kya chakka mara')).ok).toBe(true);
+    expect(await down('tu kutta hai')).toEqual({ ok: false, by: 'list' });
+    expect(await makeModerator(fake(() => '{"block":false}'))('you absolute walnut')).toEqual({ ok: true, by: 'ai' });
   });
   it('leaves banter to the AI while the AI is there', async () => {
     const check = makeModerator(fake(() => '{"block":false}'));

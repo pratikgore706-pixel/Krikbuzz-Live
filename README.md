@@ -43,8 +43,8 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 40 fans dropping off at random moments, 200 or more drops in all | Every fan ends with the same 160 balls the server has |
 | 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
-| Chat with the AI switched off | A stricter word list takes over. On our own list of 260 insults and 305 honest messages it makes no mistake. On insults it had never seen it caught only about a third, so the AI still matters |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 282 tests pass |
+| Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 284 tests pass |
 | A fan's visit in a real browser, on a phone, a small laptop and a computer | 28 tests pass: guest login, predict, chat, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |

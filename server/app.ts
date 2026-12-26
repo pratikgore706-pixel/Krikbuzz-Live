@@ -240,6 +240,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     const { text } = parse(Text, req.body);
     await slow(`chat:${m.id}:${user.id}`, 5, 10_000, 'You can send 5 messages every 10 seconds.');
     const v = await moderate(text);
+    if (v.unsure) throw new HttpError(422, 'not_checked', 'Our message checker is busy, so this one could not be checked. Try again in a moment, or say it in simpler words.');
     if (!v.ok) throw new HttpError(422, 'blocked', 'This message was not sent because it reads as abuse. Cheer, tease the team, keep it clean.');
     const row = (await db.query('INSERT INTO chat (match_id, user_id, name, text) VALUES ($1,$2,$3,$4) RETURNING id, created_at', [m.id, user.id, user.name, text]))[0];
     const message = { id: row.id, userId: user.id, name: user.name, text, ts: new Date(row.created_at).getTime() };

@@ -1,11 +1,14 @@
 /**
  * Two gates for chat. A word list catches known abuse instantly, even with the AI down.
  * Whatever passes goes to the AI, which catches insults no list can know. If the AI cannot answer, a stricter
- * list takes its place, so the chat never gets looser because a service is down.
+ * check takes its place, so the chat never gets looser because a service is down: more insults are known, and a message
+ * said to another person passes only when all its words are friendly, everyday ones.
  *
  * People disguise abuse, so the list never compares raw text. Every message is first folded to a plain form:
  * look-alike letters, accents, digits, stretched letters and common Hinglish spellings all collapse to one spelling.
  */
+import { TEAMS } from '../shared/teams.ts';
+import { FRIENDLY } from './friendly.ts';
 import type { Llm } from './llm.ts';
 
 /** Cyrillic, Greek and other letters that look Latin. */
@@ -31,7 +34,7 @@ const STEMS = ['fuck', 'nigger', 'faggot', 'asshole', 'gaandu', 'bastard', 'bitc
 const MASKED = [...WORDS].filter((w) => w.length >= 4 && /^[a-z]+$/.test(w));
 
 const YOU = '(you|u|ur|youre|tu|tum|tera|teri|tere|abe|oye|chup|saale?|sala)';
-const INSULT = '(idiots?|morons?|stupid|losers?|trash|garbage|scum|filth|pathetic|ugly|dumb|worthless|useless|gadh[ae]|ullu|beva?kuf|fool|pig|dog|nalayak|bhikhari|chakka|hijda|dala|chamar|bhangi|mc|mkc|mf|dick|prick|gand|rand)';
+const INSULT = '(idiots?|morons?|stupid|losers?|trash|garbage|scum|filth|pathetic|ugly|dumb|worthless|useless|gadh[ae]|ullu|beva?kuf|fool|pig|dog|nalayak|bhikhari|chakka(?! (mar|lag))|hijda|dala|chamar|bhangi|mc|mkc|mf|dick|prick|gand|rand)';
 const PEOPLE = '(muslims?|hindus?|sikhs?|christians?|jews?|dalits?|brahmins?|biharis?|madrasis?|kashmiris?|pakistanis?|bangladeshis?|chinese|mull?as?|south indians?|north indians?|women|girls|gays?)';
 const PHRASES = [
   // Threats and self-harm.
@@ -110,6 +113,17 @@ export function strictVerdict(text: string): boolean {
   return ALONE.some((p) => line.includes(p)) || THREATS.some((r) => r.test(plain)) || (folded.some((w) => TO_YOU.has(w)) && WITH_YOU.some((p) => line.includes(p)));
 }
 
+const KNOWN = new Set([...FRIENDLY.split(/\s+/), ...Object.values(TEAMS).flatMap((t) => [t.name, t.hi, t.city, ...t.players.flatMap((p) => [p.name, p.hi])]).join(' ').toLowerCase().split(/\s+/)].filter(Boolean).map((w) => fold(w.replace(/['’-]/g, ''))));
+/**
+ * New insults are invented every day, so with the AI away the question is turned round for messages said TO someone:
+ * they pass only when every word is an everyday, friendly one. "You called it perfectly" passes. "You absolute walnut" waits for the AI.
+ */
+export function unsure(text: string): boolean {
+  // "Teri maa ke haath ka khana" is about good food, and "tera baap bhi dekhta hai" is about a father who watches too.
+  const words = normalise(text).replace(/\bmaa? k[ea] ha+th\b|\bbaap bhi\b/, '').replace(/(\p{L})['’](?=\p{L})/gu, '$1').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map(fold);
+  return words.some((w) => TO_YOU.has(w) || /^(you|youre|youve|youd|youll|tujh|tujhya|tumh|tuzy|तुझ|तुम्ह)/u.test(w)) && words.some((w) => !/^\d+$/.test(w) && !KNOWN.has(w));
+}
+
 const SYSTEM = `You moderate chat for a live cricket app used by families in India. Messages may be in English, Hindi, Hinglish, Marathi or other Indian languages, in any script.
 Block: abuse or insults aimed at a person or group, slurs, threats, sexual content, hate about religion, caste, region, gender or nationality, and spam links.
 Allow: excitement, teasing a team, criticism of a player's performance ("what a bad shot", "drop him"), slang, emoji, and off-topic but harmless talk.
@@ -118,16 +132,17 @@ Reply with JSON only: {"block": true or false}`;
 
 export function makeModerator(llm: Llm) {
   const seen = new Map<string, boolean>();
-  return async function check(text: string): Promise<{ ok: boolean; by: 'list' | 'ai' | 'none' }> {
+  return async function check(text: string): Promise<{ ok: boolean; by: 'list' | 'ai' | 'none'; /** Held back only because nobody could check it, not because it is bad. */ unsure?: true }> {
     if (listVerdict(text).blocked) return { ok: false, by: 'list' };
     // Pure emoji or numbers cannot insult anyone worth an AI call.
     if (!/[\p{L}\p{M}]{2}/u.test(text)) return { ok: true, by: 'list' };
-    if (!llm.enabled) return { ok: !strictVerdict(text), by: 'list' };
+    const alone = (by: 'list' | 'none') => (strictVerdict(text) ? { ok: false, by } : unsure(text) ? { ok: false, by, unsure: true as const } : { ok: true, by });
+    if (!llm.enabled) return alone('list');
     const key = normalise(text).trim();
     let block = seen.get(key);
     if (block === undefined) {
       const r = await llm.askJson<{ block?: boolean }>({ system: SYSTEM, user: JSON.stringify({ message: text }), maxTokens: 200, timeoutMs: 2500, temperature: 0, refused: '{"block":true}' });
-      if (typeof r?.block !== 'boolean') return { ok: !strictVerdict(text), by: 'none' };
+      if (typeof r?.block !== 'boolean') return alone('none');
       block = r.block;
       if (seen.size > 5000) seen.clear();
       seen.set(key, block);
