@@ -5,6 +5,7 @@ import { nextDelivery, seeded } from '../shared/sim.ts';
 import type { Ball, GameMeta } from '../shared/types.ts';
 import { ask, understand } from '../server/ask.ts';
 import { isGrounded, matchesBall } from '../server/grounding.ts';
+import { makeCommentator } from '../server/commentator.ts';
 import { makeLlm, providersFromEnv } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
 import { summarise } from '../server/summary.ts';
@@ -207,8 +208,16 @@ describe('two AI providers', () => {
   it('keeps the first one for fans: background work starts at the second', async () => {
     const { llm, asked } = two(fine);
     expect(await llm.ask({ system: 's', user: 'u' })).toBe('from gemini');
-    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe('from groq');
+    expect(await llm.ask({ system: 's', user: 'u', background: 'quick' })).toBe('from groq');
     expect(asked).toEqual(['gemini', 'groq']);
+  });
+});
+
+describe('questions that ask for an opinion', () => {
+  it('gives the counted fact when the AI says yes or no on its own account', async () => {
+    const llm = fake((sys) => (sys.includes('You route questions') ? '{"tool":"wickets"}' : 'Yes, they are in deep trouble.'));
+    const r = await ask('are the batting lot cooked right now', g, balls, llm);
+    expect(r.answer).not.toMatch(/^yes/i);
   });
 });
 
@@ -226,16 +235,12 @@ describe('one Gemini key, several free models', () => {
     expect(asked[0]!.url).not.toContain('AQ.test');
     expect(JSON.parse(asked[0]!.init.body).systemInstruction.parts[0].text).toBe('be kind');
   });
-  it('writes commentary with its own models, and leaves the fans\' models alone once those are used up', async () => {
+  it('writes commentary with its own models, and never with the ones that answer fans', async () => {
     const { llm, asked } = run((m) => (m === 'gemini-3.5-flash-lite' ? good('for a fan') : new Response('used up', { status: 429 })), { GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });
-    expect(await llm.ask({ system: 's', user: 'u' })).toBe('for a fan');
-    asked.length = 0;
-    await llm.ask({ system: 's', user: 'u', background: true });
-    expect(asked.map((a) => a.model).slice(0, 3)).toEqual(['gemini-3.1-flash-lite', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
-    asked.length = 0;
-    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe(null);
-    expect(llm.ready(true)).toBe(false);
-    expect(asked).toHaveLength(0);
+    expect(await llm.ask({ system: 's', user: 'u', background: 'quick' })).toBe(null);
+    expect(await llm.ask({ system: 's', user: 'u', background: 'slow' })).toBe(null);
+    expect(asked.map((a) => a.model)).toEqual(['gemini-3.1-flash-lite', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
+    expect([llm.ready('quick'), llm.ready('slow'), llm.ready()]).toEqual([false, false, true]);
     expect(await llm.ask({ system: 's', user: 'u' })).toBe('for a fan');
   });
   it('never makes a fan wait for a slow model', async () => {
@@ -253,6 +258,27 @@ describe('one Gemini key, several free models', () => {
     const { llm } = run(() => Response.json({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }));
     expect(await makeModerator(llm)('something a word list would miss')).toEqual({ ok: false, by: 'ai' });
     expect(llm.ready()).toBe(true);
+  });
+  it('does not let a slow model hold up the next balls', async () => {
+    const saved: string[] = [], waiting: (() => void)[] = [];
+    const lines = (init: any, words: string) => good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ seq: x.seq, en: words })) }));
+    let quick = false;
+    const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (url: string, init: any) => {
+      if (url.includes('gemma')) return new Promise<Response>((r) => waiting.push(() => r(lines(init, 'A late line for this ball.'))));
+      return quick ? lines(init, 'A quick line for this ball.') : new Response('busy', { status: 500 });
+    }) as any);
+    const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => 1, log: () => {}, save: async (b, x) => { saved.push(`${b.seq} ${x.text}`); } });
+    const dots = balls.filter((b) => b.legal && !b.runs && !b.wicket), soon = () => new Promise((r) => setTimeout(r, 30));
+    c.push(dots[0]!);
+    await soon();
+    expect(waiting).toHaveLength(1);
+    quick = true;
+    await llm.ask({ system: 's', user: 'u' }); // the model is well again
+    c.push(dots[1]!);
+    await soon();
+    waiting[0]!();
+    await soon();
+    expect(saved.some((x) => x.startsWith(`${dots[0]!.seq} A late`))).toBe(true);
   });
   it('keeps chat, answers and commentary working when every free call is gone', async () => {
     const { llm } = run(() => new Response('used up', { status: 429 }));

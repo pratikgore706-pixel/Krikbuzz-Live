@@ -42,7 +42,27 @@ export function makeCommentator(llm: Llm, o: {
 }) {
   const queue: { ball: Ball; facts: ReturnType<typeof ballFacts> }[] = [];
   const stats = { written: 0, rejected: 0 };
-  let busy = false, crowd = 0, arrived = 0;
+  let busy = false, crowd = 0, arrived = 0, late = 0;
+
+  /** True once the AI has answered, whether or not its lines were good enough to use. */
+  async function write(batch: typeof queue, job: 'quick' | 'slow'): Promise<boolean> {
+    if (!llm.ready(job)) return false;
+    const langs = o.langs(batch[0]!.ball.matchId);
+    const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
+      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 6000, temperature: 0.8, background: job,
+    });
+    if (!Array.isArray(r?.lines)) return false;
+    for (const { ball, facts } of batch) {
+      const line = r.lines.find((x) => Number(x?.seq) === ball.seq);
+      const good = (t: unknown): t is string => typeof t === 'string' && t.length > 4 && t.length < 220 && matchesBall(t, ball) && isGrounded(t, JSON.stringify(facts)).ok;
+      if (!line || !good(line.en)) { stats.rejected++; continue; }
+      const i18n: Partial<Record<Lang, string>> = {};
+      for (const l of langs) if (l !== 'en' && good(line[l])) i18n[l] = line[l] as string;
+      stats.written++;
+      await o.save(ball, { text: line.en, source: 'ai', i18n });
+    }
+    return true;
+  }
 
   async function work() {
     if (busy) return;
@@ -53,21 +73,10 @@ export function makeCommentator(llm: Llm, o: {
         // While one call is in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
         queue.length = 0;
-        if (!llm.ready(true)) return;
-        const langs = o.langs(batch[0]!.ball.matchId);
-        const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
-          system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8, background: true,
-        });
-        if (!Array.isArray(r?.lines)) continue;
-        for (const { ball, facts } of batch) {
-          const line = r.lines.find((x) => Number(x?.seq) === ball.seq);
-          const good = (t: unknown): t is string => typeof t === 'string' && t.length > 4 && t.length < 220 && matchesBall(t, ball) && isGrounded(t, JSON.stringify(facts)).ok;
-          if (!line || !good(line.en)) { stats.rejected++; continue; }
-          const i18n: Partial<Record<Lang, string>> = {};
-          for (const l of langs) if (l !== 'en' && good(line[l])) i18n[l] = line[l] as string;
-          stats.written++;
-          await o.save(ball, { text: line.en, source: 'ai', i18n });
-        }
+        // The slow models work beside the queue, never in front of it.
+        if (await write(batch, 'quick') || late >= 2 || !llm.ready('slow')) continue;
+        late++;
+        void write(batch, 'slow').catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { late--; });
       }
     } catch (e) { o.log(`commentary worker: ${(e as Error).message}`); } finally { busy = false; }
   }

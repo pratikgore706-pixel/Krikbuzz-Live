@@ -4,11 +4,11 @@
  * It never throws: null means "no AI answer", and the caller falls back.
  */
 export interface Provider { name: string; url: string; key: string; model: string; extra?: Record<string, unknown>; google?: boolean;
-  /** Kept for fans, who are waiting. Background work uses it only while nothing else has run out. */ fans?: boolean;
+  /** Kept for fans, who are waiting. Background work uses it only if there is nothing else. */ fans?: boolean;
   /** Gives good lines but takes its time, so it only does background work. */ slow?: boolean }
 export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number;
-  /** Work nobody is waiting for. It tries the providers in reverse, so the first one's free quota is kept for fans' questions. */
-  background?: boolean;
+  /** Work nobody is waiting for. It has its own models, so the fans' free calls are never spent on it. "slow" may take half a minute. */
+  background?: 'quick' | 'slow';
   /** What to answer when the service itself refuses to read the text. Only a moderator can make sense of that. */
   refused?: string }
 
@@ -16,7 +16,7 @@ const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 /**
  * Free Gemini limits are counted per model, so one key gives several. Fans are answered from the top of this list down,
  * and commentary is written from the bottom up. Gemma has by far the most free calls but can take many seconds, so it
- * steps in when the quick commentary model has used up its day.
+ * steps in when the quick commentary model is busy or has used up its day.
  */
 const GEMMA = { google: true, slow: true, extra: { thinkingConfig: { thinkingLevel: 'minimal' } } };
 const KNOWN: Omit<Provider, 'key'>[] = [
@@ -84,11 +84,11 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
   }
 
   const awake = (p: Provider) => (rest.get(idOf(p))?.until ?? 0) <= Date.now();
-  /** Who to try, in order. Once a commentary model has run out of free calls, background work stops there and leaves the rest to the fans. */
-  function line(background = false) {
-    if (!background) return providers.filter((p) => !p.slow && awake(p));
-    const own = providers.filter((p) => !p.fans), spent = own.some((p) => !awake(p) && rest.get(idOf(p))!.limited);
-    return (spent ? own : [...providers]).reverse().filter(awake);
+  /** Who to try, in order. Background work goes from the bottom up. */
+  function line(job?: 'quick' | 'slow') {
+    if (job === 'slow') return providers.filter((p) => p.slow && awake(p)).reverse();
+    const quick = providers.filter((p) => !p.slow), own = quick.filter((p) => !p.fans);
+    return (job ? [...(own.length ? own : quick)].reverse() : quick).filter(awake);
   }
 
   return {
@@ -97,7 +97,7 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
     /** How each model is doing: shown at /api/status, so anyone can see which AI is really answering. */
     report: () => providers.map((p) => ({ model: idOf(p), ...count.get(idOf(p))!, resting: !awake(p) })),
     /** True when at least one provider is ready to take this kind of request right now. */
-    ready: (background = false) => used < dailyLimit && line(background).length > 0,
+    ready: (job?: 'quick' | 'slow') => used < dailyLimit && line(job).length > 0,
     async ask(r: LlmRequest): Promise<string | null> {
       const today = new Date().toISOString().slice(0, 10), began = Date.now();
       if (today !== day) { day = today; used = 0; }
