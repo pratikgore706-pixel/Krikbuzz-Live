@@ -13,7 +13,9 @@ export interface Summary { innings: 1 | 2; game: number; headline: string; highl
 export interface Fact { value: string; label: string; seqs: number[] }
 export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
 export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat' | 'ask';
-export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel';
+/** "over" is a finished game opened to look back at. Nothing more is coming, so it holds no connection. */
+export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel' | 'over';
+export const isPast = (matchId: string) => /-\d+$/.test(matchId);
 export type ThemePref = 'auto' | 'day' | 'night';
 export type TextSize = 'normal' | 'large';
 /** Where the camera stands on the 3D ground. */
@@ -135,7 +137,7 @@ export async function loadMatch(matchId: string) {
 /** Saves the scorecard on the phone, so it opens with no network at all. */
 function keep() {
   const s = get();
-  if (!s.meta) return;
+  if (!s.meta || isPast(s.matchId)) return;
   try {
     localStorage.setItem(snapKey(s.matchId), JSON.stringify({ match: { id: s.matchId, status: 'live', lastSeq: s.lastSeq, viewers: 0 }, meta: s.meta, balls: s.balls, summaries: s.summaries }));
     localStorage.setItem(`kb.seen.${s.matchId}`, JSON.stringify({ seq: s.lastSeq, at: Date.now() }));
@@ -226,6 +228,10 @@ export function useShown(): State {
   const over = (no: number) => past!.balls.some((b) => b.innings === no && b.ends.innings);
   return { ...s, balls: past.balls, game: past.game, summaries: s.summaries.filter((x) => over(x.innings)) };
 }
+/** Goes to the first ball and lets the match play from there. */
+let rolling = false;
+export const playFromStart = () => { const b = get().balls[0]; if (b) { rolling = true; rewindTo(b.seq); scrollTo({ top: 0, behavior: 'smooth' }); } };
+export const wasRolling = () => { const r = rolling; rolling = false; return r; };
 export function rewindTo(seq: number | null) {
   const { balls } = get();
   if (seq != null && !balls.some((b) => b.seq === seq)) return;

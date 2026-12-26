@@ -105,7 +105,8 @@ export function Stage() {
       {word && !turn && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
 
       {conn === 'live' && at == null && !shots && !turn && <Cheer hear={(n) => ground.current?.cheer(n)} />}
-      {!turn && <button className="onair" onClick={() => openSheet({ kind: 'test' })} title="See for yourself that it is live"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</button>}
+      {!turn && conn === 'over' && <p className="onair"><b>{at != null ? 'Rewound' : 'Finished match'}</b></p>}
+      {!turn && conn !== 'over' && <button className="onair" onClick={() => openSheet({ kind: 'test' })} title="See for yourself that it is live"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</button>}
       {last && mode === '3d' && !turn && <div className="stage-tools">
         {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
         {!shots && at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={18} />Rewind</button>}
@@ -118,7 +119,7 @@ export function Stage() {
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
       {conn === 'tunnel' && <Tunnel since={lostAt!} />}
-      {(conn === 'lost' || (stale && conn !== 'tunnel' && conn !== 'live')) && (
+      {(conn === 'lost' || (stale && conn !== 'tunnel' && conn !== 'live' && conn !== 'over')) && (
         <p className="notice" role="status">{stale ? `You're offline. This is the score at ${clock(stale)}.` : 'Connection lost. Reconnecting, and no ball will be missed.'}</p>
       )}
     </section>

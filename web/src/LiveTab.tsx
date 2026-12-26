@@ -4,7 +4,7 @@ import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
 import { oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
-import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
+import { go, isWide, openSheet, playFromStart, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
 import { BallMark, Crest, Icon, Logo, Photo, ballKind } from './bits';
 import { QuickPredict } from './Predict';
 import { TurnCard } from './Turn';
@@ -13,15 +13,14 @@ import { forecast, liteOf } from '@shared/sim';
 import { markToured, toured } from './Tour';
 
 export function LiveTab({ wide }: { wide: boolean }) {
-  const { game, summaries, at } = useShown();
+  const { game, summaries, at, conn } = useShown();
   if (!game) return null;
   // The innings story matters at the break and at the end. After that it waits in the scorecard.
   const story = game.result ? summaries : game.current.no === 2 && game.current.legal < 6 ? summaries.filter((s) => s.innings === 1) : [];
   return (
     <div className="live">
       <div className="lead-in">
-        {at == null && <QuickPredict />}
-        <Welcome />
+        {conn === 'over' ? <LookBack /> : <>{at == null && <QuickPredict />}<Welcome /></>}
         {!wide && <WinBar />}
         {!wide && <TurnCard />}
         <TopInsight />
@@ -29,6 +28,23 @@ export function LiveTab({ wide }: { wide: boolean }) {
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
       <Feed />
     </div>
+  );
+}
+
+/** At the top of a finished match: two ways to see it again, and the way back to the live one. */
+function LookBack() {
+  const { balls, game, at } = useStore();
+  const best = useMemo(() => balls.filter((b) => b.wicket || b.runsBat === 6).slice(-12), [balls]);
+  if (!game || at != null) return null;
+  return (
+    <section className="lookback" aria-label="Watch this match again">
+      <h2>{game.result?.text ?? 'This match is over'}</h2>
+      <div>
+        <button className="primary" onClick={playFromStart}><Icon name="play" size={18} />Play from the first ball</button>
+        {best.length > 0 && <button className="second" onClick={() => { scrollTo({ top: 0, behavior: 'smooth' }); set({ shots: null }); playReplay(best); }}><Icon name="replay" size={18} />Sixes and wickets</button>}
+      </div>
+      <button className="link" onClick={() => go('/m/demo')}>Back to the live match</button>
+    </section>
   );
 }
 

@@ -16,7 +16,7 @@ import { HttpError } from './errors.ts';
 import { makeLimiter } from './limiter.ts';
 import { makeLlm, type Provider } from './llm.ts';
 import { listVerdict, makeModerator } from './moderation.ts';
-import { Match, ballsAfter, type MatchRow } from './store.ts';
+import { Match, ballsAfter, type MatchRow, makePast, PastMatch } from './store.ts';
 import { makeHub } from './hub.ts';
 import { makeSimulator } from './simulator.ts';
 import { makeCommentator } from './commentator.ts';
@@ -131,6 +131,9 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     if (!m) throw new HttpError(404, 'no_match', 'There is no match with that id.');
     return m;
   };
+  const past = makePast(db, matches);
+  /** For reading only: a match, or one of its finished games. */
+  const anyMatch = async (req: { params: unknown }) => matches.get((req.params as { id: string }).id) ?? (await past.open((req.params as { id: string }).id)) ?? matchOf(req);
   const slow = async (key: string, max: number, ms: number, what: string) => {
     const wait = await limit(key, max, ms);
     if (wait) throw new HttpError(429, 'too_fast', `${what} Try again in ${Math.ceil(wait / 1000)} seconds.`, { retryAfterMs: wait });
@@ -176,13 +179,14 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.get('/api/auth/me/record', async (req) => myRecord(db, (await auth.require(req)).id));
 
   app.get('/api/matches', async () => ({ matches: [...matches.values()].map(listing) }));
+  app.get('/api/matches/:id/earlier', async (req) => ({ games: await past.list(matchOf(req)) }));
   app.get('/api/matches/:id', async (req) => {
-    const m = matchOf(req);
-    const summaries = await db.query<{ data: Summary }>('SELECT data FROM summaries WHERE match_id = $1 AND game = $2 ORDER BY innings', [m.id, m.row.game]);
+    const m = await anyMatch(req);
+    const summaries = await db.query<{ data: Summary }>('SELECT data FROM summaries WHERE match_id = $1 AND game = $2 ORDER BY innings', [m instanceof PastMatch ? m.of : m.id, m.row.game]);
     return { match: listing(m), meta: m.state?.meta ?? null, balls: m.balls, summaries: summaries.map((s) => s.data) };
   });
   app.get('/api/matches/:id/balls', async (req) => {
-    const m = matchOf(req);
+    const m = await anyMatch(req);
     const q = req.query as Record<string, string | undefined>;
     if (q.since != null && !/^\d{1,9}$/.test(q.since)) throw new HttpError(400, 'invalid', '"since" must be a whole number, 0 or more.');
     const since = Number(q.since ?? 0);
@@ -215,7 +219,8 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     return { ...q, counts: await poll(db, m.id, q) };
   });
   app.get('/api/matches/:id/leaderboard', async (req) => {
-    const m = matchOf(req);
+    const m = await anyMatch(req);
+    if (m instanceof PastMatch) return { scope: 'game', leaderboard: await leaderboard(db, m.of, { limit: 100, game: m.row.game }) };
     const scope = (req.query as any).scope === 'game' ? 'game' : 'all';
     return { scope, leaderboard: await leaderboard(db, m.id, { limit: 100, ...(scope === 'game' ? { game: m.row.game } : {}) }) };
   });
@@ -239,7 +244,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   });
 
   app.post('/api/matches/:id/ask', async (req) => {
-    const m = matchOf(req);
+    const m = await anyMatch(req);
     const { question, lang, at } = parse(Question, req.body);
     const user: User | null = await auth.fromRequest(req);
     await slow(`ask:${user?.id ?? req.ip}`, 20, 60_000, 'That is a lot of questions.');

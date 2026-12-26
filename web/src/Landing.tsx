@@ -12,7 +12,7 @@ import { BUCKETS, type Ball, type Bucket, type GameMeta, type Lang, type Score }
 import type { Ground, Pose } from './scene';
 import { api } from './api';
 import { openSheet, useStore, type Fact } from './store';
-import { BallMark, Crest, Icon, Logo, ballKind, teamVar } from './bits';
+import { BallMark, Crest, Icon, Logo, ballKind, teamVar, Toast } from './bits';
 import { ALTS, Hundred, Sheets, chanceFor } from './Sheets';
 import { Header } from './Header';
 import { LANG_NAMES } from './Menu';
@@ -42,9 +42,28 @@ const NAMES = ['See it', 'Never miss it', 'Ask it', 'Change it', 'Hear it', 'Cal
 const wide3 = (i: number) => POSES[i]!.fov * (i === 3 && narrow.matches ? 1.3 : 1);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+interface Old { id: string; game: number; meta: GameMeta; result: { text: string } | null; scores: { team: TeamCode; runs: number; wickets: number; overs: string }[] }
+/** Every match that has just been played, still there to open, replay and ask about. */
+function Finished({ games, open }: { games: Old[]; open: (id: string) => (e: React.MouseEvent) => void }) {
+  const [all, setAll] = useState(false);
+  return (
+    <div className="earlier">
+      <h3>Missed one? Watch it again</h3>
+      <p>Open a finished match to play it back from the first ball, read its scorecard or ask about it.</p>
+      <ul>{games.slice(0, all ? 12 : 4).map((g) => (
+        <li key={g.id}><a href={`/m/${g.id}`} onClick={open(g.id)}>
+          {g.scores.map((s) => <span key={s.team}><Crest code={s.team} size={28} /><strong>{TEAMS[s.team].name}</strong><b>{s.wickets >= 10 ? s.runs : `${s.runs}/${s.wickets}`}</b></span>)}
+          <small>{g.result?.text}</small><i>Watch again</i>
+        </a></li>
+      ))}</ul>
+      {!all && games.length > 4 && <button className="chip" onClick={() => setAll(true)}>Show {games.length - 4} more</button>}
+    </div>
+  );
+}
+
 export function Landing({ go }: { go: (p: string) => void }) {
-  const toast = useStore((s) => s.toast);
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [old, setOld] = useState<Old[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pool, setPool] = useState<Ball[]>(SAMPLE);
   const [meta, setMeta] = useState<GameMeta | null>(null);
@@ -57,6 +76,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => {
     document.title = 'Krikbuzz Live, cricket you can see, ask and replay';
     const load = () => api<{ matches: Row[] }>('/matches').then((r) => { setRows(r.matches); setError(null); return r.matches; }).catch((e) => { setError(e.message); return null; });
+    void api<{ games: Old[] }>('/matches/demo/earlier').then((r) => setOld(r.games)).catch(() => {});
     void load().then(async (m) => {
       const demo = m?.find((x) => x.id === 'demo');
       if (!demo) return;
@@ -237,6 +257,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
               </> : <><p className="st"><b>Coming up</b></p><div><p><strong>Exhibition match</strong></p></div><p className="wait">It starts when the match admin begins it. Open the page and it will come alive by itself.</p></>}
             </a>
           ))}</div>
+          {old.length > 0 && <Finished games={old} open={open} />}
         </section>
 
         <section className="after asked">
@@ -250,7 +271,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
         </section>
       </main>
       <footer className="foot"><Logo size={44} /><p><b>Krikbuzz Live</b>Cricket you can see, ask and replay.</p><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a></footer>
-      {toast && <p className={`toast ${toast.tone ?? ''}`} key={toast.id} role="status">{toast.text}</p>}
+      <Toast />
       <Sheets />
     </div>
   );

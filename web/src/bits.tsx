@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import type { Ball } from '@shared/types';
 import { useFace } from './Player';
+import { useStore } from './store';
 
 const PATHS: Record<string, ReactNode> = {
   sound: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></>,
@@ -77,6 +78,13 @@ export function BallMark({ ball, big, enter }: { ball: Ball; big?: boolean; ente
       {kind === 'dot' ? <i /> : <b>{ballLabel(ball)}</b>}
     </span>
   );
+}
+
+/** A short message. It opens in the browser's top layer, so an open menu never hides it. */
+export function Toast() {
+  const toast = useStore((s) => s.toast), ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (toast) ref.current?.showPopover?.(); }, [toast?.id]);
+  return toast && <p ref={ref} popover="manual" className={`toast ${toast.tone ?? ''}`} key={toast.id} role="status">{toast.text}</p>;
 }
 
 export function Dialog({ title, onClose, onBack, children, wide, clear, side }: { title: string; onClose: () => void; onBack?: () => void; children: ReactNode; wide?: boolean; clear?: boolean; side?: boolean }) {

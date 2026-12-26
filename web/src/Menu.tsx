@@ -4,7 +4,7 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
-import { get, go, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type TextSize, type ThemePref } from './store';
+import { get, go, isPast, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type TextSize, type ThemePref } from './store';
 import { startTurn, useCanBat } from './Turn';
 import { enterTunnel, relang } from './live';
 import { Avatar, Dialog, Icon, ballKind } from './bits';
@@ -18,6 +18,8 @@ type P = { close: () => void };
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
 const LOOKS: Record<ThemePref, string> = { auto: 'Follows the match', day: 'Always day', night: 'Always night' };
 const inMatch = () => location.pathname.startsWith('/m/');
+/** A match that is still being played, not a finished one opened to look back at. */
+const inLive = () => inMatch() && !isPast(location.pathname);
 const toMenu = () => openSheet({ kind: 'menu' });
 
 const Switch = ({ on, label, note, disabled, onChange }: { on: boolean; label: string; note?: string; disabled?: boolean; onChange: (v: boolean) => void }) => (
@@ -29,7 +31,7 @@ const Row = ({ icon, label, value, onClick }: { icon: string; label: string; val
 
 export async function share() {
   const g = get().game, url = inMatch() ? location.href : location.origin;
-  const text = inMatch() && g ? `${TEAMS[g.current.batting].name} are ${g.current.runs}/${g.current.wickets}. Watch it live:` : 'Live cricket, ball by ball in 3D:';
+  const text = inMatch() && g ? !inLive() ? `${g.result?.text ?? 'A finished match'}. Watch it again:` : `${TEAMS[g.current.batting].name} are ${g.current.runs}/${g.current.wickets}. Watch it live:` : 'Live cricket, ball by ball in 3D:';
   try {
     if (navigator.share) return await navigator.share({ title: 'Krikbuzz Live', text, url });
     await navigator.clipboard.writeText(`${text} ${url}`);
@@ -61,7 +63,7 @@ export function Menu({ close }: P) {
         {inMatch() && <Row icon="sound" label="Voice and sound" value={voice && sound ? 'Both on' : voice ? 'Voice on' : sound ? 'Crowd on' : 'Off'} onClick={open({ kind: 'listen' })} />}
         {inMatch() && <Row icon="sun" label="Look and text size" value={LOOKS[themePref]} onClick={open({ kind: 'look' })} />}
         {inMatch() && canFloat() && <Row icon="window" label="Keep the score on top of other windows" onClick={() => { close(); void floatScore(); }} />}
-        {inMatch() && <Switch on={!!alerts} disabled={alerts == null} label="Tell me when a wicket falls" note={alerts == null ? 'This browser cannot show alerts here.' : 'Works even when the app is closed.'} onChange={async (v) => { try { setAlerts(await turnAlerts(v)); if (v) toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } }} />}
+        {inLive() && <Switch on={!!alerts} disabled={alerts == null} label="Tell me when a wicket falls" note={alerts == null ? 'This browser cannot show alerts here.' : 'Works even when the app is closed.'} onChange={async (v) => { try { setAlerts(await turnAlerts(v)); if (v) toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } }} />}
       </div>
       <div className="rows">
         {inMatch() && <Row icon="help" label="What you can do here" onClick={open({ kind: 'guide' })} />}
@@ -100,7 +102,7 @@ export function Profile({ close }: P) {
       <dl className="stats"><div><dt>Points</dt><dd>{r?.points ?? '…'}</dd></div><div><dt>Exactly right</dt><dd>{r ? <>{r.correct}<small> of {r.predictions}</small></> : '…'}</dd></div><div><dt>Leaderboard</dt><dd>{me && me.predictions ? <><small>No. </small>{me.rank}</> : <small>Not yet</small>}</dd></div></dl>
       <section>
         <h3>My predictions</h3>
-        {r && !r.recent.length && <p className="empty">You have not predicted an over yet. {inMatch() ? <button className="link" onClick={() => { close(); set({ tab: 'predict' }); }}>Predict the next one</button> : 'Open a live match and pick how many runs the next over will bring.'}</p>}
+        {r && !r.recent.length && <p className="empty">You have not predicted an over yet. {inLive() ? <button className="link" onClick={() => { close(); set({ tab: 'predict' }); }}>Predict the next one</button> : 'Open a live match and pick how many runs the next over will bring.'}</p>}
         {!!r?.recent.length && <Picks list={r.recent} />}
       </section>
     </Dialog>
@@ -154,6 +156,8 @@ export function Listen({ close }: P) {
   );
 }
 
+/** Things that make no sense in a match that is over. */
+const LIVE_ONLY = ['live', 'tunnel', 'predict', 'bat', 'bell'];
 /** One place that names every feature, says what it is for, and starts it. */
 export function Guide({ close }: P) {
   const { balls, conn } = useStore(), canBat = useCanBat();
@@ -179,8 +183,8 @@ export function Guide({ close }: P) {
   ];
   return (
     <Dialog title="What you can do here" onClose={close} side>
-      <button className="second" onClick={() => { close(); if (!isWide()) set({ tab: 'live' }); set({ tour: 0 }); }}>Show me around the screen</button>
-      <ul className="guide">{items.map((x) => <li key={x.name}><Icon name={x.icon} size={24} /><div><h3>{x.name}</h3><p>{x.say}</p><button className="link" disabled={x.off} onClick={x.run}>{x.act}</button></div></li>)}</ul>
+      {conn !== 'over' && <button className="second" onClick={() => { close(); if (!isWide()) set({ tab: 'live' }); set({ tour: 0 }); }}>Show me around the screen</button>}
+      <ul className="guide">{items.filter((x) => conn !== 'over' || !LIVE_ONLY.includes(x.icon)).map((x) => <li key={x.name}><Icon name={x.icon} size={24} /><div><h3>{x.name}</h3><p>{x.say}</p><button className="link" disabled={x.off} onClick={x.run}>{x.act}</button></div></li>)}</ul>
     </Dialog>
   );
 }

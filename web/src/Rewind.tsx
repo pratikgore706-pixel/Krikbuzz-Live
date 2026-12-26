@@ -1,11 +1,12 @@
 /** Go back to any ball. The score, the scorecard, the insights, Ask and even the daylight all return to that moment. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { get, playReplay, rewindTo, set, useStore } from './store';
+import { get, playReplay, rewindTo, set, useStore, wasRolling } from './store';
 import { Icon, ballKind, ballWords } from './bits';
 
 export function RewindBar() {
-  const { at, balls, game, tab } = useStore();
+  const { at, balls, game, tab, conn } = useStore();
   const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (wasRolling()) setPlaying(true); }, []);
   const n = balls.length, i = at == null ? -1 : balls.findIndex((b) => b.seq === at), ball = balls[i];
   const next = balls[i + 1]?.seq;
 
@@ -31,8 +32,8 @@ export function RewindBar() {
 
   return (
     <section className="rewind" ref={bar} aria-label="Rewind the match">
-      <p><b>Over {ball.over - 1}.{ball.ball}</b> <span>{away ? `${away} ball${away === 1 ? '' : 's'} ago` : 'the latest ball'}</span></p>
-      <button className="chip live-again" onClick={live}><i />Back to live</button>
+      <p><b>Over {ball.over - 1}.{ball.ball}</b> <span>{away ? `${away} ball${away === 1 ? '' : 's'} ${conn === 'over' ? 'to go' : 'ago'}` : conn === 'over' ? 'the last ball' : 'the latest ball'}</span></p>
+      <button className="chip live-again" onClick={live}><i />{conn === 'over' ? 'Go to the end' : 'Back to live'}</button>
       <div className="reel">
         <button className="icon" onClick={() => step(-1)} disabled={i <= 0} aria-label="One ball back"><Icon name="back" size={20} /></button>
         <button className="icon play" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play from here'}><Icon name={playing ? 'pause' : 'play'} size={20} /></button>

@@ -288,6 +288,40 @@ describe('ask, summaries and the endless match', () => {
   }, 60_000);
 });
 
+describe('finished matches', () => {
+  it('opens a finished match exactly as it was played, and leaves the live one alone', async () => {
+    const live = server.matches.get('demo')!;
+    await until(() => live.row.game > 1, 45_000);
+    const { games } = (await call('/api/matches/demo/earlier')).body, g = games[0];
+    expect(games.map((x: any) => x.game)).toEqual([...games.map((x: any) => x.game)].sort((a: number, b: number) => b - a));
+    expect(games.some((x: any) => x.game === live.row.game)).toBe(false);
+    const { match, meta, balls, summaries } = (await call(`/api/matches/${g.id}`)).body;
+    expect(match).toMatchObject({ id: g.id, status: 'finished' });
+    expect(balls.every((b: Ball) => b.game === g.game)).toBe(true);
+    expect(balls.map((b: Ball) => b.seq)).toEqual(balls.map((_: Ball, i: number) => balls[0].seq + i));
+    // Count the whole match again from its balls. It must give the scores and the result on the card.
+    const again = replay(meta, balls);
+    expect(again.result).toEqual(g.result);
+    expect(g.scores.map((s: any) => [s.team, s.runs, s.wickets])).toEqual(again.innings.map((i) => [i.batting, i.runs, i.wickets]));
+    expect(summaries).toHaveLength(2);
+    expect((await call(`/api/matches/${g.id}/balls?since=${balls.at(-4).seq}`)).body.balls).toHaveLength(3);
+    // Ask answers from that match, not from the one being played now.
+    const said = (await call(`/api/matches/${g.id}/ask`, { question: 'score' })).body;
+    expect(said.answer).toContain(`${again.current.runs}/${again.current.wickets}`.replace('/10', ''));
+    expect(said.proof.flatMap((p: any) => p.seqs).every((s: number) => s >= balls[0].seq && s <= balls.at(-1).seq)).toBe(true);
+    // The list of matches stays as it was.
+    expect((await call('/api/matches')).body.matches.map((m: any) => m.id)).not.toContain(g.id);
+  }, 60_000);
+  it('lets nobody predict, chat or bowl in a finished match, and says no to games that are not over', async () => {
+    const token = await fan(), boss = (await call('/api/auth/login', { email: 'boss@test.in', password: 'bosspass' })).body.token, live = server.matches.get('demo')!;
+    const { id } = (await call('/api/matches/demo/earlier')).body.games[0];
+    expect((await call(`/api/matches/${id}/predictions`, { game: 1, innings: 2, over: 20, bucket: '0-5' }, token)).status).toBe(404);
+    expect((await call(`/api/matches/${id}/chat`, { text: 'hello' }, token)).status).toBe(404);
+    expect((await call(`/api/matches/${id}/simulate`, { action: 'ball' }, boss)).status).toBe(404);
+    for (const x of [`demo-${live.row.game}`, 'demo-999999', 'demo-0', 'nothing-1', 'demo-']) expect((await call(`/api/matches/${x}`)).status).toBe(404);
+  });
+});
+
 describe('hosting', () => {
   it('encrypts the link to Supabase, checks identity when given a certificate, and leaves other hosts alone', () => {
     expect(dbSsl('postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres')).toEqual({ rejectUnauthorized: false });

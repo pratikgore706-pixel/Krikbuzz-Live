@@ -4,6 +4,7 @@
  */
 import { applyDelivery, newGame, replay, type GameState } from '../shared/engine.ts';
 import type { Ball, Commentary, GameMeta } from '../shared/types.ts';
+import { TEAMS } from '../shared/teams.ts';
 import type { Db } from './db.ts';
 
 const RECENT = 1200;
@@ -64,4 +65,52 @@ export class Match {
     while (i > 0 && this.recent[i - 1]!.seq > since) i--;
     return this.recent.slice(i);
   }
+}
+
+/** A finished game, read-only, under an address of its own: "demo-157" is game 157 of the demo match. */
+export class PastMatch extends Match {
+  constructor(db: Db, row: MatchRow, public of: string, meta: GameMeta, balls: Ball[]) {
+    super(db, row);
+    this.balls = this.recent = balls;
+    this.state = replay(meta, balls);
+  }
+  override fromMemory(since: number) { return this.balls.filter((b) => b.seq > since); }
+}
+
+export interface PastGame { id: string; game: number; meta: GameMeta; result: GameState['result']; scores: { team: string; runs: number; wickets: number; overs: string }[] }
+
+/** Finished games whose balls are still kept. Nothing here touches the live match: it only reads. */
+export function makePast(db: Db, matches: Map<string, Match>) {
+  const opened = new Map<string, PastMatch>(), lists = new Map<string, { game: number; list: Promise<PastGame[]> }>();
+  return {
+    async open(id: string): Promise<PastMatch | null> {
+      const [, of, no] = /^(.+)-(\d{1,8})$/.exec(id) ?? [], live = of && matches.get(of);
+      if (!live) return null;
+      const known = opened.get(id);
+      if (known) return known;
+      const g = (await db.query<{ meta: GameMeta }>('SELECT meta FROM games WHERE match_id = $1 AND game = $2 AND result IS NOT NULL', [of, Number(no)]))[0];
+      if (!g) return null;
+      const rows = await db.query<{ data: Ball; commentary: Commentary | null }>('SELECT data, commentary FROM balls WHERE match_id = $1 AND game = $2 ORDER BY seq', [of, Number(no)]);
+      if (!rows.length) return null;
+      const balls = rows.map((r) => (r.commentary ? { ...r.data, commentary: r.commentary } : r.data)), last = balls.at(-1)!;
+      const m = new PastMatch(db, { ...live.row, id, title: `${TEAMS[g.meta.teams[0]].name} v ${TEAMS[g.meta.teams[1]].name}`, status: 'finished', loops: false, last_seq: last.seq, game: g.meta.game, innings: last.innings, over_no: last.over }, of, g.meta, balls);
+      opened.set(id, m);
+      if (opened.size > 6) opened.delete(opened.keys().next().value!);
+      return m;
+    },
+    /** Newest first. The list only changes when a game ends, so it is read once per game. */
+    list(m: Match): Promise<PastGame[]> {
+      const game = m.state?.result ? m.row.game + 1 : m.row.game, had = lists.get(m.id);
+      if (had?.game === game) return had.list;
+      const list = (async () => {
+        const games = await db.query<{ game: number; meta: GameMeta; result: GameState['result'] }>('SELECT game, meta, result FROM games g WHERE match_id = $1 AND result IS NOT NULL AND EXISTS (SELECT 1 FROM balls b WHERE b.match_id = g.match_id AND b.game = g.game) ORDER BY game DESC LIMIT 12', [m.id]);
+        const ends = await db.query<{ game: number; data: Ball }>('SELECT DISTINCT ON (game, innings) game, data FROM balls WHERE match_id = $1 AND game = ANY($2::int[]) ORDER BY game, innings, seq DESC', [m.id, games.map((g) => g.game)]);
+        return games.map((g) => ({ id: `${m.id}-${g.game}`, game: g.game, meta: g.meta, result: g.result, scores: ends.filter((e) => e.game === g.game).map((e) => ({ team: e.data.battingTeam, runs: e.data.score.runs, wickets: e.data.score.wickets, overs: e.data.score.overs })) }));
+      })();
+      lists.set(m.id, { game, list });
+      // A game counts as saved only once the database says so. Until then, ask again next time.
+      list.then((l) => { if (l[0]?.game !== game - 1) lists.delete(m.id); }, () => lists.delete(m.id));
+      return list;
+    },
+  };
 }

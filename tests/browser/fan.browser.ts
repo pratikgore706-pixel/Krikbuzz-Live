@@ -10,19 +10,27 @@ const PORT = 20_000 + Math.floor(Math.random() * 20_000), BASE = `http://localho
 const data = mkdtempSync(join(tmpdir(), 'krikbuzz-'));
 let server: ChildProcess, browser: Browser;
 
-beforeAll(async () => {
-  server = spawn(process.execPath, ['dist/server.js'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: data, DATABASE_URL: '', BALL_MS: '1200' }, stdio: 'ignore' });
+async function start(ballMs: number) {
+  server = spawn(process.execPath, ['dist/server.js'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: data, DATABASE_URL: '', BALL_MS: String(ballMs) }, stdio: 'ignore' });
   for (let i = 0; ; i++) {
     if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) break;
     if (i > 100) throw new Error('The app did not start. Run "npm run build" first.');
     await new Promise((r) => setTimeout(r, 500));
   }
+}
+const stop = async () => { const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; };
+beforeAll(async () => {
+  // Play one whole match quickly, so there is a finished one to look back at. Then start again at a pace people can follow.
+  await start(25);
+  while (!(await (await fetch(`${BASE}/api/matches/demo/earlier`)).json()).games.length) await new Promise((r) => setTimeout(r, 500));
+  await stop();
+  await start(1200);
   // The ground needs WebGL, and test machines have no graphics card.
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 });
 afterAll(async () => {
   await browser?.close();
-  if (server) { const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; }
+  if (server) await stop();
   rmSync(data, { recursive: true, force: true });
 });
 // A test that fails must not leave its pages drawing in the background and slow the next one down.
@@ -109,6 +117,36 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     expect(await score.innerText()).toBe(held);
     await page.getByRole('button', { name: 'Back to live' }).click();
     await page.locator('.rewind').waitFor({ state: 'detached' });
+    await page.context().close();
+  });
+
+  it('opens a finished match from the front page, plays it from the first ball, and goes back to the live one', async () => {
+    const page = await open(width, height);
+    await page.goto(BASE);
+    await page.locator('.earlier a').first().click();
+    await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
+    expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(4);
+    await page.getByRole('button', { name: 'Play from the first ball' }).click();
+    // Two balls later it is still moving by itself, and the rest of the match is hidden until then.
+    await page.waitForFunction(() => document.querySelectorAll('.feed .row, .row').length >= 3);
+    expect(await page.locator('.rewind').innerText()).toMatch(/balls to go/);
+    await page.getByRole('button', { name: 'Go to the end' }).click();
+    await page.getByRole('button', { name: 'Back to the live match' }).click();
+    await page.getByText(/watching/).first().waitFor();
+    await page.context().close();
+  });
+
+  it('shows a message above an open menu, where it can be read', async () => {
+    const page = await open(width, height);
+    await predictAsGuest(page);
+    await page.locator('.mine-btn').click();
+    await page.locator('.mecard').click();
+    await page.getByRole('button', { name: /change.*name|edit/i }).click();
+    await page.getByRole('dialog').getByRole('textbox').fill(`Fan ${width}`);
+    await page.getByRole('dialog').getByRole('textbox').press('Enter');
+    await page.locator('.toast:popover-open').getByText('Name changed.').waitFor();
+    expect(await page.getByRole('dialog').isVisible()).toBe(true);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/toast-${width}.png` });
     await page.context().close();
   });
 
