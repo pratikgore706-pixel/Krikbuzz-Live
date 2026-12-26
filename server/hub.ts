@@ -14,6 +14,8 @@ import type { Db } from './db.ts';
 
 interface Client { ws: WebSocket; last: number; syncing: boolean; held: string[]; heldBalls: Ball[]; alive: boolean; lang: Lang; cheered: number }
 const MAX_BUFFER = 4_000_000;
+/** With a bigger crowd than this, three packets for each ball would cost more than the late one. */
+const NUDGE_UP_TO = 2000;
 
 export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, Match>, serverId: string, log: (m: string) => void) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
@@ -35,9 +37,20 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     send(c, text ?? JSON.stringify(b));
   };
 
+  /**
+   * If the last packet of a ball is lost on the way, nothing follows it, so the sender notices late: about a second late on the
+   * live link, for 1 delivery in 4,000. Two tiny pings right behind the ball make the loss show at once, and it is sent again.
+   * Browsers answer pings by themselves, and no page or program ever sees them.
+   */
+  function nudge(room: Set<Client>) {
+    if (room.size > NUDGE_UP_TO) return;
+    for (const ms of [40, 120]) setTimeout(() => { for (const c of room) if (c.ws.readyState === 1) c.ws.ping(); }, ms).unref();
+  }
+
   function deliver(matchId: string, msg: BusEvent['msg']) {
     const room = rooms.get(matchId);
     if (!room?.size) return;
+    if (msg.type === 'ball') nudge(room);
     const text = JSON.stringify(msg);
     for (const c of room) {
       if (c.syncing) {
