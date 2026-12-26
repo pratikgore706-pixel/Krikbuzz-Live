@@ -38,8 +38,8 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
   };
 
   /**
-   * If the last packet of a ball is lost on the way, nothing follows it, so the sender notices late: about a second late on the
-   * live link, for 1 delivery in 4,000. Two tiny pings right behind the ball make the loss show at once, and it is sent again.
+   * If the last packet of a ball is lost on the way, nothing follows it, so the sender notices late: 0.7 to 1.2 seconds on the
+   * live link, for 1 delivery in 4,500. Two tiny pings right behind the ball make the loss show at once, and it is sent again.
    * Browsers answer pings by themselves, and no page or program ever sees them.
    */
   function nudge(room: Set<Client>) {
