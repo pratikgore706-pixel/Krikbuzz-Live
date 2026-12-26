@@ -9,7 +9,7 @@ export interface Provider { name: string; url: string; key: string; model: strin
   /** Kept for fans, but may help with background work this many times a day, while at least half of its own day is left. */ lends?: number }
 export type Job = 'quick' | 'borrow' | 'slow';
 export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number;
-  /** Work nobody is waiting for. It has its own models. "slow" may take half a minute. "borrow" is a small, fixed share of the fans' second model. */
+  /** Work nobody is waiting for. It has its own models. "slow" may take half a minute. "borrow" is a fixed share of the fans' models. */
   background?: Job;
   /** What to answer when the service itself refuses to read the text. Only a moderator can make sense of that. */
   refused?: string }
@@ -22,7 +22,7 @@ const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
  */
 const GEMMA = { google: true, slow: true, extra: { thinkingConfig: { thinkingLevel: 'minimal' } } };
 const KNOWN: Omit<Provider, 'key'>[] = [
-  { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true, fans: true },
+  { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true, fans: true, lends: 200 },
   { name: 'groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' }, fans: true, lends: 30 },
   { name: 'openrouter', url: 'https://openrouter.ai/api/v1', model: 'google/gemini-3.1-flash-lite' },
   { name: 'gemini', url: GOOGLE, model: 'gemma-4-31b-it', ...GEMMA },
@@ -48,7 +48,7 @@ export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider
 }
 
 /** Lending is spread out, so a fan's question never finds the minute's calls used up. */
-const LEND_EVERY = 20_000;
+const LEND_EVERY = 18_000;
 const idOf = (p: Provider) => `${p.name}:${p.model}`;
 class Refused extends Error {}
 

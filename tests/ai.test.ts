@@ -327,6 +327,18 @@ describe('one Gemini key, several free models', () => {
       expect(await llm.ask({ system: 's', user: 'u' })).toBe('ok');
     } finally { vi.useRealTimers(); }
   });
+  it('lets the fans’ model write commentary once its own has used up its day, but only 200 times', async () => {
+    const { llm, asked } = run((m) => (m === 'gemini-3.5-flash-lite' ? good('ok') : new Response('used up', { status: 429 })));
+    vi.useFakeTimers();
+    try {
+      expect(await llm.ask({ system: 's', user: 'u', background: 'quick' })).toBe(null);
+      let wrote = 0;
+      for (let i = 0; i < 300; i++) { if (await llm.ask({ system: 's', user: 'u', background: 'borrow' })) wrote++; vi.advanceTimersByTime(20_000); }
+      expect(wrote).toBe(200);
+      expect(asked.filter((a) => a.model === 'gemini-3.5-flash-lite')).toHaveLength(200);
+      expect(await llm.ask({ system: 's', user: 'u' })).toBe('ok');
+    } finally { vi.useRealTimers(); }
+  });
   it('writes a line again when it was not true to the ball, and covers balls bowled before the first fan came', async () => {
     const saved: number[] = [], seen = new Set<string>();
     let fans = 0;

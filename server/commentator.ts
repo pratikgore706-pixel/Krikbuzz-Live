@@ -18,8 +18,9 @@ const MAX_TRIES = 4;
 const WORTH_WAITING_MS = 40_000;
 /** Balls bowled to an empty ground, kept so the first fan to arrive finds real commentary on the recent ones too. */
 const CATCH_UP = 8;
-/** Someone who has just arrived gets quick lines. After this long, balls are gathered three times longer, so a forgotten tab does not use up the day's free calls. */
-const QUICK_MS = 180_000;
+/** The first fan to arrive gets quick lines. After this long, balls are gathered four times longer, so a long watch does not use up the day's free calls. */
+const QUICK_MS = 120_000;
+const SLOWER = 4;
 
 export function ballFacts(b: Ball, batter?: { runs: number; balls: number }) {
   const left = playerInfo(b.striker)?.hand === 'L';
@@ -104,7 +105,7 @@ export function makeCommentator(llm: Llm, o: {
     busy = true;
     try {
       while (queue.length) {
-        if (o.batchMs) await new Promise((r) => setTimeout(r, Date.now() - arrived < QUICK_MS ? o.batchMs : o.batchMs * 3));
+        if (o.batchMs) await new Promise((r) => setTimeout(r, Date.now() - arrived < QUICK_MS && llm.wakesIn() < WORTH_WAITING_MS ? o.batchMs : o.batchMs * SLOWER));
         const rest = llm.wakesIn();
         if (rest && rest < WORTH_WAITING_MS) await new Promise((r) => setTimeout(r, rest));
         // While calls are in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
@@ -121,7 +122,7 @@ export function makeCommentator(llm: Llm, o: {
     /** Returns at once. Nothing on the live path waits for this. */
     push(ball: Ball, batter?: { runs: number; balls: number }) {
       const now = o.viewers(ball.matchId);
-      if (now > crowd) arrived = Date.now();
+      if (now && !crowd) arrived = Date.now();
       crowd = now;
       if (!llm.enabled) return;
       const item = { ball, facts: ballFacts(ball, batter) };
