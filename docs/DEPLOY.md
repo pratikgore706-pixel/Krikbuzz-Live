@@ -42,7 +42,8 @@ A ball every 2.6 seconds is about 33,000 balls a day. The AI is called only whil
 
 - Google counts free calls per model, so one Gemini key is used for four: `gemini-3.5-flash-lite` answers fans, `gemini-3.1-flash-lite` writes the commentary, and two Gemma models, slower but with far more free calls, take over the commentary when it runs out.
 - Commentary is asked for every 5 seconds, a few balls at a time (`LLM_COMMENTARY_BATCH_MS`). When nobody new has arrived for 3 minutes, every 15.
-- The models that answer fans never write commentary, so a long match cannot use up their free calls.
+- The Gemini model that answers fans never writes commentary. Groq, the backup for fans, helps with commentary at most 60 times a day and only while more than half of its own day is left.
+- Balls are gathered into one call, and nothing is spent while nobody is watching. The first fan to arrive gets AI lines on the last few balls too.
 - With a `GROQ_API_KEY` too, Groq takes over whenever Gemini is busy, down or out of calls.
 - With nothing left, built-in commentary, our own computed answers and the abuse word list carry on. Nothing breaks.
 

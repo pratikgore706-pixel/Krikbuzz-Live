@@ -6,11 +6,15 @@
 import { zoneOf, ZONES } from '../shared/commentary.ts';
 import { playerInfo } from '../shared/teams.ts';
 import type { Ball, Commentary, Lang } from '../shared/types.ts';
-import type { Llm } from './llm.ts';
+import type { Job, Llm } from './llm.ts';
 import { isGrounded, matchesBall } from './grounding.ts';
 
 const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish (Hindi in Latin letters, the way friends text)', hi: 'Hindi in Devanagari', mr: 'Marathi in Devanagari' };
-const MAX_BATCH = 8;
+const MAX_BATCH = 12;
+/** Calls that may be on their way at once, so one slow answer does not hold up the balls after it. */
+const MAX_FLIGHTS = 2;
+/** Balls bowled to an empty ground, kept so the first fan to arrive finds real commentary on the recent ones too. */
+const CATCH_UP = 8;
 /** Someone who has just arrived gets quick lines. After this long, balls are gathered three times longer, so a forgotten tab does not use up the day's free calls. */
 const QUICK_MS = 180_000;
 
@@ -36,32 +40,47 @@ Rules:
 Languages: ${langs.map((l) => `"${l}" = ${LANG_NAMES[l]}`).join('; ')}.
 Reply with JSON only: {"lines":[{"seq":1,${langs.map((l) => `"${l}":"..."`).join(',')}}]}`;
 
+interface Item { ball: Ball; facts: ReturnType<typeof ballFacts>; again?: boolean }
 export function makeCommentator(llm: Llm, o: {
   batchMs: number; langs: (matchId: string) => Lang[]; viewers: (matchId: string) => number;
   save: (b: Ball, c: Commentary) => Promise<void>; log: (m: string) => void;
 }) {
-  const queue: { ball: Ball; facts: ReturnType<typeof ballFacts>; again?: boolean }[] = [];
-  const stats = { written: 0, rejected: 0 };
+  const queue: Item[] = [], unseen: Item[] = [];
+  const stats = { written: 0, rejected: 0, unanswered: 0 };
+  const flying = new Set<Promise<void>>();
   let busy = false, crowd = 0, arrived = 0, late = 0;
 
-  /** True once the AI has answered, whether or not its lines were good enough to use. */
-  async function write(batch: typeof queue, job: 'quick' | 'slow'): Promise<boolean> {
-    if (!llm.ready(job)) return false;
+  /** Returns the balls that still have no line, because no answer came or because the line was not true to the ball. */
+  async function write(batch: Item[], job: Job): Promise<Item[]> {
+    if (!batch.length || !llm.ready(job)) return batch;
     const langs = o.langs(batch[0]!.ball.matchId);
     const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
-      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8, background: job,
+      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 400 + batch.length * langs.length * 70, timeoutMs: 12_000, temperature: 0.8, background: job,
     });
-    if (!Array.isArray(r?.lines)) return false;
-    for (const { ball, facts } of batch) {
-      const line = r.lines.find((x) => Number(x?.seq) === ball.seq);
+    if (!Array.isArray(r?.lines)) { stats.unanswered++; return batch; }
+    const left: Item[] = [];
+    for (const item of batch) {
+      const { ball, facts } = item, line = r.lines.find((x) => Number(x?.seq) === ball.seq);
       const good = (t: unknown): t is string => typeof t === 'string' && t.length > 4 && t.length < 220 && matchesBall(t, ball) && isGrounded(t, JSON.stringify(facts)).ok;
-      if (!line || !good(line.en)) { stats.rejected++; continue; }
+      if (!line || !good(line.en)) { stats.rejected++; left.push(item); continue; }
       const i18n: Partial<Record<Lang, string>> = {};
       for (const l of langs) if (l !== 'en' && good(line[l])) i18n[l] = line[l] as string;
       stats.written++;
       await o.save(ball, { text: line.en, source: 'ai', i18n });
     }
-    return true;
+    return left;
+  }
+
+  /** The quick model first, then a little help from the fans' second model, then one more try along with the next balls, and the slow models last. */
+  async function handle(batch: Item[]) {
+    let left = await write(batch, 'quick');
+    if (left.length > 1) left = await write(left, 'borrow');
+    const fresh = left.filter((x) => !x.again), tired = left.filter((x) => x.again);
+    if (llm.ready('quick')) queue.unshift(...fresh.map((x) => ({ ...x, again: true }))); else tired.unshift(...fresh);
+    if (!tired.length || late >= 2) return;
+    late++;
+    // Not waited for: a slow model must not take the place of a quick call.
+    void write(tired, 'slow').catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { late--; });
   }
 
   async function work() {
@@ -70,18 +89,14 @@ export function makeCommentator(llm: Llm, o: {
     try {
       while (queue.length) {
         if (o.batchMs) await new Promise((r) => setTimeout(r, Date.now() - arrived < QUICK_MS ? o.batchMs : o.batchMs * 3));
-        // While one call is in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
+        // While calls are in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
+        if (flying.size >= MAX_FLIGHTS) await Promise.race(flying);
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
         queue.length = 0;
-        if (await write(batch, 'quick')) continue;
-        // A single slow answer: these balls go in with the next ones, once.
-        if (llm.ready('quick') && !batch.some((x) => x.again)) { queue.unshift(...batch.map((x) => ({ ...x, again: true }))); continue; }
-        // The slow models work beside the queue, never in front of it.
-        if (late >= 2 || !llm.ready('slow')) continue;
-        late++;
-        void write(batch, 'slow').catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { late--; });
+        const f: Promise<void> = handle(batch).catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { flying.delete(f); if (queue.length) void work(); });
+        flying.add(f);
       }
-    } catch (e) { o.log(`commentary worker: ${(e as Error).message}`); } finally { busy = false; }
+    } finally { busy = false; }
   }
   return {
     stats,
@@ -90,8 +105,10 @@ export function makeCommentator(llm: Llm, o: {
       const now = o.viewers(ball.matchId);
       if (now > crowd) arrived = Date.now();
       crowd = now;
-      if (!llm.enabled || now === 0) return;
-      queue.push({ ball, facts: ballFacts(ball, batter) });
+      if (!llm.enabled) return;
+      const item = { ball, facts: ballFacts(ball, batter) };
+      if (now === 0) { unseen.push(item); if (unseen.length > CATCH_UP) unseen.shift(); return; }
+      queue.push(...unseen.splice(0), item);
       void work();
     },
   };

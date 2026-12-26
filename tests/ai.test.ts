@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyDelivery, newGame, scoreOf, type GameState } from '../shared/engine.ts';
 import { nextDelivery, seeded } from '../shared/sim.ts';
 import type { Ball, GameMeta } from '../shared/types.ts';
@@ -293,6 +293,38 @@ describe('one Gemini key, several free models', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(saved).toEqual([dot.seq]);
     expect(calls).toBe(2);
+  });
+  it('lends commentary only a small share of the second model, and keeps the rest for fans', async () => {
+    let left = '900';
+    const { llm, asked } = run(() => Response.json({ choices: [{ message: { content: 'ok' } }] }, { headers: { 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-remaining-requests': left } }), { GROQ_API_KEY: 'q' });
+    vi.useFakeTimers();
+    try {
+      const borrow = () => llm.ask({ system: 's', user: 'u', background: 'borrow' });
+      expect(await borrow()).toBe('ok');
+      expect(await borrow()).toBe(null); // too soon after the last one
+      for (let i = 0; i < 100; i++) { vi.advanceTimersByTime(20_000); await borrow(); }
+      expect(asked).toHaveLength(60);
+      vi.advanceTimersByTime(86_400_000);
+      left = '500';
+      expect(await borrow()).toBe('ok');
+      vi.advanceTimersByTime(20_000);
+      expect(await borrow()).toBe(null); // half of the day is left, and that half belongs to fans
+      expect(await llm.ask({ system: 's', user: 'u' })).toBe('ok');
+    } finally { vi.useRealTimers(); }
+  });
+  it('writes a line again when it was not true to the ball, and covers balls bowled before the first fan came', async () => {
+    const saved: number[] = [], seen = new Set<number>();
+    let fans = 0;
+    const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (_u: string, init: any) =>
+      good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => { const again = seen.has(x.seq); seen.add(x.seq); return { seq: x.seq, en: again ? 'Nothing off that one.' : 'A huge six into the crowd!' }; }) }))) as any);
+    const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => fans, log: () => {}, save: async (b) => { saved.push(b.seq); } });
+    const dots = balls.filter((b) => b.legal && !b.runs && !b.wicket).slice(0, 12);
+    for (const b of dots.slice(0, 11)) c.push(b);
+    expect(seen.size).toBe(0); // nobody is watching, so no free call is spent
+    fans = 1;
+    c.push(dots[11]!);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(saved.sort((a, b) => a - b)).toEqual(dots.slice(3).map((b) => b.seq));
   });
   it('keeps chat, answers and commentary working when every free call is gone', async () => {
     const { llm } = run(() => new Response('used up', { status: 429 }));
