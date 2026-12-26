@@ -226,14 +226,22 @@ describe('one Gemini key, several free models', () => {
     expect(asked[0]!.url).not.toContain('AQ.test');
     expect(JSON.parse(asked[0]!.init.body).systemInstruction.parts[0].text).toBe('be kind');
   });
-  it('writes commentary with the roomiest model, and never spends the fans\' model on it once the rest are used up', async () => {
-    const { llm, asked } = run((m) => (m === 'gemini-3.5-flash-lite' ? good('for a fan') : new Response('used up', { status: 429 })));
-    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe('for a fan');
-    expect(asked.map((a) => a.model)).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
+  it('writes commentary with its own models, and leaves the fans\' models alone once those are used up', async () => {
+    const { llm, asked } = run((m) => (m === 'gemini-3.5-flash-lite' ? good('for a fan') : new Response('used up', { status: 429 })), { GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('for a fan');
+    asked.length = 0;
+    await llm.ask({ system: 's', user: 'u', background: true });
+    expect(asked.map((a) => a.model).slice(0, 3)).toEqual(['gemini-3.1-flash-lite', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it']);
+    asked.length = 0;
     expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe(null);
     expect(llm.ready(true)).toBe(false);
+    expect(asked).toHaveLength(0);
     expect(await llm.ask({ system: 's', user: 'u' })).toBe('for a fan');
-    expect(asked).toHaveLength(5);
+  });
+  it('never makes a fan wait for a slow model', async () => {
+    const { llm, asked } = run(() => new Response('busy', { status: 503 }));
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe(null);
+    expect(asked.map((a) => a.model)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   });
   it('hands fans over to Groq when Gemini has no free calls left', async () => {
     const { llm } = run((m) => (m === 'groq' ? Response.json({ choices: [{ message: { content: 'from groq' } }] }) : new Response('used up', { status: 429 })), { GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });

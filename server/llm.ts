@@ -3,7 +3,9 @@
  * its own format, because Google's newer keys (they start with "AQ.") are not reliable in the other one.
  * It never throws: null means "no AI answer", and the caller falls back.
  */
-export interface Provider { name: string; url: string; key: string; model: string; extra?: Record<string, unknown>; google?: boolean }
+export interface Provider { name: string; url: string; key: string; model: string; extra?: Record<string, unknown>; google?: boolean;
+  /** Kept for fans, who are waiting. Background work uses it only while nothing else has run out. */ fans?: boolean;
+  /** Gives good lines but takes its time, so it only does background work. */ slow?: boolean }
 export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number;
   /** Work nobody is waiting for. It tries the providers in reverse, so the first one's free quota is kept for fans' questions. */
   background?: boolean;
@@ -11,15 +13,19 @@ export interface LlmRequest { system: string; user: string; maxTokens?: number; 
   refused?: string }
 
 const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
-/** Free Gemini limits are counted per model, so one key gives several. The first is kept for fans. Gemma has by far the most free calls, and does the commentary. */
-const GEMMA = { thinkingConfig: { thinkingLevel: 'minimal' } };
-const KNOWN: { name: string; url: string; model: string; extra?: Record<string, unknown>; google?: boolean }[] = [
-  { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true },
-  { name: 'groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' } },
+/**
+ * Free Gemini limits are counted per model, so one key gives several. Fans are answered from the top of this list down,
+ * and commentary is written from the bottom up. Gemma has by far the most free calls but can take many seconds, so it
+ * steps in when the quick commentary model has used up its day.
+ */
+const GEMMA = { google: true, slow: true, extra: { thinkingConfig: { thinkingLevel: 'minimal' } } };
+const KNOWN: Omit<Provider, 'key'>[] = [
+  { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true, fans: true },
+  { name: 'groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' }, fans: true },
   { name: 'openrouter', url: 'https://openrouter.ai/api/v1', model: 'google/gemini-3.1-flash-lite' },
+  { name: 'gemini', url: GOOGLE, model: 'gemma-4-31b-it', ...GEMMA },
+  { name: 'gemini', url: GOOGLE, model: 'gemma-4-26b-a4b-it', ...GEMMA },
   { name: 'gemini', url: GOOGLE, model: 'gemini-3.1-flash-lite', google: true },
-  { name: 'gemini', url: GOOGLE, model: 'gemma-4-31b-it', google: true, extra: GEMMA },
-  { name: 'gemini', url: GOOGLE, model: 'gemma-4-26b-a4b-it', google: true, extra: GEMMA },
 ];
 
 /** Keys are pasted by hand, so stray spaces and quotes are forgiven. */
@@ -70,7 +76,7 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
 
   async function call(p: Provider, r: LlmRequest): Promise<string> {
     const q = p.google ? askGoogle(p, r) : askOpenAi(p, r);
-    const res = await fetcher(q.url, { method: 'POST', headers: { 'content-type': 'application/json', ...q.headers }, signal: AbortSignal.timeout(r.timeoutMs ?? 5000), body: JSON.stringify(q.body) });
+    const res = await fetcher(q.url, { method: 'POST', headers: { 'content-type': 'application/json', ...q.headers }, signal: AbortSignal.timeout(p.slow ? 25_000 : r.timeoutMs ?? 5000), body: JSON.stringify(q.body) });
     if (!res.ok) throw Object.assign(new Error(`${idOf(p)} answered ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status, retry: Number(res.headers.get('retry-after')) });
     const text = read(p, await res.json());
     if (typeof text !== 'string' || !text.trim()) throw new Error(`${idOf(p)} sent an empty answer`);
@@ -78,11 +84,11 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
   }
 
   const awake = (p: Provider) => (rest.get(idOf(p))?.until ?? 0) <= Date.now();
-  /** Who to try, in order. When the others have used up their free calls, background work stops there and leaves the first one to the fans. */
+  /** Who to try, in order. Once a commentary model has run out of free calls, background work stops there and leaves the rest to the fans. */
   function line(background = false) {
-    if (!background) return providers.filter(awake);
-    const others = providers.slice(1), spent = others.some((p) => !awake(p) && rest.get(idOf(p))!.limited);
-    return (spent ? others : [...providers]).reverse().filter(awake);
+    if (!background) return providers.filter((p) => !p.slow && awake(p));
+    const own = providers.filter((p) => !p.fans), spent = own.some((p) => !awake(p) && rest.get(idOf(p))!.limited);
+    return (spent ? own : [...providers]).reverse().filter(awake);
   }
 
   return {

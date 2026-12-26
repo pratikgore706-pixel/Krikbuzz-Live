@@ -11,6 +11,8 @@ import { isGrounded, matchesBall } from './grounding.ts';
 
 const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish (Hindi in Latin letters, the way friends text)', hi: 'Hindi in Devanagari', mr: 'Marathi in Devanagari' };
 const MAX_BATCH = 6;
+/** Someone who has just arrived gets quick lines. After this long, balls are gathered three times longer, so a forgotten tab does not use up the day's free calls. */
+const QUICK_MS = 180_000;
 
 export function ballFacts(b: Ball, batter?: { runs: number; balls: number }) {
   const left = playerInfo(b.striker)?.hand === 'L';
@@ -40,14 +42,14 @@ export function makeCommentator(llm: Llm, o: {
 }) {
   const queue: { ball: Ball; facts: ReturnType<typeof ballFacts> }[] = [];
   const stats = { written: 0, rejected: 0 };
-  let busy = false;
+  let busy = false, crowd = 0, arrived = 0;
 
   async function work() {
     if (busy) return;
     busy = true;
     try {
       while (queue.length) {
-        if (o.batchMs) await new Promise((r) => setTimeout(r, o.batchMs));
+        if (o.batchMs) await new Promise((r) => setTimeout(r, Date.now() - arrived < QUICK_MS ? o.batchMs : o.batchMs * 3));
         // While one call is in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
         queue.length = 0;
@@ -73,7 +75,10 @@ export function makeCommentator(llm: Llm, o: {
     stats,
     /** Returns at once. Nothing on the live path waits for this. */
     push(ball: Ball, batter?: { runs: number; balls: number }) {
-      if (!llm.enabled || o.viewers(ball.matchId) === 0) return;
+      const now = o.viewers(ball.matchId);
+      if (now > crowd) arrived = Date.now();
+      crowd = now;
+      if (!llm.enabled || now === 0) return;
       queue.push({ ball, facts: ballFacts(ball, batter) });
       void work();
     },
