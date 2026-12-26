@@ -23,7 +23,7 @@ const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMMA = { google: true, slow: true, extra: { thinkingConfig: { thinkingLevel: 'minimal' } } };
 const KNOWN: Omit<Provider, 'key'>[] = [
   { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true, fans: true },
-  { name: 'groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' }, fans: true, lends: 60 },
+  { name: 'groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', extra: { reasoning_effort: 'low' }, fans: true, lends: 30 },
   { name: 'openrouter', url: 'https://openrouter.ai/api/v1', model: 'google/gemini-3.1-flash-lite' },
   { name: 'gemini', url: GOOGLE, model: 'gemma-4-31b-it', ...GEMMA },
   { name: 'gemini', url: GOOGLE, model: 'gemma-4-26b-a4b-it', ...GEMMA },
@@ -76,7 +76,7 @@ function read(p: Provider, data: any): unknown {
 export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: string) => void = () => {}, fetcher: typeof fetch = fetch) {
   const rest = new Map<string, { until: number; step: number; limited: boolean }>();
   const count = new Map(providers.map((p) => [idOf(p), { answered: 0, failed: 0, last: null as number | string | null }]));
-  const lent = new Map<string, { times: number; at: number }>(), share = new Map<string, number>();
+  const lent = new Map<string, { times: number; at: number }>(), share = new Map<string, { left: number; of: number }>();
   let day = '', used = 0;
 
   async function call(p: Provider, r: LlmRequest): Promise<string> {
@@ -84,19 +84,21 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
     const res = await fetcher(q.url, { method: 'POST', headers: { 'content-type': 'application/json', ...q.headers }, signal: AbortSignal.timeout(p.slow ? 25_000 : r.timeoutMs ?? 5000), body: JSON.stringify(q.body) });
     // Groq says how many of the day's calls are left. Google does not.
     const left = Number(res.headers.get('x-ratelimit-remaining-requests') ?? NaN), of = Number(res.headers.get('x-ratelimit-limit-requests') ?? NaN);
-    if (of > 0 && left >= 0) share.set(idOf(p), left / of);
+    if (of > 0 && left >= 0) share.set(idOf(p), { left, of });
     if (!res.ok) throw Object.assign(new Error(`${idOf(p)} answered ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status, retry: Number(res.headers.get('retry-after')) });
     const text = read(p, await res.json());
     if (typeof text !== 'string' || !text.trim()) throw new Error(`${idOf(p)} sent an empty answer`);
     return text.trim();
   }
 
+  /** True while more than half of the day's calls are left, as far as the service has told us. */
+  const half = (p: Provider) => { const s = share.get(idOf(p)); return !s || s.left > s.of / 2; };
   const awake = (p: Provider) => (rest.get(idOf(p))?.until ?? 0) <= Date.now();
   /** Who to try, in order. Background work goes from the bottom up. */
   function line(job?: Job) {
     if (job === 'borrow') return providers.filter((p) => {
       const l = lent.get(idOf(p));
-      return p.lends && awake(p) && (l?.times ?? 0) < p.lends && Date.now() - (l?.at ?? 0) >= LEND_EVERY && (share.get(idOf(p)) ?? 1) > 0.5;
+      return p.lends && awake(p) && (l?.times ?? 0) < p.lends && Date.now() - (l?.at ?? 0) >= LEND_EVERY && half(p);
     });
     if (job === 'slow') return providers.filter((p) => p.slow && awake(p)).reverse();
     const quick = providers.filter((p) => !p.slow), own = quick.filter((p) => !p.fans);
@@ -107,9 +109,14 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
     enabled: providers.length > 0,
     providers: providers.map(idOf),
     /** How each model is doing: shown at /api/status, so anyone can see which AI is really answering. */
-    report: () => providers.map((p) => ({ model: idOf(p), ...count.get(idOf(p))!, resting: !awake(p), ...(p.lends ? { lent: lent.get(idOf(p))?.times ?? 0 } : {}), ...(share.has(idOf(p)) ? { leftToday: `${Math.round(share.get(idOf(p))! * 100)}%` } : {}) })),
+    report: () => providers.map((p) => ({ model: idOf(p), ...count.get(idOf(p))!, resting: !awake(p), ...(p.lends ? { lent: lent.get(idOf(p))?.times ?? 0 } : {}), ...(share.has(idOf(p)) ? { leftToday: `${share.get(idOf(p))!.left} of ${share.get(idOf(p))!.of}` } : {}) })),
     /** True when at least one provider is ready to take this kind of request right now. */
     ready: (job?: Job) => used < dailyLimit && line(job).length > 0,
+    /** How long until the quick commentary model may be asked again, in milliseconds. */
+    wakesIn: () => {
+      const own = providers.filter((p) => !p.slow && !p.fans), all = own.length ? own : providers.filter((p) => !p.slow);
+      return Math.max(0, Math.min(...all.map((p) => (rest.get(idOf(p))?.until ?? 0) - Date.now())));
+    },
     async ask(r: LlmRequest): Promise<string | null> {
       const today = new Date().toISOString().slice(0, 10), began = Date.now();
       if (today !== day) { day = today; used = 0; lent.clear(); share.clear(); }
@@ -133,7 +140,8 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
           if (r.background === 'borrow' && e.status !== 429) continue;
           // Rate limited or broken: leave this model alone for a while, longer each time. A single timeout is shrugged off.
           const step = (before?.step ?? 0) + 1;
-          const wait = e.status ? Math.min(600_000, Math.max((e.retry || 0) * 1000, 4000 * 2 ** step)) : step > 2 ? 15_000 : 0;
+          // An overloaded commentary model is asked again soon: nobody is waiting, and it is usually well within seconds.
+          const wait = e.status >= 500 && !p.fans && !p.slow ? Math.min(15_000, 4000 * step) : e.status ? Math.min(600_000, Math.max((e.retry || 0) * 1000, 4000 * 2 ** step)) : step > 2 ? 15_000 : 0;
           rest.set(id, { until: Date.now() + wait, step, limited: e.status === 429 });
         }
       }

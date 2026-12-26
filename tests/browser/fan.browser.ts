@@ -75,9 +75,9 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('gets every missed ball back after the network drops', async () => {
     const page = await open(width, height);
     const numbers = () => page.evaluate(async () => (await (await fetch('/api/matches/demo/balls?since=0')).json()).balls.length as number);
-    const before = await numbers();
     await page.getByRole('button', { name: 'Guide' }).click();
     await page.getByRole('button', { name: /Cut my network/ }).click();
+    const before = await numbers(); // counted from the cut: on a slow machine balls are bowled while the guide opens
     while (await numbers() < before + 5) await page.waitForTimeout(400);
     await page.getByRole('button', { name: /Come out/ }).click();
     await page.getByText(/You missed \d+ balls/).waitFor();

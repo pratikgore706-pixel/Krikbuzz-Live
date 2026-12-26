@@ -265,7 +265,7 @@ describe('one Gemini key, several free models', () => {
     let quick = false;
     const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (url: string, init: any) => {
       if (url.includes('gemma')) return new Promise<Response>((r) => waiting.push(() => r(lines(init, 'A late line for this ball.'))));
-      return quick ? lines(init, 'A quick line for this ball.') : new Response('busy', { status: 500 });
+      return quick ? lines(init, 'A quick line for this ball.') : new Response('used up', { status: 429, headers: { 'retry-after': '3600' } });
     }) as any);
     const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => 1, log: () => {}, save: async (b, x) => { saved.push(`${b.seq} ${x.text}`); } });
     const dots = balls.filter((b) => b.legal && !b.runs && !b.wicket), soon = () => new Promise((r) => setTimeout(r, 30));
@@ -303,7 +303,7 @@ describe('one Gemini key, several free models', () => {
       expect(await borrow()).toBe('ok');
       expect(await borrow()).toBe(null); // too soon after the last one
       for (let i = 0; i < 100; i++) { vi.advanceTimersByTime(20_000); await borrow(); }
-      expect(asked).toHaveLength(60);
+      expect(asked).toHaveLength(30);
       vi.advanceTimersByTime(86_400_000);
       left = '500';
       expect(await borrow()).toBe('ok');
