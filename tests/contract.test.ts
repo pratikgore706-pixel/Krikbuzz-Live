@@ -1,5 +1,6 @@
 /** Runs the real server on a real port with fast balls, and checks the published contract end to end. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SignJWT } from 'jose';
 import { WebSocket } from 'ws';
 import { buildApp } from '../server/app.ts';
 import { replay, bucketOf, predictionPoints } from '../shared/engine.ts';
@@ -285,6 +286,109 @@ describe('ask, summaries and the endless match', () => {
     expect(seqs).toEqual(seqs.map((_, i) => seqs[0]! + i));
     expect(c.all.find((m) => m.type === 'summary').summary.highlights).toHaveLength(3);
     c.sock.close();
+  }, 60_000);
+});
+
+describe('a bad day on the network', () => {
+  it('leaves 40 fans who keep dropping with the same scorecard as the server, into the next match', async () => {
+    const live = server.matches.get('demo')!, start = live.lastSeq;
+    // Long enough to cross into another innings or match most times, with every fan cut off at moments of their own.
+    const end = start + 160;
+    const all = await Promise.all(Array.from({ length: 40 }, async () => {
+      const got: Ball[] = [];
+      let since = start, drops = 0;
+      while (since < end) {
+        const c = listen(since), stay = Math.random() * 1500;
+        await c.open;
+        await wait(stay);
+        c.sock.terminate();
+        await wait(Math.random() * 900);
+        got.push(...c.balls());
+        since = got.at(-1)?.seq ?? since;
+        drops++;
+      }
+      return { got: got.filter((b) => b.seq <= end), drops };
+    }));
+    const saved = (await call(`/api/matches/demo/balls?since=${start}`)).body.balls.filter((b: Ball) => b.seq <= end);
+    expect(saved).toHaveLength(160);
+    const plain = (b: Ball) => [b.seq, b.game, b.innings, b.over, b.runs, b.striker, b.bowler, b.score.runs, b.score.wickets];
+    for (const f of all) expect(f.got.map(plain)).toEqual(saved.map(plain));
+    expect(all.reduce((n, f) => n + f.drops, 0)).toBeGreaterThan(200);
+  }, 60_000);
+  it('sends balls from long ago too, when they have left the memory', async () => {
+    const live = server.matches.get('demo')!, first = (await call('/api/matches/demo/balls?since=0')).body.balls[0].seq, had = live.recent;
+    live.recent = had.slice(-10);
+    try {
+      const c = listen(first - 1);
+      await until(() => c.all.some((m) => m.type === 'synced'));
+      const seqs = c.balls().map((b) => b.seq);
+      expect(seqs.length).toBeGreaterThan(100);
+      expect(seqs).toEqual(seqs.map((_, i) => first + i));
+      c.sock.close();
+    } finally { live.recent = [...had.filter((b) => b.seq < live.recent[0]!.seq), ...live.recent]; }
+  });
+  it('ignores rubbish on the live line and keeps the match going for everyone', async () => {
+    const good = listen(), bad = listen();
+    await Promise.all([good.open, bad.open]);
+    for (const x of ['', '{', 'null', '[]', '{"type":"ball","seq":1}', '{"type":"cheer","count":9e99}', 'x'.repeat(200_000)]) bad.sock.send(x);
+    bad.sock.on('error', () => {});
+    const before = good.balls().length;
+    await until(() => good.balls().length > before + 5);
+    expect(good.balls().every((b, i, l) => !i || b.seq === l[i - 1]!.seq + 1)).toBe(true);
+    good.sock.close(); bad.sock.terminate();
+  });
+});
+
+describe('people who try to break in', () => {
+  it('refuses forged, altered and unsigned logins', async () => {
+    const token = await fan(), [head, body, sign] = token.split('.') as [string, string, string], b64 = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
+    const admin = { ...JSON.parse(Buffer.from(body, 'base64url').toString()), role: 'admin' };
+    const signed = await new SignJWT(admin).setProtectedHeader({ alg: 'HS256' }).sign(new TextEncoder().encode('a guess'));
+    for (const t of [`${head}.${b64(admin)}.${sign}`, `${b64({ alg: 'none' })}.${b64(admin)}.`, signed, `${token}x`, 'null', '']) {
+      expect((await call('/api/auth/me', undefined, t)).status, t).toBe(401);
+      expect((await call('/api/matches/demo/simulate', { action: 'ball' }, t)).status, t).toBe(401);
+    }
+  });
+  it('never breaks on strange input: always a clear refusal, never a server error', async () => {
+    const t = await fan(), sql = "1'; DROP TABLE balls; --", odd = [null, 0, -1, 1.5, 1e99, '', ' ', sql, {}, [], true, 'x'.repeat(5000), '\u0000'];
+    for (const x of odd) {
+      const tries = await Promise.all([
+        call('/api/matches/demo/predictions', { innings: x, over: x, bucket: x }, t), call('/api/matches/demo/predictions', { innings: 1, over: x, bucket: '0-5' }, t),
+        call('/api/matches/demo/chat', { text: x === sql ? null : x }, t), call('/api/matches/demo/ask', { question: x === sql ? 5 : x }),
+        call('/api/auth/login', { email: x, password: x }), call('/api/auth/signup', { email: x, password: x, name: x }), call('/api/auth/me', { name: x === true || typeof x === 'string' ? '' : x }, t, 'PATCH'),
+        call(`/api/matches/${encodeURIComponent(String(x) || 'none')}`), call(`/api/matches/demo/balls?since=${encodeURIComponent(String(x) || '-')}`.replace('=0', '=-0')),
+      ]);
+      for (const r of tries) { expect(r.status, JSON.stringify([x, r.body])).toBeGreaterThanOrEqual(400); expect(r.status, JSON.stringify([x, r.body])).toBeLessThan(500); expect(r.body).toMatchObject({ error: expect.any(String), message: expect.any(String) }); }
+    }
+    for (const body of ['{', 'hello', '[1,2']) expect((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status).toBe(400);
+    expect((await call('/api/matches/demo/balls?since=0')).body.balls.length).toBeGreaterThan(0);
+  });
+  it('gives points to nobody but the fan who guessed, and counts them the same way a person would', async () => {
+    const live = server.matches.get('demo')!, fans = await Promise.all(Array.from({ length: 12 }, fan)), picks = ['0-5', '6-10', '11+'] as const;
+    const ids = await Promise.all(fans.map(async (t) => (await call('/api/auth/me', undefined, t)).body.user.id as string));
+    // Each fan guesses at random for a while, on whatever over comes next.
+    const until160 = live.lastSeq + 160;
+    while (live.lastSeq < until160) {
+      const { innings, over_no } = live.row;
+      if (over_no < 20) await Promise.all(fans.map((t) => (Math.random() < 0.6 ? call('/api/matches/demo/predictions', { innings, over: over_no + 1, bucket: picks[Math.floor(Math.random() * 3)] }, t) : null)));
+      await wait(250);
+    }
+    await wait(1200);
+    const balls = (await call('/api/matches/demo/balls?since=0')).body.balls as Ball[];
+    let checked = 0;
+    for (const [i, t] of fans.entries()) {
+      const { predictions } = (await call('/api/matches/demo/predictions', undefined, t)).body;
+      for (const p of predictions) {
+        const over = balls.filter((b) => b.game === p.game && b.innings === p.innings && b.over === p.over);
+        if (p.points == null || !over.length) continue;
+        expect(p.points).toBe(predictionPoints(p.bucket, over.reduce((n, b) => n + b.runs, 0)));
+        checked++;
+      }
+      const total = predictions.filter((p: any) => p.game === live.row.game).reduce((n: number, p: any) => n + (p.points ?? 0), 0);
+      const board = (await call('/api/matches/demo/leaderboard?scope=game')).body.leaderboard;
+      if (predictions.some((p: any) => p.points != null && p.game === live.row.game)) expect(board.find((r: any) => r.userId === ids[i])?.points ?? 0).toBe(total);
+    }
+    expect(checked).toBeGreaterThan(40);
   }, 60_000);
 });
 

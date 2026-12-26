@@ -39,8 +39,12 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
 | The same 50 fans across two servers sharing Redis | Checked by GitHub on every push. The live link itself runs one server |
 | 12 network drops in a row | No ball lost or repeated |
-| Rules of cricket, predictions, chat, AI guardrails, API | 251 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 22 tests pass: guest login, predict, chat, network drop, proof, rewind, cheering, batting |
+| 40 fans dropping off at random moments, 200 or more drops in all | Every fan ends with the same 160 balls the server has |
+| 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
+| Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
+| Chat with the AI switched off | A stricter word list takes over. On our own list of 260 insults and 305 honest messages it makes no mistake. On insults it had never seen it caught only about a third, so the AI still matters |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 281 tests pass |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 28 tests pass: guest login, predict, chat, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
@@ -72,6 +76,7 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 | Is it really live? | Tap **Live** for the delay measured on your screen, balls received, balls missing, and a button that cuts your own network. |
 | Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
 | Rewind the match | Drag back to any ball. The score, scorecard, insights, win chance and even day or night go back with you, and **Ask** answers as of that ball. |
+| Finished matches | The last 11 matches stay open: play one back from its first ball, read its scorecard or ask about it. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Tap **Live** and press **Cut my network** to try it. |
 | AI with proof | Ask who is top scorer, or which team batted better in the powerplay. Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
 | Insights | What is worth noticing right now, each with the balls behind it and a question to ask next. Switch to **I'm new to it** for plain explanations. |
@@ -125,7 +130,7 @@ npm run load -- http://one:8080,http://two:8080   the same, across two servers
 
 ## API
 
-`POST /api/auth/signup` · `POST /api/auth/login` · `POST /api/auth/guest` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
+`POST /api/auth/signup` · `POST /api/auth/login` · `POST /api/auth/guest` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/earlier` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
 
 - `over` counts from 1, so the first over of an innings is over 1, in balls and in predictions.
 - `ask` takes `{"question":"..."}`. Add `"at": 57` to have it answered as the match stood at ball 57.

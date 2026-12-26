@@ -120,7 +120,8 @@ export function applyDelivery(g: GameState, d: Delivery, seq: number) {
   else {
     batter.balls++;
     batter.runs += d.runsBat;
-    if (d.boundary === 4) batter.fours++;
+    // Byes and leg-byes can reach the rope too, but the batter gets no four for them.
+    if (d.boundary === 4 && d.runsBat === 4) batter.fours++;
     if (d.boundary === 6) batter.sixes++;
     inn.partnership.balls++;
   }

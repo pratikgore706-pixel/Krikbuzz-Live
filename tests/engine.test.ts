@@ -30,6 +30,12 @@ describe('rules of cricket', () => {
     bowl(g, [{}]);
     expect(g.current.striker).toBe(a);
   });
+  it('gives the batter no four for leg-byes that reach the rope', () => {
+    const g = newGame(meta);
+    applyDelivery(g, d({ extras: 4, extraType: 'legbye', boundary: 4 }), 1);
+    const b = g.current.batters[0]!;
+    expect([g.current.runs, b.runs, b.balls, b.fours]).toEqual([4, 0, 1, 0]);
+  });
   it('credits a maiden only when the bowler concedes nothing, byes aside', () => {
     const g = newGame(meta);
     bowl(g, [{}, {}, { extraType: 'legbye', extras: 1 }, {}, {}, {}]);

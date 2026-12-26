@@ -413,11 +413,12 @@ export function compute(i: Intent, g: GameState, balls: Ball[]): Computed | null
       return { text: `${b.bowler} to ${b.striker}: ${what}. ${T(b.battingTeam)} are ${b.score.runs}/${b.score.wickets}.`, facts: [...(b.runs ? [fact(b.runs, 'runs off the ball', [b])] : []), ...scoreFacts(g.current)], how: 'The latest ball bowled.' };
     }
     case 'last_overs': {
-      const n = Math.min(i.count ?? 5, g.meta.overs), all = of(cur), end = all.at(-1);
+      // Between the innings, the last overs are the ones that just ended the first.
+      const n = Math.min(i.count ?? 5, g.meta.overs), inn = of(cur).length || team || i.innings ? cur : g.innings[0]!, all = of(inn), end = all.at(-1);
       if (!end) return { text: 'The innings is about to start.', facts: [], how: 'No ball bowled yet.' };
       // "Last 5 overs" means the last 30 legal balls, so a half-finished over is counted fairly.
       const legal = all.filter((b) => b.legal), from = legal.length > n * 6 ? legal.at(-n * 6)!.seq : 0, p = all.filter((b) => b.seq >= from), r = p.reduce((a, b) => a + b.runs, 0), w = p.filter((b) => b.wicket), got = p.filter((b) => b.legal);
-      return { text: `${T(cur.batting)} ${cur.done ? 'scored' : 'have scored'} ${s(r, 'run')} and lost ${s(w.length, 'wicket')} in the last ${oversPhrase(got.length)}.`, facts: [fact(r, 'runs in those overs', p), fact(w.length, 'wickets in those overs', w), fact(oversText(got.length), 'overs, legal balls only', got)], how: `The last ${got.length} legal balls, and any extras between them.` };
+      return { text: `${T(inn.batting)} ${inn.done ? 'scored' : 'have scored'} ${s(r, 'run')} and lost ${s(w.length, 'wicket')} in the last ${oversPhrase(got.length)}.`, facts: [fact(r, 'runs in those overs', p), fact(w.length, 'wickets in those overs', w), fact(oversText(got.length), 'overs, legal balls only', got)], how: `The last ${got.length} legal balls, and any extras between them.` };
     }
     case 'score_after': {
       const n = i.over ?? 0;

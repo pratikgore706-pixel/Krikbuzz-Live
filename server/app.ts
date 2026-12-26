@@ -112,6 +112,10 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   await app.register(cors, { origin: true, methods: ['GET', 'POST', 'PATCH', 'DELETE'] });
   await app.register(compress, { threshold: 1024 });
+  // Postgres cannot store the empty character, so it is refused at the door instead of breaking something inside.
+  app.addHook('preValidation', async (req) => {
+    if (/%00/.test(req.url) || (req.body && JSON.stringify(req.body).includes('\\u0000'))) throw new HttpError(400, 'invalid', 'That text has a character we cannot read.');
+  });
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin').header('x-frame-options', 'SAMEORIGIN');
     if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
