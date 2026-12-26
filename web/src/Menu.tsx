@@ -157,6 +157,9 @@ export function Listen({ close }: P) {
 /** One place that names every feature, says what it is for, and starts it. */
 export function Guide({ close }: P) {
   const { balls, conn } = useStore(), canBat = useCanBat();
+  const [alerts, setAlerts] = useState<boolean | null>(null);
+  useEffect(() => { void alertsOn().then(setAlerts); }, []);
+  const alertMe = async () => { try { setAlerts(await turnAlerts(true)); toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } };
   const tab = (t: Tab) => () => { close(); set({ tab: t }); if (!isWide()) scrollTo(0, 0); };
   const watch = (f: () => void) => () => { close(); if (!isWide()) set({ tab: 'live' }); scrollTo({ top: 0, behavior: 'smooth' }); f(); };
   const turn = balls.findLast((b) => ['wicket', 'six', 'four'].includes(ballKind(b))) ?? balls.at(-1);
@@ -170,6 +173,7 @@ export function Guide({ close }: P) {
     { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The camera buttons are on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },
     { icon: 'ask', name: 'Ask a question', say: 'Type or say any question about this match. Tap a number in the answer to see the balls behind it.', act: 'Ask something', run: tab('ask') },
     { icon: 'predict', name: 'Predict the next over', say: 'Pick how many runs will come. 10 points if you are right, 3 if you are close.', act: 'Make a prediction', run: tab('predict') },
+    { icon: 'bell', name: 'Get an alert when a wicket falls', say: alerts == null ? 'This browser cannot show alerts here. On an iPhone, add this page to your home screen first.' : 'Your phone or computer tells you, even with the app closed. You can switch it off under your picture, top right.', act: alerts ? 'Alerts are on' : 'Turn on alerts', run: () => void alertMe(), off: alerts !== false },
     { icon: 'sound', name: 'Listen instead of reading', say: 'Commentary read aloud in English, Hinglish, Hindi or Marathi.', act: 'Turn on the voice', run: () => openSheet({ kind: 'listen' }) },
     { icon: 'shots', name: 'See every shot at once', say: 'Look down from above at where every run was scored.', act: 'Show all shots', run: watch(() => set({ big: true, shots: { seqs: null, label: 'Every scoring shot this innings' } })), off: !balls.length },
   ];
