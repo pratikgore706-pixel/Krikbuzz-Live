@@ -51,7 +51,7 @@
 .tug p { position: absolute; top: 0; line-height: 42px; color: #fff; font-size: 15.5px; white-space: nowrap; } .tug p b { font-size: 19px; font-weight: 760; } .tug p:first-of-type { left: 16px; } .tug p:nth-of-type(2) { right: 16px; }
 .tug p { transition: left .9s cubic-bezier(.3, .9, .3, 1), right .9s cubic-bezier(.3, .9, .3, 1); }
 /* A side with almost no bar left carries its name past the ball, in its own colour. */
-.tug p.tight { top: 6px; line-height: 30px; padding: 0 11px; border-radius: 15px; background: color-mix(in srgb, var(--team) 80%, #000); } .tug p.tight:first-of-type { left: calc(var(--at) + 27px); } .tug p.tight:nth-of-type(2) { right: calc(100% - var(--at) + 27px); }
+.tug p.tight { top: 6px; line-height: 30px; padding: 0 11px; border-radius: 15px; background: color-mix(in srgb, var(--team) 74%, #000); } .tug p.tight:first-of-type { left: calc(var(--at) + 27px); } .tug p.tight:nth-of-type(2) { right: calc(100% - var(--at) + 27px); }
 .tug u { position: absolute; top: 50%; left: var(--at); width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; box-shadow: 0 0 0 4px var(--page); transition: left .9s cubic-bezier(.3, .9, .3, 1); } .tug u svg { display: block; transform: rotate(calc(var(--x) * 9deg)); transition: transform .9s cubic-bezier(.3, .9, .3, 1); }
 @media (min-width: 960px) { .watch .win { padding: 13px 20px 16px; } .big .watch .win { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; } .big .watch .win h2 { margin: 0; } }
 /* The bowler's head comes up over the edge of the ground, so the buttons move out from under it. */

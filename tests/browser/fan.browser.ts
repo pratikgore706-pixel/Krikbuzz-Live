@@ -181,6 +181,9 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       await tab(page, name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
     }
+    await page.goto(BASE);
+    await page.locator('.cast canvas').first().waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the front page').toBeLessThanOrEqual(0);
     await page.context().close();
   });
 });

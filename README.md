@@ -35,7 +35,8 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 
 | What was tested | Result |
 |---|---|
-| 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.1 seconds, slowest 0.3. An earlier run the same day: 0.5 and 0.7 |
+| 50 fans at once on the live link for 15 minutes, AI on | 374 balls, none missed, none twice. Typical delay 0.15 seconds, 999 of 1,000 deliveries under 0.4, slowest 1.0. Never more than 2.8 seconds between balls |
+| Lines that failed by themselves in those 15 minutes | 11. Each fan came back and caught up. Most likely the network in between: on one computer, with no internet involved, none failed in 4.5 minutes |
 | Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
 | The same 50 fans across two servers sharing Redis | Checked by GitHub on every push. The live link itself runs one server |
 | 12 network drops in a row | No ball lost or repeated |
@@ -49,7 +50,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | First AI service busy or down | The second one answers by itself |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
 
-The live link was measured on 25 December 2026 from an ordinary laptop, and again on 26 December with the AI switched on (typical delay 0.16 seconds, slowest 0.46). Repeat it with `npm run load`.
+The live link was measured on 26 December 2026. A first 15 minute run that day did not pass: one wait between balls was 3.08 seconds and one ball took 1.3 seconds to reach one fan. Balls now come every 2.4 seconds instead of 2.6, and the run above is the one after that change. Repeat it with `npm run load`.
 
 ## Start it
 

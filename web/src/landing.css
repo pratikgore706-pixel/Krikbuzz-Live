@@ -19,7 +19,7 @@ a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 6px; }
 .now-on { display: flex; align-items: center; gap: 13px; line-height: 1.2; padding: 10px 22px 10px 14px; border-radius: 18px; } .now-on b { font-size: 40px; font-weight: 800; font-stretch: 114%; letter-spacing: -.035em; line-height: 1; padding-top: .06em; } .now-on strong { display: block; font-size: 16.5px; font-weight: 660; } .now-on small { color: inherit; opacity: .92; font-size: 14.5px; }
 /* The two players of the last ball, on the edge of the picture. */
-.hero > div { position: relative; } .hero > div > :not(.cast) { position: relative; z-index: 1; } .cast { position: absolute; right: clamp(-10px, .5vw, 20px); bottom: 0; width: 42vw; height: min(74svh, 47vw); } .cast .star { width: 60%; height: 100%; bottom: -3%; } .cast .star.bat { left: -4%; } .cast .star.bowl { right: -8%; height: 94%; }
+.hero { overflow-x: clip; } .hero > div { position: relative; } .hero > div > :not(.cast) { position: relative; z-index: 1; } .cast { position: absolute; right: clamp(-10px, .5vw, 20px); bottom: 0; width: 42vw; height: min(74svh, 47vw); } .cast .star { width: 60%; height: 100%; bottom: -3%; } .cast .star.bat { left: -4%; } .cast .star.bowl { right: -8%; height: 94%; }
 .cue { position: absolute; left: 0; right: 0; top: calc(100svh - 60px - 56px); display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 600; } .cue svg { animation: nod 1.6s ease-in-out infinite; } @keyframes nod { 50% { transform: translateY(6px); } }
 
 /* This over, filling up as you go. */
