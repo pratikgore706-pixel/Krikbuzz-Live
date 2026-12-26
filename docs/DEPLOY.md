@@ -12,7 +12,7 @@ What it uses, measured on 25 December 2026 with a ball every 2.6 seconds and no 
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (typed exactly like this; "Postgres" is the database's name on the screen)
    - `JWT_SECRET` = any long random text
    - `ADMIN_EMAIL` and `ADMIN_PASSWORD` = the login that can control the match
-   - `GEMINI_API_KEY` = your key
+   - `GEMINI_API_KEY` = your key, and `GROQ_API_KEY` as a second service if you have one
 4. In **Settings**: under Networking choose **Generate Domain** (if it asks for a port, use 8080), set the region to Singapore for both the app and the database, set the healthcheck path to `/api/health`, and leave **Serverless** off, because that is what lets it sleep.
 5. Test the live link: `npm run load -- https://your-link.up.railway.app 50 40`
 
@@ -38,7 +38,15 @@ Set the same `DATABASE_URL`, `REDIS_URL` and `JWT_SECRET` on both. To try it on 
 
 ## AI budget
 
-A ball every 2.6 seconds is about 33,000 balls a day. The AI is called only while someone is watching, but a free AI plan can still run out. Use a key with billing on, and keep `LLM_DAILY_LIMIT` as the safety stop. On a free plan set `LLM_COMMENTARY_BATCH_MS=15000`. When the limit is reached, built-in commentary takes over and nothing breaks.
+A ball every 2.6 seconds is about 33,000 balls a day. The AI is called only while someone is watching, but a free AI plan can still run out. To make free plans last:
+
+- Google counts free calls per model, so one Gemini key is used for four: `gemini-3.5-flash-lite` answers fans, and the Gemma models, which have by far the most free calls, write the commentary.
+- Commentary is asked for every 5 seconds, a few balls at a time (`LLM_COMMENTARY_BATCH_MS`).
+- When commentary has used up its free calls, it stops there. The model that answers fans is left alone.
+- With a `GROQ_API_KEY` too, Groq takes over whenever Gemini is busy, down or out of calls.
+- With nothing left, built-in commentary, our own computed answers and the abuse word list carry on. Nothing breaks.
+
+`LLM_DAILY_LIMIT` is the safety stop if billing is on. `/api/status` shows which model is answering, which is resting, and why.
 
 ## Wicket alerts
 

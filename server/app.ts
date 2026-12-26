@@ -145,7 +145,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.get('/api/health', async () => ({ status: 'ok' }));
   app.get('/api/status', async () => ({
     status: 'ok', server: serverId, leader: sim.isLeader(), database: db.kind, redis: !!bus.redis,
-    ai: { enabled: llm.enabled, providers: llm.providers, commentary: commentator.stats }, ballMs: config.ballMs,
+    ai: { enabled: llm.enabled, providers: llm.providers, models: llm.report(), commentary: commentator.stats }, ballMs: config.ballMs,
   }));
 
   app.post('/api/auth/signup', async (req, reply) => {

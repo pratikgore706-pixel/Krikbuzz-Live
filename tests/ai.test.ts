@@ -5,7 +5,7 @@ import { nextDelivery, seeded } from '../shared/sim.ts';
 import type { Ball, GameMeta } from '../shared/types.ts';
 import { ask, understand } from '../server/ask.ts';
 import { isGrounded, matchesBall } from '../server/grounding.ts';
-import { makeLlm } from '../server/llm.ts';
+import { makeLlm, providersFromEnv } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
 import { summarise } from '../server/summary.ts';
 import { storyOf, thisMatch } from '../shared/story.ts';
@@ -209,5 +209,48 @@ describe('two AI providers', () => {
     expect(await llm.ask({ system: 's', user: 'u' })).toBe('from gemini');
     expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe('from groq');
     expect(asked).toEqual(['gemini', 'groq']);
+  });
+});
+
+describe('one Gemini key, several free models', () => {
+  const good = (text: string) => Response.json({ candidates: [{ content: { parts: [{ text: 'let me think', thought: true }, { text }] }, finishReason: 'STOP' }] });
+  const run = (answer: (model: string) => Response, env: Record<string, string> = { GEMINI_API_KEY: ' "AQ.test" ' }) => {
+    const asked: { model: string; init: any; url: string }[] = [];
+    const llm = makeLlm(providersFromEnv(env), 1000, () => {}, (async (url: string, init: any) => { const model = /models\/([^:]+):/.exec(url)?.[1] ?? 'groq'; asked.push({ model, init, url }); return answer(model); }) as any);
+    return { llm, asked };
+  };
+  it('sends the key in the header that both old and new keys accept, and drops the thinking out loud', async () => {
+    const { llm, asked } = run(() => good('hello'));
+    expect(await llm.ask({ system: 'be kind', user: 'hi' })).toBe('hello');
+    expect(asked[0]!.init.headers['x-goog-api-key']).toBe('AQ.test');
+    expect(asked[0]!.url).not.toContain('AQ.test');
+    expect(JSON.parse(asked[0]!.init.body).systemInstruction.parts[0].text).toBe('be kind');
+  });
+  it('writes commentary with the roomiest model, and never spends the fans\' model on it once the rest are used up', async () => {
+    const { llm, asked } = run((m) => (m === 'gemini-3.5-flash-lite' ? good('for a fan') : new Response('used up', { status: 429 })));
+    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe('for a fan');
+    expect(asked.map((a) => a.model)).toEqual(['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
+    expect(await llm.ask({ system: 's', user: 'u', background: true })).toBe(null);
+    expect(llm.ready(true)).toBe(false);
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('for a fan');
+    expect(asked).toHaveLength(5);
+  });
+  it('hands fans over to Groq when Gemini has no free calls left', async () => {
+    const { llm } = run((m) => (m === 'groq' ? Response.json({ choices: [{ message: { content: 'from groq' } }] }) : new Response('used up', { status: 429 })), { GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });
+    expect(await llm.ask({ system: 's', user: 'u' })).toBe('from groq');
+    expect(llm.report().find((x) => x.model.startsWith('groq'))).toMatchObject({ answered: 1, resting: false });
+    expect(llm.report()[0]).toMatchObject({ failed: 1, last: 429, resting: true });
+  });
+  it('blocks a chat message that the AI service itself refuses to read', async () => {
+    const { llm } = run(() => Response.json({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }));
+    expect(await makeModerator(llm)('something a word list would miss')).toEqual({ ok: false, by: 'ai' });
+    expect(llm.ready()).toBe(true);
+  });
+  it('keeps chat, answers and commentary working when every free call is gone', async () => {
+    const { llm } = run(() => new Response('used up', { status: 429 }));
+    const check = makeModerator(llm);
+    expect((await check('what a lovely shot')).ok).toBe(true);
+    expect((await check('tu chutiya hai')).ok).toBe(false);
+    expect((await ask('Who is the top scorer?', g, balls, llm)).answer).toContain(top.name);
   });
 });

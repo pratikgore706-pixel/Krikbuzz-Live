@@ -51,7 +51,7 @@ export function makeCommentator(llm: Llm, o: {
         // While one call is in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
         queue.length = 0;
-        if (!llm.ready()) return;
+        if (!llm.ready(true)) return;
         const langs = o.langs(batch[0]!.ball.matchId);
         const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
           system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 220 + batch.length * langs.length * 70, timeoutMs: 8000, temperature: 0.8, background: true,

@@ -98,7 +98,7 @@ export function makeModerator(llm: Llm) {
     const key = normalise(text).trim();
     let block = seen.get(key);
     if (block === undefined) {
-      const r = await llm.askJson<{ block?: boolean }>({ system: SYSTEM, user: JSON.stringify({ message: text }), maxTokens: 200, timeoutMs: 2500, temperature: 0 });
+      const r = await llm.askJson<{ block?: boolean }>({ system: SYSTEM, user: JSON.stringify({ message: text }), maxTokens: 200, timeoutMs: 2500, temperature: 0, refused: '{"block":true}' });
       if (typeof r?.block !== 'boolean') return { ok: true, by: 'none' };
       block = r.block;
       if (seen.size > 5000) seen.clear();

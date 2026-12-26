@@ -21,7 +21,8 @@ export const config = {
   retainGames: Math.max(1, num(env.RETAIN_GAMES, 12)),
   vapidSubject: env.VAPID_SUBJECT || 'https://krikbuzz.example',
   llmDailyLimit: num(env.LLM_DAILY_LIMIT, 20000),
-  commentaryBatchMs: num(env.LLM_COMMENTARY_BATCH_MS, 0),
+  /** Two balls or so to a call. Free plans count calls, and the fan already has an instant line. */
+  commentaryBatchMs: num(env.LLM_COMMENTARY_BATCH_MS, 5000),
   logLevel: env.LOG_LEVEL || 'warn',
 };
 export type Config = typeof config;
