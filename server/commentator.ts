@@ -13,7 +13,7 @@ const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish (H
 const MAX_BATCH = 12;
 /** Calls that may be on their way at once, so one slow answer does not hold up the balls after it. */
 const MAX_FLIGHTS = 2;
-const MAX_TRIES = 3;
+const MAX_TRIES = 4;
 /** A rest shorter than this is worth waiting for. A longer one means the day's calls are gone, and the slow models take over. */
 const WORTH_WAITING_MS = 40_000;
 /** Balls bowled to an empty ground, kept so the first fan to arrive finds real commentary on the recent ones too. */
@@ -24,7 +24,7 @@ const QUICK_MS = 180_000;
 export function ballFacts(b: Ball, batter?: { runs: number; balls: number }) {
   const left = playerInfo(b.striker)?.hand === 'L';
   return {
-    seq: b.seq, over: b.over, ball: b.ball, bowler: b.bowler, batter: b.striker,
+    over: b.over, ball: b.ball, bowler: b.bowler, batter: b.striker,
     result: b.wicket ? `WICKET, ${b.wicket.kind}` : b.extraType ? `${b.extraType}, ${b.extras} extra` + (b.runsBat ? `, ${b.runsBat} off the bat` : '') : b.boundary ? `${b.boundary === 4 ? 'FOUR' : 'SIX'} ${b.boundary}` : b.runsBat ? `${b.runsBat} run${b.runsBat > 1 ? 's' : ''}` : 'no run, 0',
     ...(b.wicket ? { out: b.wicket.player, fielder: b.wicket.fielder ?? undefined } : {}),
     ...(b.shot ? { shot: b.shot.name, towards: ZONES[zoneOf(b.shot.angle, left)].en, metres: b.shot.distance } : {}),
@@ -40,8 +40,9 @@ Rules:
 - Use only what the ball's data says. Never add a number, record, milestone, player, crowd detail or history that is not there.
 - Call batters and bowlers by surname. Vary your openings. No hashtags, no emoji.
 - Do not state the score unless it adds drama, and copy numbers exactly.
+- One line for every ball, with the same "n" the ball has.
 Languages: ${langs.map((l) => `"${l}" = ${LANG_NAMES[l]}`).join('; ')}.
-Reply with JSON only: {"lines":[{"seq":1,${langs.map((l) => `"${l}":"..."`).join(',')}}]}`;
+Reply with JSON only: {"lines":[{"n":1,${langs.map((l) => `"${l}":"..."`).join(',')}}]}`;
 
 interface Item { ball: Ball; facts: ReturnType<typeof ballFacts>; tries?: number }
 export function makeCommentator(llm: Llm, o: {
@@ -49,7 +50,7 @@ export function makeCommentator(llm: Llm, o: {
   save: (b: Ball, c: Commentary) => Promise<void>; log: (m: string) => void;
 }) {
   const queue: Item[] = [], unseen: Item[] = [];
-  const stats = { written: 0, rejected: 0, unanswered: 0 };
+  const stats = { written: 0, rejected: 0, unanswered: 0, lastRejected: null as string | null };
   const flying = new Set<Promise<void>>();
   let busy = false, crowd = 0, arrived = 0, late = 0;
 
@@ -58,14 +59,21 @@ export function makeCommentator(llm: Llm, o: {
     if (!batch.length || !llm.ready(job)) return batch;
     const langs = o.langs(batch[0]!.ball.matchId);
     const r = await llm.askJson<{ lines?: Record<string, unknown>[] }>({
-      system: system(langs), user: JSON.stringify(batch.map((x) => x.facts)), maxTokens: 400 + batch.length * langs.length * 70, timeoutMs: 12_000, temperature: 0.8, background: job,
+      system: system(langs), user: JSON.stringify(batch.map((x, i) => ({ n: i + 1, ...x.facts }))), maxTokens: 400 + batch.length * langs.length * 70, timeoutMs: 12_000, temperature: 0.8, background: job,
     });
     if (!Array.isArray(r?.lines)) { stats.unanswered++; return batch; }
     const left: Item[] = [];
-    for (const item of batch) {
-      const { ball, facts } = item, line = r.lines.find((x) => Number(x?.seq) === ball.seq);
+    for (const [i, item] of batch.entries()) {
+      // Balls are numbered 1, 2, 3 for the AI. The long number a ball has in the match is easily copied wrong.
+      const { ball, facts } = item, line = r.lines.find((x) => Number(x?.n) === i + 1);
       const good = (t: unknown): t is string => typeof t === 'string' && t.length > 4 && t.length < 220 && matchesBall(t, ball) && isGrounded(t, JSON.stringify(facts)).ok;
-      if (!line || !good(line.en)) { stats.rejected++; left.push(item); continue; }
+      if (!line || !good(line.en)) {
+        stats.rejected++;
+        const text = line?.en;
+        stats.lastRejected = typeof text !== 'string' ? 'no line for this ball' : !matchesBall(text, ball) ? 'the wrong event' : isGrounded(text, JSON.stringify(facts)).why ?? 'the wrong length';
+        left.push(item);
+        continue;
+      }
       const i18n: Partial<Record<Lang, string>> = {};
       for (const l of langs) if (l !== 'en' && good(line[l])) i18n[l] = line[l] as string;
       stats.written++;

@@ -261,7 +261,7 @@ describe('one Gemini key, several free models', () => {
   });
   it('does not let a slow model hold up the next balls', async () => {
     const saved: string[] = [], waiting: (() => void)[] = [];
-    const lines = (init: any, words: string) => good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ seq: x.seq, en: words })) }));
+    const lines = (init: any, words: string) => good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ n: x.n, en: words })) }));
     let quick = false;
     const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (url: string, init: any) => {
       if (url.includes('gemma')) return new Promise<Response>((r) => waiting.push(() => r(lines(init, 'A late line for this ball.'))));
@@ -285,7 +285,7 @@ describe('one Gemini key, several free models', () => {
     let calls = 0;
     const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (_u: string, init: any) => {
       if (!calls++) throw new Error('took too long');
-      return good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ seq: x.seq, en: 'Nothing off that one.' })) }));
+      return good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => ({ n: x.n, en: 'Nothing off that one.' })) }));
     }) as any);
     const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => 1, log: () => {}, save: async (b) => { saved.push(b.seq); } });
     const dot = balls.find((b) => b.legal && !b.runs && !b.wicket)!;
@@ -313,10 +313,10 @@ describe('one Gemini key, several free models', () => {
     } finally { vi.useRealTimers(); }
   });
   it('writes a line again when it was not true to the ball, and covers balls bowled before the first fan came', async () => {
-    const saved: number[] = [], seen = new Set<number>();
+    const saved: number[] = [], seen = new Set<string>();
     let fans = 0;
     const llm = makeLlm(providersFromEnv({ GEMINI_API_KEY: 'g' }), 1000, () => {}, (async (_u: string, init: any) =>
-      good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => { const again = seen.has(x.seq); seen.add(x.seq); return { seq: x.seq, en: again ? 'Nothing off that one.' : 'A huge six into the crowd!' }; }) }))) as any);
+      good(JSON.stringify({ lines: JSON.parse(JSON.parse(init.body).contents[0].parts[0].text).map((x: any) => { const id = `${x.over}.${x.ball} ${x.batter}`, again = seen.has(id); seen.add(id); return { n: x.n, en: again ? 'Nothing off that one.' : 'A huge six into the crowd!' }; }) }))) as any);
     const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => fans, log: () => {}, save: async (b) => { saved.push(b.seq); } });
     const dots = balls.filter((b) => b.legal && !b.runs && !b.wicket).slice(0, 12);
     for (const b of dots.slice(0, 11)) c.push(b);
