@@ -37,8 +37,9 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 |---|---|
 | 50 fans at once on the live link | Every ball reached every fan. Typical delay 0.1 seconds, slowest 0.3. An earlier run the same day: 0.5 and 0.7 |
 | Those 50 fans cut off for 8 seconds | 50 of 50 got every missed ball back, in order, none twice |
+| The same 50 fans across two servers sharing Redis | Checked by GitHub on every push. The live link itself runs one server |
 | 12 network drops in a row | No ball lost or repeated |
-| Rules of cricket, predictions, chat, AI guardrails, API | 250 tests pass |
+| Rules of cricket, predictions, chat, AI guardrails, API | 251 tests pass |
 | A fan's visit in a real browser, on a phone, a small laptop and a computer | 22 tests pass: guest login, predict, chat, network drop, proof, rewind, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
@@ -109,7 +110,7 @@ flowchart LR
 | M5 Fan chat | `server/moderation.ts`, `server/limiter.ts` |
 | M6 AI | `server/commentator.ts`, `server/ask.ts`, `server/grounding.ts` |
 | M7 Quality | `web/src`. Phone first, keyboard and screen reader checked, offline and error states |
-| G1 Two servers | `server/bus.ts`, `server/simulator.ts`, `compose.yaml` |
+| G1 Two servers | `server/bus.ts`, `server/simulator.ts`, `compose.yaml`. Tested with real Redis in `.github/workflows/ci.yml`. The live link runs one server, which is all it needs |
 | G2 Innings summary | `server/summary.ts` |
 | Bonus | Wicket alerts, offline scorecard, voice questions |
 
@@ -135,6 +136,7 @@ npm run load -- http://one:8080,http://two:8080   the same, across two servers
 
 ## Known limits
 
+- Balls are kept for the last 12 games (`RETAIN_GAMES`), so `since=0` starts there. Points and predictions are kept for good. The chat shows the last 12 hours.
 - The match is simulated and the teams are invented, so there is no real-world score feed.
 - Spoken commentary uses the voices on the fan's own device. Some phones have no Marathi voice.
 - The turn with the bat is for fun and gives no points, because it runs on the fan's own device.

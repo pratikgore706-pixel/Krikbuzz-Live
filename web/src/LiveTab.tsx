@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type CSSProperties } from 'react';
 import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
-import { oversText, scoreOf } from '@shared/engine';
+import { oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { isWide, openSheet, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
 import { BallMark, Crest, Icon, Logo, Photo, ballKind } from './bits';
@@ -77,10 +77,10 @@ export function Facts({ inn }: { inn: Innings }) {
   const sc = scoreOf(inn, game.meta.overs), all = balls.filter((b) => b.game === game.meta.game && b.innings === inn.no), out = inn.fow.at(-1);
   const legal = all.filter((b) => b.legal), late = legal.length > 30 ? all.filter((b) => b.seq >= legal.at(-30)!.seq) : all;
   const pair = all.filter((b) => b.seq > (out?.seq ?? 0)), run = late.reduce((n, b) => n + b.runs, 0), lost = late.filter((b) => b.wicket).length;
-  const gone = out && inn.batters.find((b) => b.name === out.player), overs = oversText(Math.min(30, legal.length));
+  const gone = out && inn.batters.find((b) => b.name === out.player), overs = oversPhrase(Math.min(30, legal.length));
   const items = [
     { k: 'Partnership', v: `${inn.partnership.runs}`, s: `off ${inn.partnership.balls}`, seqs: pair, how: 'Every ball since the last wicket.' },
-    { k: `Last ${overs} overs`, v: `${run}/${lost}`, s: 'runs, wickets', seqs: late, how: `The last ${Math.min(30, legal.length)} legal balls, and any extras between them.` },
+    { k: `Last ${overs}`, v: `${run}/${lost}`, s: 'runs, wickets', seqs: late, how: `The last ${Math.min(30, legal.length)} legal balls, and any extras between them.` },
     { k: 'Last wicket', v: gone ? surname(gone.name) : 'None', s: gone ? `${gone.runs} off ${gone.balls}` : 'nobody is out', seqs: gone ? all.filter((b) => b.striker === gone.name || b.seq === out!.seq) : [], how: 'Every ball this batter faced.' },
     sc.requiredRate != null
       ? { k: 'Needed an over', v: `${sc.requiredRate}`, s: `scoring at ${sc.runRate.toFixed(2)}`, seqs: all, how: `${sc.need} runs needed from ${sc.ballsLeft} balls.` }

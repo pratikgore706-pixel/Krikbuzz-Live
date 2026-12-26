@@ -27,7 +27,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:browser -- -t "on a ${{ matrix.screen }}|script errors"
-  # The real container against a real Postgres, with 50 fans.
+  # The real container against a real Postgres, with 50 fans. Then a second copy joins through Redis, and the fans are split between the two.
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -36,6 +36,9 @@ jobs:
         image: postgres:17-alpine
         env: { POSTGRES_PASSWORD: postgres }
         ports: ['5432:5432']
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,9 +46,14 @@ jobs:
       - run: docker build -t krikbuzz .
       - run: >
           docker run -d --name app --network host -e PORT=8080 -e JWT_SECRET=only-for-this-test
-          -e DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres krikbuzz
+          -e DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres -e REDIS_URL=redis://localhost:6379 krikbuzz
       - run: curl -sS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health
       - run: npm ci
       - run: npm run load -- http://localhost:8080 50 30
+      - run: >
+          docker run -d --name app2 --network host -e PORT=8081 -e JWT_SECRET=only-for-this-test
+          -e DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres -e REDIS_URL=redis://localhost:6379 krikbuzz
+      - run: curl -sS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8081/api/health
+      - run: npm run load -- http://localhost:8080,http://localhost:8081 50 30
       - if: always()
-        run: docker logs app
+        run: docker logs app; docker logs app2

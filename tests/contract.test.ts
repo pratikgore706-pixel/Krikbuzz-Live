@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import { buildApp } from '../server/app.ts';
 import { replay, bucketOf, predictionPoints } from '../shared/engine.ts';
 import { dbSsl } from '../server/db.ts';
+import { makePush } from '../server/push.ts';
 import { closeUnbowled, isLocked } from '../server/predictions.ts';
 import type { Ball } from '../shared/types.ts';
 
@@ -229,7 +230,11 @@ describe('chat', () => {
     await until(() => c.all.some((m) => m.type === 'chat' && m.text === 'What a shot!'));
     expect((await call('/api/matches/demo/chat', { text: 'you fucking idiot' }, t)).status).toBe(422);
     expect((await call('/api/matches/demo/chat', { text: '  ' }, t)).status).toBe(400);
-    expect((await call('/api/matches/demo/chat')).body.messages.map((m: any) => m.text)).not.toContain('you fucking idiot');
+    await server.db.query("INSERT INTO chat (match_id, user_id, name, text, created_at) SELECT match_id, user_id, name, 'said yesterday', now() - interval '1 day' FROM chat WHERE text = 'What a shot!'");
+    const shown = (await call('/api/matches/demo/chat')).body.messages.map((m: any) => m.text);
+    expect(shown).toContain('What a shot!');
+    expect(shown).not.toContain('you fucking idiot');
+    expect(shown).not.toContain('said yesterday');
     c.sock.close();
   });
   it('allows 5 messages in 10 seconds, then says 429', async () => {
@@ -237,6 +242,21 @@ describe('chat', () => {
     const r = await Promise.all(Array.from({ length: 8 }, (_, i) => call('/api/matches/demo/chat', { text: `shot number ${i}` }, t)));
     expect(r.map((x) => x.status).sort()).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
     expect(Number(r.find((x) => x.status === 429)!.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+});
+
+describe('wicket alerts', () => {
+  it('says hello at once, always sends the next wicket, then stays quiet for a while, separately for each phone', async () => {
+    const sent: string[] = [], out = { ...server.matches.get('demo')!.balls[0]!, matchId: 'alerts', wicket: { player: 'A Batter', kind: 'bowled', fielder: null } } as unknown as Ball;
+    const push = await makePush(server.db, 'https://x.test', () => {}, (async (s: any, body: string) => { sent.push(`${s.endpoint} ${JSON.parse(body).title}`); }) as any);
+    await push.save('alerts', { endpoint: 'one' });
+    await push.wicket(out, 12);
+    await push.wicket(out, 3); // too soon for this phone
+    await push.save('alerts', { endpoint: 'two' });
+    await push.wicket(out, 0); // but not for the phone that has just joined
+    expect(sent).toEqual(['one Wicket alerts are on', 'one Wicket! A Batter bowled, 12', 'two Wicket alerts are on', 'two Wicket! A Batter bowled, 0']);
+    await push.remove('one');
+    await push.remove('two');
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
-import { applyDelivery, isLeftHanded, predictionPoints, replay, tally } from '@shared/engine';
+import { applyDelivery, isLeftHanded, oversPhrase, predictionPoints, replay, tally } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { storyOf } from '@shared/story';
 import { BUCKETS, type Ball, type Bucket, type GameMeta, type Lang, type Score } from '@shared/types';
@@ -197,7 +197,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
                 <p>Live cricket played out in 3D as it happens, in four languages. Free, and you can watch without an account.</p>
                 <div className="start">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
-                  {demo?.score && demo.battingTeam && <p className="now-on printed" data-team={demo.battingTeam}><Crest code={demo.battingTeam} size={34} /><b>{tally(demo.score)}</b><span><strong>{TEAMS[demo.battingTeam].name}</strong><small>{demo.result ? demo.result.text : demo.score.need != null ? `${demo.score.need} needed from ${demo.score.ballsLeft} ball${demo.score.ballsLeft === 1 ? '' : 's'}` : `${demo.score.overs} overs bowled`}</small></span></p>}
+                  {demo?.score && demo.battingTeam && <p className="now-on printed" data-team={demo.battingTeam}><Crest code={demo.battingTeam} size={34} /><b>{tally(demo.score)}</b><span><strong>{TEAMS[demo.battingTeam].name}</strong><small>{demo.result ? demo.result.text : demo.score.need != null ? `${demo.score.need} needed from ${demo.score.ballsLeft} ball${demo.score.ballsLeft === 1 ? '' : 's'}` : `${oversPhrase(demo.score.legalBalls)} bowled`}</small></span></p>}
                 </div>
               </div>
               <a className="cue" href="#ball-1" onClick={jump('ball-1')}>Scroll to bowl an over<Icon name="down" /></a>
@@ -232,7 +232,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
             <a key={m.id} href={`/m/${m.id}`} onClick={open(m.id)} className={`game ${m.status}`}>
               {m.teams ? <>
                 <p className="st">{m.status === 'live' ? <><i className="pulse live" /><b>Live now</b></> : <b>Finished</b>}<span>{m.venue}</span></p>
-                <div>{m.teams.map((t) => <p key={t} className={`printed ${t === m.battingTeam ? 'bat' : ''}`} data-team={t}><Crest code={t} size={40} /><strong>{TEAMS[t].name}</strong>{t === m.battingTeam && m.score && <b>{m.score.wickets >= 10 ? m.score.runs : `${m.score.runs}/${m.score.wickets}`}<small>{m.score.overs} overs</small></b>}</p>)}</div>
+                <div>{m.teams.map((t) => <p key={t} className={`printed ${t === m.battingTeam ? 'bat' : ''}`} data-team={t}><Crest code={t} size={40} /><strong>{TEAMS[t].name}</strong>{t === m.battingTeam && m.score && <b>{m.score.wickets >= 10 ? m.score.runs : `${m.score.runs}/${m.score.wickets}`}<small>{oversPhrase(m.score.legalBalls)}</small></b>}</p>)}</div>
                 <span className="go">{m.status === 'live' ? 'Watch live' : m.result?.text ?? 'See the scorecard'}</span>
               </> : <><p className="st"><b>Coming up</b></p><div><p><strong>Exhibition match</strong></p></div><p className="wait">It starts when the match admin begins it. Open the page and it will come alive by itself.</p></>}
             </a>

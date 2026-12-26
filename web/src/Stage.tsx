@@ -184,7 +184,7 @@ function Duel() {
       {arm && <div className="duel bowl" data-team={inn.bowling}>
         <Star name={arm.name} team={inn.bowling} part="bowl" />
         <button onClick={() => see(arm.name)}><small>Bowling</small><strong>{surname(arm.name)}</strong><span><b>{arm.wickets}</b> wicket{arm.wickets === 1 ? '' : 's'}</span></button>
-        <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}, {oversText(arm.legal)} overs</p>
+        <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}, {oversPhrase(arm.legal)}</p>
       </div>}
     </>
   );

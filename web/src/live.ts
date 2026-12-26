@@ -3,7 +3,7 @@
  * what it missed. Missed balls are collected first and shown as one catch-up story.
  */
 import type { Ball } from '@shared/types';
-import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, set, setCommentary, showCatchUp, startGame, toast } from './store';
+import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, loadUser, set, setCommentary, showCatchUp, startGame, toast } from './store';
 
 let ws: WebSocket | null = null;
 let stopped = true;
@@ -53,6 +53,7 @@ function connect() {
         set((s) => ({ conn: 'live', lostAt: null, heard: { ...s.heard, back: s.heard.back + (everLive ? missed.length : 0), drops: s.heard.drops + (everLive ? 1 : 0) } }));
         if (everLive && missed.length >= 3) showCatchUp(missed, 'network', lostAt ? Math.round((Date.now() - lostAt) / 1000) : 0);
         everLive = true;
+        if (!get().user) void loadUser(); // opened without network: the saved login could not be checked until now
         break;
       }
       case 'game': startGame(m.meta); void loadMine(); break;

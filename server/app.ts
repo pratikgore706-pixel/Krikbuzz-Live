@@ -41,6 +41,8 @@ const Prediction = z.object({
 const Text = z.object({ text: z.string().trim().min(1, 'Write something first.').max(300, 'Keep it under 300 characters.') });
 const Question = z.object({ question: z.string().trim().min(2, 'Type a question first.').max(300, 'Keep the question under 300 characters.'), lang: z.enum(LANGS as [Lang, ...Lang[]]).optional(), at: z.number().int().min(0).optional() });
 const Simulate = z.object({ action: z.enum(['ball', 'queue', 'start']).default('ball'), event: z.enum(['wicket', 'six', 'four', 'dot', 'wide']).optional() });
+/** A new match starts every few minutes, so yesterday's talk is kept but no longer shown. */
+const CHAT_SHOWN_MS = 12 * 3_600_000;
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
 const Sub = z.object({
   endpoint: z.url().refine((u) => { const x = new URL(u); return x.protocol === 'https:' && PUSH_HOSTS.test(x.hostname); }, 'Unknown push service.'),
@@ -220,7 +222,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   app.get('/api/matches/:id/chat', async (req) => {
     const m = matchOf(req);
-    const rows = await db.query('SELECT id, user_id AS "userId", name, text, created_at AS ts FROM chat WHERE match_id = $1 ORDER BY id DESC LIMIT 60', [m.id]);
+    const rows = await db.query('SELECT id, user_id AS "userId", name, text, created_at AS ts FROM chat WHERE match_id = $1 AND created_at > $2 ORDER BY id DESC LIMIT 60', [m.id, new Date(Date.now() - CHAT_SHOWN_MS)]);
     return { messages: rows.reverse().map((r) => ({ ...r, ts: new Date(r.ts).getTime() })) };
   });
   app.post('/api/matches/:id/chat', async (req, reply) => {
