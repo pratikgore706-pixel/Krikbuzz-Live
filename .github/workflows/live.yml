@@ -1,0 +1,22 @@
+name: 50 fans on the live link
+# Started by hand from the Actions tab. It opens real connections to the deployed app and times every ball to every fan.
+on:
+  workflow_dispatch:
+    inputs:
+      address: { description: Where the app runs, default: 'https://app-production-798b4d07.up.railway.app' }
+      fans: { description: How many fans, default: '50' }
+      seconds: { description: How long they watch, default: '180' }
+jobs:
+  fans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run load -- "$ADDRESS" "$FANS" "$SECONDS_WATCHED"
+        env:
+          ADDRESS: ${{ inputs.address }}
+          FANS: ${{ inputs.fans }}
+          SECONDS_WATCHED: ${{ inputs.seconds }}

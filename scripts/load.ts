@@ -64,6 +64,8 @@ const times = [...sent].filter(([s]) => s >= first).sort((a, b) => a[0] - b[0]).
 const pct = (p: number) => late[Math.min(late.length - 1, Math.floor(late.length * p))], slow = late.filter((x) => x >= 1000).length;
 console.log(`Balls bowled: ${end - first + 1}. Missed by anyone: ${missed}. Received twice: ${twice}. Deliveries timed: ${late.length}`);
 console.log(`Bowled to received: median ${pct(0.5)} ms, 99% ${pct(0.99)} ms, 99.9% ${pct(0.999)} ms, worst ${late.at(-1)} ms. Later than 1 second: ${slow}`);
+const slowest = [...arrivals].filter(([q]) => q >= first && q <= end).map(([q, a]) => { const waits = a.map((t) => t - sent.get(q)!); return { q, quick: Math.min(...waits), over: waits.filter((w) => w > 500) }; }).filter((b) => b.over.length);
+for (const b of slowest) console.log(`  Ball ${b.q}: over half a second for ${b.over.length} of ${n} fans (${b.over.join(', ')} ms), while the quickest fan had it in ${b.quick} ms`);
 console.log(`Time between balls: ${Math.min(...between)} to ${Math.max(...between)} ms`);
 console.log(cuts.length ? `Lines that failed by themselves: ${cuts.length}, each fan came back and caught up. ${cuts.slice(0, 5).join(', ')}` : 'No line failed by itself');
 
