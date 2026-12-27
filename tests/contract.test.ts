@@ -381,9 +381,9 @@ describe('people who try to break in', () => {
     const loud = listen();
     await loud.open;
     const closed = new Promise<number>((ok) => loud.sock.on('close', ok));
-    for (let i = 0; i < 600; i++) loud.sock.send('{"type":"ping"}');
+    for (let i = 0; i < 1100; i++) loud.sock.send('{"type":"ping"}');
     expect(await closed).toBe(1008);
-    const t = await fan(), codes = (await Promise.all(Array.from({ length: 61 }, () => call('/api/matches/demo/predictions', { innings: 1, over: 1, bucket: '0-5' }, t)))).map((x) => x.status);
+    const t = await fan(), codes = (await Promise.all(Array.from({ length: 201 }, () => call('/api/matches/demo/predictions', { innings: 1, over: 1, bucket: '0-5' }, t)))).map((x) => x.status);
     expect(codes.filter((c) => c === 429)).toHaveLength(1);
   });
   it('never breaks on strange input: always a clear refusal, never a server error', async () => {

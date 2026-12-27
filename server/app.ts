@@ -159,18 +159,18 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   app.post('/api/auth/signup', async (req, reply) => {
     const b = parse(Signup, req.body);
-    await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
+    await slow(`signup:${req.ip}`, 2000, 3_600_000, 'Too many new accounts from this network.');
     return reply.code(201).send(await auth.signup(b.email, b.password, b.name));
   });
   app.post('/api/auth/guest', async (req, reply) => {
-    await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
+    await slow(`signup:${req.ip}`, 2000, 3_600_000, 'Too many new accounts from this network.');
     const id = randomUUID();
     return reply.code(201).send(await auth.signup(guestEmail(id), randomUUID(), `Guest ${id.replace(/\D/g, '').slice(0, 4).padEnd(4, '7')}`));
   });
   app.post('/api/auth/login', async (req) => {
     const b = parse(Login, req.body);
-    await slow(`login:${b.email}`, 20, 600_000, 'Too many login attempts.');
-    await slow(`login-from:${req.ip}`, 200, 600_000, 'Too many login attempts from this network.');
+    await slow(`login:${b.email}`, 100, 600_000, 'Too many login attempts.');
+    await slow(`login-from:${req.ip}`, 2000, 600_000, 'Too many login attempts from this network.');
     return auth.login(b.email, b.password);
   });
   app.post('/api/auth/keep', async (req) => {
@@ -208,7 +208,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     const q = req.query as Record<string, string | undefined>;
     if (!/^\d{1,9}$/.test(q.since ?? '')) throw new HttpError(400, 'invalid', '"since" must be a whole number, 0 or more.');
     const lang = LANGS.find((l) => l === q.lang) ?? 'en';
-    await slow(`catchup:${req.ip}`, 60, 60_000, 'Too many catch-ups.');
+    await slow(`catchup:${req.ip}`, 300, 60_000, 'Too many catch-ups.');
     const missed = m.fromMemory(Number(q.since)) ?? (await ballsAfter(db, m.id, m.from(Number(q.since))));
     return tellStory(llm, missed.slice(-300), lang);
   });
@@ -216,7 +216,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.post('/api/matches/:id/predictions', async (req, reply) => {
     const user = await auth.require(req);
     const m = matchOf(req);
-    await slow(`predict:${user.id}`, 60, 60_000, 'That is a lot of predictions.');
+    await slow(`predict:${user.id}`, 200, 60_000, 'That is a lot of predictions.');
     const p = await predict(db, user, m.id, parse(Prediction, req.body) as any);
     reply.code(201).send({ ...p, prediction: p });
     poll(db, m.id, p).then((counts) => bus.publish({ matchId: m.id, msg: { type: 'poll', game: p.game, innings: p.innings, over: p.over, counts } })).catch(() => {});

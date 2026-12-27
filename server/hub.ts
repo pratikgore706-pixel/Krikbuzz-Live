@@ -10,7 +10,7 @@ import type { Db } from './db.ts';
 interface Client { ws: WebSocket; last: number; syncing: boolean; held: string[]; heldBalls: Ball[]; alive: boolean; lang: Lang; cheered: number; said: number }
 const MAX_BUFFER = 4_000_000;
 const NUDGE_UP_TO = 2000;
-const SAID_MAX = 500;
+const SAID_MAX = 1000;
 
 export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, Match>, serverId: string, ballMs: number, log: (m: string) => void) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
