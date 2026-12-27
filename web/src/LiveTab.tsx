@@ -59,7 +59,7 @@ function Welcome() {
   if (!show || tour != null) return null;
   return (
     <section className="welcome" aria-label="New here?">
-      <p><b>New here?</b> Take a 20 second look at what is where.</p>
+      <p><b>New here?</b><span> Take a 20 second look at what is where.</span></p>
       <button className="chip" onClick={() => { setShow(false); set({ tour: 0 }); }}>Show me around</button>
       <button className="icon" aria-label="No thanks" onClick={() => { markToured(); setShow(false); }}><Icon name="close" size={18} /></button>
     </section>

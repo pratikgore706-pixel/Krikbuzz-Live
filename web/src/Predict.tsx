@@ -93,7 +93,7 @@ export function PredictCard() {
           );
         })}
       </div>
-      <ul className="prizes" aria-label="Points"><li><b>10</b> for the right box</li><li><b>3</b> for the box beside it</li></ul>
+      <ul className="prizes" aria-label="Points"><li><b>10</b> right box</li><li><b>3</b> one box away</li></ul>
       {!pick && <p className="rival-note"><Icon name="robot" size={20} />The computer has locked its pick too. Make yours to see it.</p>}
       {past.length > 0 && <figure className="form">
         <figcaption>Overs so far in this innings</figcaption>

@@ -51,6 +51,7 @@ function Finished({ games, open }: { games: Old[]; open: (id: string) => (e: Rea
 
 export function Landing({ go }: { go: (p: string) => void }) {
   const theme = useStore((s) => s.theme);
+  const user = useStore((s) => s.user);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [old, setOld] = useState<Old[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -240,7 +241,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
           </div>
         </section>
       </main>
-      <footer className="foot"><Logo size={44} /><p><b>Krikbuzz Live</b>Cricket you can see, ask and replay.</p><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a></footer>
+      <footer className="foot"><Logo size={44} /><p><b>Krikbuzz Live</b>Cricket you can see, ask and replay.</p>{!user && <button className="btn" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free or log in</button>}<a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a></footer>
       <Toast />
       <Sheets />
     </div>

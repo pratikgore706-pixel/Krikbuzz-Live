@@ -109,8 +109,9 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.locator('#stop-2 .bucket').nth(2).click();
     await page.getByText('You called it: 10 points in the app.').waitFor();
     await stop(3);
+    const line = page.locator('#stop-3 .told-line p'), six = await line.textContent();
     await page.getByRole('button', { name: 'A four' }).click();
-    await page.locator('#stop-3 .told-line p').getByText(/four|boundary|rope|fence|boards/i).waitFor();
+    await expect.poll(() => line.textContent()).not.toBe(six); // the words follow the ball that is being shown
     await stop(4);
     await page.getByRole('button', { name: 'Cut the network' }).click();
     await page.locator('#stop-4').getByText(/you have missed [3-9] balls/).waitFor();
@@ -138,7 +139,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await other.getByRole('button', { name: /settings, Asha/ }).waitFor();
     await page.locator('.mine-btn').click();
     await page.getByRole('button', { name: 'Log out' }).click();
-    await other.getByRole('button', { name: 'Log in' }).waitFor(); // the other page noticed
+    await other.locator('.topbar .login').waitFor(); // the other page noticed
     await page.locator('.topbar .login').click();
     await fill({ email, password: 'not-this-one' });
     await box.getByText('That email and password do not match.').waitFor();
