@@ -6,7 +6,7 @@
 
 **Documentation:** [read the project document](https://drive.google.com/file/d/1T-Vu89pGO7yVmzlOGVpHPECxu840aGx4/view?usp=sharing)
 
-**Video:** [watch the walkthrough](https://youtu.be/DOpRCXWpE-0)
+**Video:** [watch the project video](https://youtu.be/DOpRCXWpE-0)
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
