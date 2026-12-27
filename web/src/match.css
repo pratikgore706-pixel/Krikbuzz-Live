@@ -1,0 +1,45 @@
+/* ---------- the mark ---------- */
+.logo { flex: none; overflow: visible; } .logo .pupils { transform: var(--look, none); transition: transform .18s ease-out; }
+.logo .eyes { transform-origin: 50% 58%; } .logo.alive .eyes { animation: blink 5.6s 2s infinite; } .tug .logo .eyes { animation: none; }
+@keyframes blink { 0%, 93%, 100% { transform: none; } 95.5% { transform: scaleY(.08); } }
+
+/* ---------- who is playing whom ---------- */
+.bout { container: bout / inline-size; flex: none; position: relative; z-index: 3; background: var(--page); } .bout h1 { display: grid; grid-template-columns: 1fr 1fr; position: relative; font-size: clamp(15.500px, 4.1cqw, 19px); font-weight: 740; letter-spacing: -.012em; line-height: 1.1; }
+.bout.wait h1 { padding: 14px 16px; }
+.bout .printed { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 26px 0 12px; min-width: 0; background: color-mix(in srgb, var(--team) 72%, #000); clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%); margin-right: -6px; }
+.bout .printed:last-child { flex-direction: row-reverse; text-align: right; padding: 0 12px 0 26px; margin: 0 0 0 -6px; clip-path: polygon(15px 0, 100% 0, 100% 100%, 0 100%); }
+[data-theme='night'] .bout .printed { background: color-mix(in srgb, var(--team) 46%, #0b0b0b); } [data-theme='night'] .bout .printed::before { background: rgba(255, 255, 255, .12); } [data-theme='night'] .bout .printed::after { display: none; }
+.bout b { min-width: 0; font-weight: inherit; } .bout small { display: block; font-size: 13px; font-weight: 520; letter-spacing: 0; color: rgba(255, 255, 255, .92); margin-top: 1px; } .bout svg { flex: none; }
+.bout i { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--page); color: var(--ink); font-style: normal; font-size: 17px; font-weight: 780; line-height: 1; padding-bottom: .06em; }
+@container bout (min-width: 600px) { .bout h1 { font-size: 21px; } .bout .printed { height: clamp(50px, 6.4vh, 58px); padding: 0 40px 0 18px; gap: 12px; } .bout .printed:last-child { padding: 0 18px 0 40px; } .bout small { font-size: 14px; } .bout i { width: 38px; height: 38px; font-size: 20px; } }
+@media (max-width: 959px) { .match:not(.tab-live) .bout { display: none; } .bout svg { width: 28px; height: 28px; } }
+@media (max-width: 374px) { .bout svg { display: none; } .bout .printed { padding-left: 11px; padding-right: 22px; } .bout .printed:last-child { padding-right: 11px; padding-left: 22px; } }
+
+/* ---------- the floating pill ----------
+   One button is always lit, and the light slides to the next. */
+.sections { --pill: rgba(255, 255, 255, .97); --pill-ink: #41506a; background: var(--pill); color: var(--pill-ink); box-shadow: 0 0 0 1px rgba(20, 30, 50, .1), 0 12px 34px rgba(10, 20, 40, .28); display: grid; padding: 6px; }
+[data-theme='night'] .sections { --pill: rgba(22, 22, 22, .97); --pill-ink: #c2c2c2; box-shadow: 0 0 0 1px rgba(255, 255, 255, .13), 0 14px 38px rgba(0, 0, 0, .6); }
+.sections button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; font-weight: 600; line-height: 1.15; border-radius: 20px; transition: color .2s; } .sections button:hover { color: var(--ink); } .sections [aria-current], .sections [aria-current]:hover { color: var(--on-solid); font-weight: 680; }
+.sections button svg { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); } .sections button:active svg { transform: scale(.8); } .sections [aria-current] svg { transform: translateY(-1px); }
+.sections > i { position: absolute; border-radius: 20px; background: var(--solid); transition: transform .38s cubic-bezier(.3, 1.25, .4, 1); }
+.sections em { position: absolute; top: 3px; left: calc(50% + 6px); font-style: normal; background: var(--leather); color: #fff; font-size: 12px; font-weight: 700; min-width: 19px; height: 19px; line-height: 20px; border-radius: 10px; text-align: center; padding: 0 5px; }
+.dock { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: auto; max-width: 480px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 26px; }
+.dock button { height: 54px; font-size: clamp(11.5px, 3.2vw, 13px); } .dock > i { left: 6px; top: 6px; height: 54px; width: calc((100% - 12px) / var(--of)); transform: translateX(calc(var(--on) * 100%)); }
+
+/* What scrolls under the pill fades out first. */
+@media (max-width: 959px) { .match::after { content: ''; position: fixed; z-index: 9; inset: auto 0 0; height: calc(104px + env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(transparent, var(--page) 62%); } }
+
+.arena { position: relative; }
+@media (min-width: 960px) {
+  .arena { flex: none; } .big .arena { flex: 1 0 clamp(236px, 34vh, 330px); }
+  .rail { position: absolute; z-index: 5; left: 14px; top: 50%; translate: 0 -50%; width: 96px; border-radius: 28px; --h: clamp(42px, 6.2vh, 62px); } .rail button { height: var(--h); font-size: 13.2px; border-radius: 22px; }
+  .rail > i { left: 6px; right: 6px; top: 6px; height: var(--h); border-radius: 22px; transform: translateY(calc(var(--on) * 100%)); }
+  /* Everything that used to hug that side of the ground moves over. */
+  .big .onair, .big .cheer, .big .key { left: 120px; } .big .notice { left: 120px; } .cheer { bottom: 60px; } .big .moment { padding-left: 122px; }
+  .match:not(.big) { padding-left: 120px; } .match:not(.big) .topbar { margin-left: -120px; } .match:not(.big) .rail { position: fixed; top: calc(50% + 30px); }
+}
+@media (min-width: 960px) and (max-width: 1159px) { .big .stage-tools { right: 10px; transform: none; } }
+.latest .top b { white-space: nowrap; }
+/* A small laptop: narrower players and tighter rows, so names stay whole and everything fits without scrolling. */
+@container watch (min-width: 700px) and (max-width: 800px) { .duel.bat { padding-left: 122px; } .duel.bowl { padding-right: 116px; } .star { width: 164px; } .duel strong { font-size: 18px; } }
+@media (min-width: 960px) and (max-height: 760px) { .scoreboard:not(.chase) .other { display: none; } .watch .win { padding-block: 7px 9px; } }

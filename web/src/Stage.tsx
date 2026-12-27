@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { TEAMS, surname } from '@shared/teams';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { isLeftHanded, scoreOf, oversText, oversPhrase, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
@@ -181,6 +181,23 @@ function Duel() {
         <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}<em>, {oversPhrase(arm.legal)}</em></p>
       </div>}
     </>
+  );
+}
+
+/** Who is playing whom, across the top of the ground, each side in its own colours. */
+export function Bout() {
+  const { game } = useShown();
+  if (!game) return <header className="bout wait"><h1>Live match</h1></header>;
+  const { current: inn, result } = game;
+  const doing = (t: TeamCode) => {
+    if (result) return result.winner === t ? 'Won' : result.winner ? 'Lost' : 'Tied';
+    const first = game.innings.find((i) => i !== inn && i.batting === t);
+    return inn.batting === t ? 'Batting' : first ? `Made ${tally(first)}` : 'Bowling';
+  };
+  return (
+    <header className="bout">
+      <h1>{game.meta.teams.map((t, i) => <Fragment key={t}>{i > 0 && <i>v</i>}<span className="printed" data-team={t}><Crest code={t} size={34} /><b>{TEAMS[t].name}<small>{doing(t)}</small></b></span></Fragment>)}</h1>
+    </header>
   );
 }
 

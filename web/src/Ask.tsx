@@ -4,7 +4,7 @@ import { insights } from '@shared/insights';
 import type { Ball } from '@shared/types';
 import { askMatch, isWide, openSheet, set, toast, useShown, useStore, type Fact, type QA } from './store';
 import { ballsOf } from './Scorecard';
-import { BallMark, Icon } from './bits';
+import { BallMark, Icon, Logo } from './bits';
 import { canListen, hush, listen, speak } from './voice';
 
 const IDEAS = ['Who is the top scorer?', 'Who is likely to win?', 'How many runs in the last 5 overs?', 'Who hit the first six?', 'Sabse zyada run kisne banaye?'];
@@ -14,7 +14,7 @@ const BOTH_BATTED = 'Which team batted better in the powerplay?';
 /** Opens the conversation, with a question already asked if there is one. */
 export const askNow = (q?: string) => { set({ asking: true }); if (q) void askMatch(q); };
 
-/** The assistant's face: a cricket ball with a spark. */
+/** Marks every line the AI wrote. */
 export const Spark = ({ size = 26 }: { size?: number }) => (
   <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="spark"><path d="M14 4.500c1 6.800 3.700 9.500 10.500 10.500C17.700 16 15 18.700 14 25.500 13 18.700 10.300 16 3.500 15 10.300 14 13 11.300 14 4.500z" /><path d="M24.500 19.500c.45 3 1.600 4.200 4.500 4.500-2.900.4-4.050 1.600-4.500 4.500-.45-2.900-1.600-4.100-4.500-4.500 2.900-.3 4.050-1.500 4.500-4.500z" /></svg>
 );
@@ -23,7 +23,7 @@ export function AskAi() {
   const { asking, turn, conn, tab } = useStore();
   if (turn) return null;
   return asking ? <Window /> : (
-    <button className={`ask-fab on-${tab}`} onClick={() => askNow()} disabled={conn === 'tunnel'} aria-haspopup="dialog"><Spark /><span>Ask AI</span></button>
+    <button className={`ask-fab on-${tab}`} onClick={() => askNow()} disabled={conn === 'tunnel'} aria-haspopup="dialog"><Logo size={30} /><span>Ask AI</span></button>
   );
 }
 
@@ -65,7 +65,7 @@ function Window() {
   return (
     <section className="ask-win" role="dialog" aria-label="Ask AI about this match" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       <div className="ask-top">
-        <i className="face"><Spark size={24} /></i>
+        <Logo size={44} alive />
         <div><h2>Ask AI</h2><p>{back ? `As it was at over ${back.over - 1}.${back.ball}` : 'Answers counted from the balls'}</p></div>
         <button className="btn shut" onClick={close}><Icon name="close" size={18} />Close</button>
       </div>

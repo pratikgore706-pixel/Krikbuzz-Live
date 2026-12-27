@@ -6,6 +6,7 @@ import './styles.css';
 import './kit.css';
 import './board.css';
 import './core.css';
+import './match.css';
 import './ask.css';
 import { get, go, loadUser, setTheme } from './store';
 import { MatchPage } from './MatchPage';

@@ -10,7 +10,7 @@ export function Header({ back, title, children }: { back?: boolean; title?: Reac
   return (
     <header className={`topbar ${back ? 'has-back' : ''}`}>
       <a className="brand" href="/" onClick={home} aria-label={back ? 'Krikbuzz Live, back to all matches' : 'Krikbuzz Live, home'}>
-        {back && <Icon name="back" size={20} />}<Logo /><b>Krikbuzz Live</b>
+        {back && <Icon name="back" size={20} />}<Logo alive /><b>Krikbuzz Live</b>
       </a>
       {title}
       <nav aria-label="Main">

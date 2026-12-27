@@ -142,11 +142,29 @@ export const Photo = ({ name, team, size = 40 }: { name: string; team: TeamCode;
 export const teamShort = (c: TeamCode) => TEAMS[c].city;
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** The mark: a red ball, seam up. */
-export const Logo = ({ size = 34 }: { size?: number }) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="logo"><circle cx="16" cy="16" r="15" fill="#c0202f" />
-    <g fill="none" stroke="#fff" strokeLinecap="round" transform="rotate(24 16 16)"><path d="M13.4 1.6v28.8M18.6 1.6v28.8" strokeWidth="1.3" /><path d="M13.4 5.5h-2.4M13.4 9.7h-2.4M13.4 13.9h-2.4M13.4 18.1h-2.4M13.4 22.3h-2.4M13.4 26.5h-2.4M18.6 5.5h2.4M18.6 9.7h2.4M18.6 13.9h2.4M18.6 18.1h2.4M18.6 22.3h2.4M18.6 26.5h2.4" strokeWidth="1.5" /></g></svg>
-);
+/** The mark: a cricket ball that is watching. The glint in its eyes is the spark that marks everything the AI does. */
+export function Logo({ size = 34, alive }: { size?: number; alive?: boolean }) {
+  const el = useRef<SVGSVGElement>(null);
+  // Beside the name it looks where the pointer goes.
+  useEffect(() => {
+    if (!alive || !matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+    const look = (e: PointerEvent) => {
+      const r = el.current!.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, far = Math.hypot(x, y) || 1, k = Math.min(1, far / 120) * 2.6;
+      el.current!.style.setProperty('--look', `translate(${((x / far) * k - 1.4).toFixed(1)}px, ${((y / far) * k).toFixed(1)}px)`);
+    };
+    addEventListener('pointermove', look, { passive: true });
+    return () => removeEventListener('pointermove', look);
+  }, [alive]);
+  return (
+    <svg ref={el} viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className={`logo ${alive ? 'alive' : ''}`}>
+      <circle cx="32" cy="32" r="30" fill="#d8222f" /><path d="M58.6 18.2A30 30 0 1 1 6.2 47.3 34 34 0 0 0 58.6 18.2Z" fill="#a81423" />
+      <g fill="none" stroke="#fff" strokeLinecap="round"><path d="M3.5 26.3A40.2 40.2 0 0 1 59.4 22.3M2.9 32.5A36.8 36.8 0 0 1 60.9 28.4" strokeWidth="1.7" /><path d="M6.4 28.1L10.0 29.0M11.6 23.4L14.9 25.0M9.6 20.7L9.5 16.9M17.6 19.8L20.5 22.0M16.1 16.8L16.7 13.0M24.1 17.4L26.5 20.1M23.2 14.1L24.5 10.5M30.9 16.3L32.8 19.4M30.7 12.9L32.6 9.6M37.8 16.5L39.1 19.9M38.2 13.1L40.8 10.2M44.6 17.9L45.2 21.5M45.6 14.7L48.7 12.3M51.0 20.6L50.9 24.3M56.8 24.5L56.0 28.1" strokeWidth="2.4" /></g>
+      <g className="eyes"><ellipse cx="22" cy="37" rx="9.2" ry="11" fill="#fff" /><ellipse cx="43" cy="37" rx="9.2" ry="11" fill="#fff" />
+        <g className="pupils"><circle cx="23.8" cy="37" r="6.4" fill="#22090c" /><circle cx="44.8" cy="37" r="6.4" fill="#22090c" /><path d="M25.6 30.7Q26.42 33.98 29.7 34.8Q26.42 35.62 25.6 38.9Q24.78 35.62 21.5 34.8Q24.78 33.98 25.6 30.7ZM46.6 30.7Q47.42 33.98 50.7 34.8Q47.42 35.62 46.6 38.9Q45.78 35.62 42.5 34.8Q45.78 33.98 46.6 30.7Z" fill="#fff" /></g></g>
+      <path d="M27.5 52.4Q32.5 56 37.5 52.4" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
 export const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 export const Avatar = ({ id, name, size = 38 }: { id: string; name: string; size?: number }) => (
   <i className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.46, background: `oklch(0.5 0.15 ${hue(id)})` }}>{[...name.trim()][0]?.toUpperCase()}</i>

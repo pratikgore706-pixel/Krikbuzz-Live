@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { TEAMS } from '@shared/teams';
 import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
-import { MiniScore, Scoreboard, Stage } from './Stage';
+import { Bout, MiniScore, Scoreboard, Stage } from './Stage';
 import { InsightsTab } from './Insights';
 import { LiveTab, WinBar } from './LiveTab';
 import { Header } from './Header';
@@ -52,20 +52,21 @@ export function MatchPage({ id }: { id: string }) {
   useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} (${oversText(game.current.legal)}) ${isPast(id) ? 'finished' : 'live'} | Krikbuzz Live`; }, [game]);
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
+  const tabs = TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat'));
+  // A floating pill: down the left side of the ground on a computer, under the thumb on a phone.
   const sections = (
-    <nav className={`sections ${wide ? 'tabs' : 'dock'}`} aria-label="Match sections">{TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat')).map((t) => (
+    <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
       <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
-        <Icon name={t.id} size={wide ? 20 : 22} /><span>{t.id === 'live' && wide ? 'Commentary' : t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
+        <Icon name={t.id} size={22} /><span>{t.id === 'live' && wide ? 'Commentary' : t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
       </button>
     ))}</nav>
   );
   const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : <ChatTab />;
-  const names = game?.meta.teams.map((t) => TEAMS[t].name);
 
   return (
     <div className={`match tab-${tab} ${big ? 'big' : ''} ${at != null ? 'past' : ''} ${text === 'large' ? 'large' : ''}`}>
       <a className="skip" href="#content">Skip to the commentary</a>
-      <Header back title={<h1>{names ? <>{names[0]} <span>against</span> {names[1]}</> : 'Live match'}</h1>}>
+      <Header back>
         {status !== 'error' && status !== 'waiting' && <>
           {!wide && tab === 'live' && <MiniScore />}
           <button className="btn roomy" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={20} />Guide</button>
@@ -82,9 +83,8 @@ export function MatchPage({ id }: { id: string }) {
           {user?.role === 'admin' ? <button className="primary" onClick={() => openSheet({ kind: 'director' })}>Match control</button> : <button className="primary" onClick={() => go('/m/demo')}>Watch the demo match meanwhile</button>}</main>
       ) : (
         <>
-          <section className="watch" aria-label="The match now"><Stage />{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
+          <section className="watch" aria-label="The match now"><Bout /><div className="arena"><Stage />{wide && sections}</div>{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
           <div className="panel">
-            {wide && sections}
             <main id="content" tabIndex={-1} key={tab}>{body}</main>
           </div>
           {!wide && sections}

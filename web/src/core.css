@@ -76,7 +76,7 @@
 @media (max-width: 959px) {
   .match:not(.tab-live) .overs-now { display: block; color: var(--board-ink2); font-size: 14px; }
   /* Small enough to leave the page readable, and it still says what it is. */
-  .ask-fab:not(.on-chat) { flex-direction: column; justify-content: center; gap: 0; width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; bottom: calc(78px + env(safe-area-inset-bottom)); right: 10px; } .ask-fab:not(.on-chat) svg { width: 24px; height: 24px; }
+  .ask-fab:not(.on-chat) { flex-direction: column; justify-content: center; gap: 0; width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; bottom: calc(92px + env(safe-area-inset-bottom)); right: 10px; } .ask-fab:not(.on-chat) svg { width: 24px; height: 24px; }
   .match:not(.tab-chat) .panel > main { padding-bottom: 150px; }
 }
 @container panel (min-width: 700px) { .rank-line.here { grid-column: 1 / -1; } }

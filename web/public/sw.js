@@ -1,5 +1,5 @@
 /* Keeps the app and the last scorecard on the phone, and shows wicket alerts. */
-const APP = 'app-v1';
+const APP = 'app-v2';
 const DATA = 'data-v1';
 
 self.addEventListener('install', (e) => {
