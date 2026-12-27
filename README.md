@@ -6,7 +6,7 @@
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
-![The end of the front page: a leather cricket ball has come through the screen, broken glass hangs in the air, and the live score stands beside it with the floodlit stadium behind](docs/img/front.jpg)
+![The front page, scrolled from top to bottom: a wet leather ball in the dark, floodlights, a bounce, a bat, and then the ball comes through the screen and the broken glass stops in the air beside the live score](docs/img/front.webp)
 
 ![Four moments of the front page: a wet leather ball in the dark, the floodlights coming on behind it, the bounce with its real speed in huge letters, and the bat](docs/img/story.jpg)
 
@@ -18,9 +18,9 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 *Your turn. The same six balls the real batter just faced, on the same ground. The live score keeps going underneath.*
 
-![The match rewound to over 7.6: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 13.1: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
-*The match rewound 77 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
+*The match rewound 9 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
 ![Four phone screens: the front page, the match, a locked prediction, and Ask AI saying hello and answering with tappable numbers](docs/img/phone.jpg)
 
