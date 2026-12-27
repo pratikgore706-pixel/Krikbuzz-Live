@@ -63,7 +63,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 200 plain connections, 400 sign-ups, 480 log-ins and 400 predictions from one address within a minute | All accepted. Balls still arrived within 0.03 seconds on the same machine |
 | What the browser may run | Only our own files. No other site can put the app in a frame. Any site may call the API, but only with a login token of its own: we use no cookies, so a fan's login cannot be borrowed |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 314 tests pass |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 315 tests pass |
 | A fan's visit in a real browser, on a phone, a small laptop and a computer | 65 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
@@ -184,7 +184,7 @@ To time the live link from GitHub's machines, open **Actions**, choose **50 fans
 
 - `over` counts from 1, so the first over of an innings is over 1, in balls and in predictions.
 - `ask` takes `{"question":"..."}`. Add `"at": 57` to have it answered as the match stood at ball 57.
-- `simulate` takes `{"action":"ball","event":"six"}`. Events: `wicket`, `six`, `four`, `dot`, `wide`. Empty body bowls the next ball now.
+- `simulate` takes `{"action":"ball","event":"six"}`. Events: `wicket`, `six`, `four`, `dot`, `wide`. Empty body bowls the next ball now. At most 20 a minute for each match, then 429.
 - On the socket, a fan may send `{"type":"cheer"}`. One a second each is counted, and the total goes to everyone as `{"type":"cheer","count":7}`.
 - Refusals: 401 not logged in, 403 not an admin, 409 locked or already predicted, 422 abusive message, 429 too fast.
 - The leaderboard covers the demo match across all its games. Add `?scope=game` for the current game only.

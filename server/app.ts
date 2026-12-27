@@ -273,6 +273,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     await auth.requireAdmin(req);
     const m = matchOf(req);
     const b = parse(Simulate, req.body);
+    await slow(`simulate:${m.id}`, 20, 60_000, 'This match has had 20 balls bowled by hand in the last minute.');
     bus.publish({ matchId: m.id, msg: { type: 'control', now: b.action === 'ball', event: b.event } });
     return reply.code(202).send({ ok: true, matchId: m.id, action: b.action, event: b.event ?? null, afterSeq: m.lastSeq });
   });

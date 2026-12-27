@@ -105,6 +105,12 @@ describe('health and auth', () => {
     expect(r.status).toBe(202);
     await until(async () => (await call(`/api/matches/demo/balls?since=${r.body.afterSeq}`)).body.balls.some((b: Ball) => b.runsBat === 6));
   });
+  it('lets admins bowl at most 20 balls a minute by hand, however many of them press', async () => {
+    const boss = (await call('/api/auth/login', { email: 'boss@test.in', password: 'bosspass' })).body.token;
+    const r = await Promise.all(Array.from({ length: 25 }, () => call('/api/matches/demo/simulate', { event: 'dot' }, boss)));
+    expect(new Set(r.map((x) => x.status))).toEqual(new Set([202, 429]));
+    expect(r.filter((x) => x.status === 202).length).toBeLessThanOrEqual(20);
+  });
 });
 
 describe('live feed', () => {
