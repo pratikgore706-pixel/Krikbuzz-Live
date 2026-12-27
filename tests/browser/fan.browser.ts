@@ -261,11 +261,16 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.routeWebSocket(/\/ws\?/, (ws) => { const server = ws.connectToServer(); server.onMessage((m) => { if (!stalled) ws.send(m); }); });
     await page.reload();
     await page.locator('.row').first().waitFor();
-    await page.waitForTimeout(2500);
+    const change = async () => {
+      const was = await page.locator('.latest').innerText();
+      await page.waitForFunction((t) => (document.querySelector('.latest') as HTMLElement).innerText !== t, was, { timeout: 25_000 });
+    };
+    await expect.poll(async () => (await page.locator('.stage').innerText()).includes('watching'), { timeout: 15_000 }).toBe(true);
+    await change();
     stalled = true;
-    const shown = () => page.locator('.latest').innerText();
-    const was = await shown();
-    await page.waitForFunction((t) => (document.querySelector('.latest') as HTMLElement).innerText !== t, was, { timeout: 8000 });
+    await page.waitForTimeout(600);
+    await change();
+    await change();
     await page.context().close();
   });
 

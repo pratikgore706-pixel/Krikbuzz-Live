@@ -19,7 +19,9 @@ function expectBall(tries = 0) {
     if (conn !== 'live' || document.visibilityState !== 'visible') return;
     if (tries < 3) expectBall(tries + 1);
     const { balls } = await api<{ balls: Ball[] }>(`/matches/${matchId}/balls?since=${lastSeq}`).catch(() => ({ balls: [] }));
-    if (balls.length && matchId === get().matchId && get().conn === 'live' && get().lastSeq === lastSeq && addBalls(balls, true)) expectBall();
+    if (!balls.length || matchId !== get().matchId || get().conn !== 'live' || get().lastSeq !== lastSeq) return;
+    if (!addBalls(balls, true) && await loadMatch(matchId)) set({ at: null, shots: null });
+    expectBall();
   }, tries ? 400 : every + 320 + Math.random() * 60);
 }
 
@@ -66,7 +68,7 @@ function connect() {
         if (!get().user) void loadUser();
         break;
       }
-      case 'game': startGame(m.meta); void loadMine(); break;
+      case 'game': if (m.meta.game !== get().meta?.game) startGame(m.meta); void loadMine(); break;
       case 'commentary': setCommentary(m.seq, m.commentary); break;
       case 'viewers': set({ viewers: m.count }); break;
       case 'cheer': cheered(m.count); break;
