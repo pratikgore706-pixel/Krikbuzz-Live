@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(public status: number, public code: string, message: string, public waitMs = 0) { super(message); }
 }
 let token: string | null = localStorage.getItem('kb.token');
 export const setToken = (t: string | null) => {
@@ -24,6 +24,6 @@ export async function api<T = any>(path: string, body?: unknown, method = body =
   } catch { throw new ApiError(0, 'offline', "You're offline. Check your connection and try again."); }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && sent && sent === token && data.error === 'login_required') { setToken(null); ended(method !== 'GET'); }
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? 'Something went wrong. Try again.');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data.message ?? 'Something went wrong. Try again.', data.retryAfterMs);
   return data as T;
 }

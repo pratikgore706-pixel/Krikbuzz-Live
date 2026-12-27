@@ -173,12 +173,12 @@ function Duel() {
       {on && <div className="duel bat">
         <Star name={on.name} team={inn.batting} part="bat" />
         <button onClick={() => see(on.name)}><small>Batting</small><strong>{surname(on.name)}</strong><span><b>{on.runs}</b> off {on.balls}<em> ball{on.balls === 1 ? '' : 's'}</em></span></button>
-        {mate && <button className="mate" onClick={() => see(mate.name)}><small>with</small> {surname(mate.name)}, {mate.runs} off {mate.balls}</button>}
+        {mate && <button className="mate" onClick={() => see(mate.name)}><small>with</small> {surname(mate.name)}, {mate.runs}<em> off {mate.balls}</em></button>}
       </div>}
       {arm && <div className="duel bowl" data-team={inn.bowling}>
         <Star name={arm.name} team={inn.bowling} part="bowl" />
         <button onClick={() => see(arm.name)}><small>Bowling</small><strong>{surname(arm.name)}</strong><span><b>{arm.wickets}</b> wicket{arm.wickets === 1 ? '' : 's'}</span></button>
-        <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}, {oversPhrase(arm.legal)}</p>
+        <p className="mate">{arm.runs} run{arm.runs === 1 ? '' : 's'}<em>, {oversPhrase(arm.legal)}</em></p>
       </div>}
     </>
   );
@@ -194,16 +194,21 @@ export function Scoreboard() {
   const left = Math.max(0, 6 - (shown?.legal ?? 0));
   // In a chase, the fairest yardstick is what the other side had after the same number of balls.
   const then = inn.no === 2 && !end && inn.legal ? balls.findLast((b) => b.game === game.meta.game && b.innings === 1 && b.score.legalBalls <= inn.legal)?.score : null;
+  const at = inn.legal ? sc.runRate.toFixed(2) : '0.00', pair = `off ${inn.partnership.balls}`;
+  const figures: [string, string, string?][] = end ? [] : sc.requiredRate != null
+    ? [['Run rate', at], ['Needed rate', sc.requiredRate.toFixed(2)], ['Partnership', `${inn.partnership.runs}`, pair]]
+    : [['Run rate', at], ['Partnership', `${inn.partnership.runs}`, pair], ['At this rate', inn.legal ? `${Math.round((inn.runs / inn.legal) * game.meta.overs * 6)}` : '0']];
   return (
     <section className={`scoreboard printed ${sc.target ? 'chase' : ''}`} data-team={inn.batting} aria-label="Score">
       <div className="side">
         <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong><span>{oversPhrase(inn.legal)}</span></p>
         <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span></p>
         <div className="state">
-          <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Scoring <b>{sc.runRate.toFixed(1)}</b> runs an over</>}</p>
+          <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Run rate <b>{sc.runRate.toFixed(2)}</b></>}</p>
           <p className="other">{other ? `${TEAMS[other.batting].city} made ${tally(other)}${then ? `, and were ${then.runs}/${then.wickets} by now` : ''}` : `${TEAMS[inn.bowling].name} bat next`}</p>
           {sc.target && <div className="goal" aria-hidden="true"><i style={{ width: `${Math.min(100, (sc.runs / sc.target) * 100)}%` }} />{then && <u style={{ left: `${Math.min(100, (then.runs / sc.target) * 100)}%` }} />}</div>}
         </div>
+        <dl className="figures">{figures.map(([k, v, s]) => <div key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <small>{s}</small>}</dd></div>)}</dl>
       </div>
       <Duel />
       <div className="over" role="group" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>

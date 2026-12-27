@@ -43,6 +43,8 @@ const PATHS: Record<string, ReactNode> = {
   bat: <><path d="m13.200 4.800 6 6-8.200 8.200a2.200 2.200 0 0 1-3.100 0l-2.900-2.900a2.200 2.200 0 0 1 0-3.100zM16.200 7.800l4-4" /><circle cx="5.500" cy="6" r="1.900" /></>,
   robot: <><rect x="4.5" y="8.500" width="15" height="11" rx="3" /><path d="M12 8.500V5M2.500 12.500v3M21.500 12.500v3M9.500 16.500h5" /><circle cx="12" cy="4" r="1" /><path d="M9 12.600v.1M15 12.600v.1" strokeWidth="2.600" /></>,
   clap: <><path d="M8.500 13.500 5.300 10.300a1.500 1.500 0 0 1 2.100-2.100l3 3-4-4a1.500 1.500 0 0 1 2.100-2.100l4 4-2.500-2.500a1.500 1.500 0 0 1 2.100-2.100l5.200 5.200c2.200 2.200 2.200 5.700 0 7.900s-5.700 2.200-7.900 0z" /><path d="M16.500 3.500 17 5M20 5.500l-1.400 1M21 9.500h-1.600" /></>,
+  lock: <><rect x="5" y="10.500" width="14" height="9.500" rx="2.500" /><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14v2.500" /></>,
+  shield: <><path d="M12 3.500 19 6v5.500c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6z" /><path d="m9 12 2.200 2.200L15.200 10" /></>,
   moon: <path d="M19.500 14.200A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700z" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
 };
@@ -116,7 +118,7 @@ export function GroundMap({ balls, label, className = '' }: { balls: Ball[]; lab
         const a = (b.shot!.angle * Math.PI) / 180, dz = Math.cos(a), dx = -Math.sin(a), z0 = -9.4;
         const rope = -z0 * dz + Math.sqrt(z0 * z0 * dz * dz - (z0 * z0 - 67 * 67));
         const d = b.runsBat === 6 ? rope + 8 : b.boundary ? rope : Math.min(b.shot!.distance, rope - 3);
-        return <line key={b.seq} x1="0" y1={z0} x2={dx * d} y2={z0 + dz * d} className={`s-${ballKind(b)}`} />;
+        return <line key={b.seq} pathLength={1} x1="0" y1={z0} x2={dx * d} y2={z0 + dz * d} className={`s-${ballKind(b)}`} />;
       })}
     </svg>
   );

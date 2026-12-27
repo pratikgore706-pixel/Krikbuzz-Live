@@ -12,7 +12,7 @@ import { RewindBar } from './Rewind';
 import { Tour } from './Tour';
 import { share } from './Menu';
 import { CardTab } from './Scorecard';
-import { PredictTab } from './Predict';
+import { PredictTab, VerdictCard } from './Predict';
 import { ChatTab } from './Talk';
 import { AskAi } from './Ask';
 import { Sheets } from './Sheets';
@@ -31,7 +31,7 @@ export function MatchPage({ id }: { id: string }) {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
     if (get().matchId !== id) set({ status: 'loading', error: null, balls: [], game: null, meta: null });
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, tour: null, at: null, turn: null, big: opensBig() });
+    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, verdict: null, tour: null, at: null, turn: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       if (isPast(id)) return;
@@ -91,6 +91,7 @@ export function MatchPage({ id }: { id: string }) {
         </>
       )}
       {status === 'ready' && <AskAi />}
+      <VerdictCard />
       <Toast />
       <Sheets />
       {status === 'ready' && <Tour />}

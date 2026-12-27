@@ -5,6 +5,7 @@ import '@fontsource-variable/anek-devanagari/wght.css';
 import './styles.css';
 import './kit.css';
 import './board.css';
+import './core.css';
 import './ask.css';
 import { get, go, loadUser, setTheme } from './store';
 import { MatchPage } from './MatchPage';

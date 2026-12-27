@@ -80,6 +80,23 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await two.context().close();
   });
 
+  it('shows the latest ball, reveals the points when the over ends, and counts down after too many messages', async () => {
+    const page = await open(width, height), card = page.locator('.latest'), ball = await card.locator('.top > b').innerText();
+    await page.waitForFunction((was) => document.querySelector('.latest .top > b')?.textContent !== was, ball);
+    expect((await card.locator('.told-by').innerText()).length).toBeGreaterThan(8);
+    await predictAsGuest(page);
+    await page.locator('.verdict-card').waitFor({ timeout: 25_000 });
+    expect(await page.locator('.verdict-card').innerText()).toMatch(/Over \d+ went for \d+/);
+    await page.locator('.standing').getByText(/You are number \d+/).waitFor();
+    await page.getByRole('button', { name: 'This match' }).click();
+    await page.locator('.standing').waitFor();
+    await tab(page, 'Chat');
+    const box = page.getByPlaceholder('Message the crowd');
+    for (let i = 1; i <= 6; i++) { await box.fill(`Shot number ${i}`); await box.press('Enter'); if (i < 6) await page.locator('.msg.mine', { hasText: `Shot number ${i}` }).waitFor(); }
+    await page.getByText(/You can send again in/).waitFor();
+    expect(await box.inputValue()).toBe('Shot number 6'); // what they typed is kept
+  });
+
   it('signs up, logs out and in again, explains mistakes, and keeps every open page in step', async () => {
     const page = await open(width, height), email = `asha.${width}@example.test`, box = page.getByRole('dialog');
     const fill = async (o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) await box.locator(`[name=${k}]`).fill(v); await box.locator('.form .primary').click(); };

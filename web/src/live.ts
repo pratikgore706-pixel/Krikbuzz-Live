@@ -3,7 +3,7 @@
  * what it missed. Missed balls are collected first and shown as one catch-up story.
  */
 import type { Ball } from '@shared/types';
-import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, loadUser, set, setCommentary, showCatchUp, startGame, toast } from './store';
+import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, loadUser, set, setCommentary, showCatchUp, showLeaders, startGame } from './store';
 
 let ws: WebSocket | null = null;
 let stopped = true;
@@ -85,13 +85,13 @@ async function resync() {
 
 function overResult(m: { game: number; innings: number; over: number; runs: number; scored: number; leaders: any }) {
   const pick = get().mine.find((p) => p.game === m.game && p.innings === m.innings && p.over === m.over);
-  if (m.leaders) set({ leaders: m.leaders });
+  if (m.leaders && get().scope === 'all') showLeaders(m.leaders);
   if (!pick) return;
   // Spread out, so everyone who predicted does not ask the server at once.
   setTimeout(async () => {
     await loadMine();
     const done = get().mine.find((p) => p.id === pick.id);
-    if (done?.points != null) toast(done.points === 10 ? `Spot on! Over ${m.over} went for ${m.runs}. You get 10 points.` : done.points === 3 ? `Close. Over ${m.over} went for ${m.runs}. You get 3 points.` : `Over ${m.over} went for ${m.runs}. No points this time.`, done.points ? 'good' : undefined);
+    if (done?.points != null) set({ verdict: { over: m.over, runs: m.runs, bucket: done.bucket, points: done.points } });
     void loadLeaders();
   }, Math.random() * 800);
 }

@@ -8,7 +8,8 @@ import { api, hasToken, setToken, watchToken, whenLoginEnds } from './api';
 export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
 export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
 export interface Prediction { id: string; game: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns?: number | null; void?: boolean }
-export interface Leader { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
+export interface Verdict { over: number; runs: number; bucket: Bucket; points: number }
+export interface Leader { /** Places gained since the table was last shown. */ up?: number; rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
 export interface QA { id: number; q: string; a?: string; answered?: boolean; /** A hello or a thank you, not a question. */ chat?: boolean; ideas?: string[]; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
@@ -61,6 +62,10 @@ interface State {
   poll: { key: string; counts: Record<Bucket, number> } | null;
   mine: Prediction[];
   leaders: Leader[] | null;
+  /** Points from every match, or only from the one being played. */
+  scope: 'all' | 'game';
+  /** How a call turned out, shown for a few seconds when its over ends. */
+  verdict: Verdict | null;
   qa: QA[];
   lang: Lang;
   theme: Theme;
@@ -88,7 +93,7 @@ export function setTheme(theme: Theme) {
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
   conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, asking: false, tour: null, toast: null, user: null,
-  chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
+  chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, scope: 'all', verdict: null, qa: [],
   lang: saved<Lang>('lang', 'en'), theme: localStorage.getItem('kb.theme') === 'day' ? 'day' : 'night', sound: false, voice: false, shots: null,
   turn: null, big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
@@ -235,8 +240,22 @@ export const loadMine = async () => {
   if (!get().user) return;
   set({ mine: (await api<{ predictions: Prediction[] }>(`/matches/${get().matchId}/predictions`).catch(() => ({ predictions: get().mine }))).predictions });
 };
+/** Puts up a new table and marks who has climbed or slipped since the one before it. */
+let ranks = new Map<string, number>(), ranked = '';
+export function showLeaders(leaders: Leader[]) {
+  const key = `${get().matchId}.${get().scope}`, was = ranked === key ? ranks : new Map<string, number>();
+  ranks = new Map(leaders.map((l) => [l.userId, l.rank]));
+  ranked = key;
+  const moved = leaders.some((l) => was.has(l.userId) && was.get(l.userId) !== l.rank), old = new Map(get().leaders?.map((l) => [l.userId, l.up]));
+  set({ leaders: leaders.map((l) => ({ ...l, up: moved ? (was.has(l.userId) ? was.get(l.userId)! - l.rank : 0) : old.get(l.userId) })) });
+}
+export const setScope = (scope: 'all' | 'game') => { set({ scope, leaders: null }); void loadLeaders(); };
 export const loadLeaders = async () => {
-  try { set({ leaders: (await api<{ leaderboard: Leader[] }>(`/matches/${get().matchId}/leaderboard`)).leaderboard }); } catch { if (!get().leaders) set({ leaders: [] }); }
+  const { scope, matchId } = get();
+  try {
+    const { leaderboard } = await api<{ leaderboard: Leader[] }>(`/matches/${matchId}/leaderboard?scope=${scope}`);
+    if (get().scope === scope) showLeaders(leaderboard);
+  } catch { if (!get().leaders) set({ leaders: [] }); }
 };
 export async function loadChat() {
   set({ chatState: get().chat.length ? 'ready' : 'loading' });

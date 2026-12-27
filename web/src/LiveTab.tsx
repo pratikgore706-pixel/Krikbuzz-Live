@@ -5,8 +5,9 @@ import type { Innings } from '@shared/engine';
 import { oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { go, isWide, openSheet, playFromStart, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
-import { BallMark, Crest, Icon, Logo, Photo, ballKind } from './bits';
+import { BallMark, Crest, GroundMap, Icon, Logo, Photo, ballKind } from './bits';
 import { QuickPredict } from './Predict';
+import { Spark } from './Ask';
 import { TurnCard } from './Turn';
 import { TopInsight } from './Insights';
 import { forecast, liteOf } from '@shared/sim';
@@ -20,7 +21,9 @@ export function LiveTab({ wide }: { wide: boolean }) {
   return (
     <div className="live">
       <div className="lead-in">
-        {conn === 'over' ? <LookBack /> : <>{at == null && <QuickPredict />}<Welcome /></>}
+        {conn === 'over' ? <LookBack /> : <Welcome />}
+        <LatestBall />
+        {conn !== 'over' && at == null && <QuickPredict />}
         {!wide && <WinBar />}
         {!wide && <TurnCard />}
         <TopInsight />
@@ -121,14 +124,40 @@ export function SummaryCard({ s }: { s: Summary }) {
   );
 }
 
+/** The ball everyone is talking about: what happened, in the AI's words, and where it went. */
+function LatestBall() {
+  const { balls, lang, conn } = useShown(), b = balls.at(-1);
+  if (!b || conn === 'over') return null;
+  const text = lineFor(b, lang), kind = ballKind(b), ai = b.commentary.source === 'ai';
+  return (
+    <section className={`latest ${kind}`} aria-label="The latest ball">
+      <div className="where" aria-hidden="true">{b.shot && (b.runsBat || b.wicket) ? <GroundMap key={b.seq} balls={[b]} label="" className="one" /> : <Pitch key={b.seq} b={b} />}</div>
+      <div className="what">
+        <p className="top"><BallMark key={b.seq} ball={b} enter /><b>Over {b.over - 1}.{b.ball}</b><span className={`by-ai ${ai ? 'on' : ''}`}><Spark size={16} />AI commentary</span></p>
+        <p className="told-by" key={text} lang={lang === 'hinglish' ? 'hi-Latn' : lang}>{text.split(' ').map((w, i) => <span key={i} style={{ animationDelay: `${Math.min(i, 24) * 28}ms` }}>{w} </span>)}</p>
+        <p className="how">{surname(b.bowler)} to {surname(b.striker)}<i />{b.speed} km/h<i />{b.length}{b.shot && b.runsBat > 0 ? <><i />{b.shot.distance}{'\u00a0'}m</> : null}</p>
+      </div>
+    </section>
+  );
+}
+/** A ball that was not hit anywhere: the strip, and how far up it the ball landed. */
+const LENGTHS: Record<string, number> = { yorker: 86, full: 74, flighted: 65, good: 56, back: 42, short: 28, bouncer: 20 };
+function Pitch({ b }: { b: Ball }) {
+  const y = LENGTHS[Object.keys(LENGTHS).find((k) => b.length.toLowerCase().includes(k)) ?? 'good']!;
+  return (
+    <svg viewBox="0 0 100 100" className="strip-map"><rect x="30" y="2" width="40" height="96" rx="3" className="g-pitch" /><path d="M24 10h52M24 90h52" /><path d="M44 5v7M50 5v7M56 5v7M44 88v7M50 88v7M56 88v7" className="st" />
+      <path d={`M54 8 ${48} ${y} 50 90`} className="fly" pathLength={1} /><circle cx="48" cy={y} r="5" /></svg>
+  );
+}
+
 const KEY = (b: Ball) => ['wicket', 'six', 'four'].includes(ballKind(b));
 const SHOW = { all: { name: 'All', of: () => true }, hits: { name: 'Fours and sixes', of: (b: Ball) => b.boundary != null && b.runsBat >= 4 }, outs: { name: 'Wickets', of: (b: Ball) => !!b.wicket } } as const;
 export function Feed() {
-  const { balls, lang, game } = useShown();
+  const { balls, lang, game, conn } = useShown();
   const [show, setShow] = useState<keyof typeof SHOW>('all'), key = show !== 'all';
   const [open, setOpen] = useState<number | null>(null);
   const [count, setCount] = useState(40);
-  const fit = useMemo(() => (key ? balls.filter(SHOW[show].of) : balls), [balls, show]), list = fit.slice(-count).reverse(), total = fit.length;
+  const fit = useMemo(() => (key ? balls.filter(SHOW[show].of) : balls), [balls, show]), list = fit.slice(-count).reverse().slice(show === 'all' && conn !== 'over' ? 1 : 0), total = fit.length;
   const newest = balls.at(-1)?.seq;
   /** The one fact worth having beside a six or a wicket. */
   const sub = (b: Ball) => {
@@ -143,8 +172,8 @@ export function Feed() {
           {(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{SHOW[k].name}</button>)}
         </div>
       </div>
-      {list.length > 0 && <p className="hint">Tap any ball to watch it again, change it, or go back to it.</p>}
-      {!list.length && <p className="empty">{key ? `No ${show === 'outs' ? 'wicket' : 'four or six'} yet. They will show up here.` : 'The first ball is on its way.'}</p>}
+      {list.length > 0 && <p className="hint">Tap any ball to watch it again, change it, or go back to it. <Spark size={13} /> means the AI wrote the line.</p>}
+      {!list.length && <p className="empty">{!key && balls.length ? 'Older balls will line up here.' : key ? `No ${show === 'outs' ? 'wicket' : 'four or six'} yet. They will show up here.` : 'The first ball is on its way.'}</p>}
       <p className="sr" aria-live="polite">{balls.length > 0 && KEY(balls.at(-1)!) ? lineFor(balls.at(-1)!, lang) : ''}</p>
       <ul lang={lang === 'hinglish' ? 'hi-Latn' : lang}>
         {list.map((b) => {
@@ -157,7 +186,7 @@ export function Feed() {
           );
         })}
       </ul>
-      {total > list.length && <button className="quiet" onClick={() => setCount((c) => c + 60)}>Show earlier balls</button>}
+      {total > count && <button className="quiet" onClick={() => setCount((c) => c + 60)}>Show earlier balls</button>}
     </section>
   );
 }
@@ -178,7 +207,7 @@ const Row = memo(function Row({ b, lang, open, fresh, toggle, sub }: { b: Ball; 
       <button className="line" aria-expanded={open} onClick={() => toggle(open ? null : b.seq)}>
         <span className="no">{b.over - 1}.{b.ball}</span>
         <BallMark ball={b} />
-        <span className="say">{lineFor(b, lang)}{sub && <small lang="en">{sub}</small>}</span>
+        <span className="say">{lineFor(b, lang)}{b.commentary.source === 'ai' && <Spark size={13} />}{sub && <small lang="en">{sub}</small>}</span>
         {b.wicket && <Photo name={b.wicket.player} team={b.battingTeam} size={44} />}
         <Icon name="down" size={18} />
       </button>
