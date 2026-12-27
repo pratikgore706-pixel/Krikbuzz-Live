@@ -64,11 +64,11 @@ function Window() {
   };
   return (
     <section className="ask-win" role="dialog" aria-label="Ask AI about this match" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
-      <header>
+      <div className="ask-top">
         <i className="face"><Spark size={24} /></i>
         <div><h2>Ask AI</h2><p>{back ? `As it was at over ${back.over - 1}.${back.ball}` : 'Answers counted from the balls'}</p></div>
         <button className="btn shut" onClick={close}><Icon name="close" size={18} />Close</button>
-      </header>
+      </div>
       <div className="log" ref={box} role="log" aria-label="Questions and answers" tabIndex={0}>
         <div className="ans hello"><p>Hello! Ask me anything about this match{back ? ', as it stood at the ball you went back to' : ''}. I only answer from the balls that were bowled.</p></div>
         {!qa.length && (

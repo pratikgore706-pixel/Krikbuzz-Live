@@ -6,9 +6,9 @@
 .ask-fab.on-chat { bottom: calc(182px + env(safe-area-inset-bottom)); }
 .ask-win { position: fixed; z-index: 14; inset: auto 0 0; height: min(76dvh, 680px); display: flex; flex-direction: column; background: var(--page); color: var(--ink); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 50px rgba(0, 0, 0, .45), 0 0 0 1px var(--line); overflow: hidden; animation: rise .32s cubic-bezier(.2, .9, .2, 1); }
 @keyframes rise { from { transform: translateY(60%); opacity: 0; } }
-.ask-win > header { display: flex; align-items: center; gap: 11px; padding: 11px 8px 11px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ask-win > .ask-top { display: flex; align-items: center; gap: 11px; padding: 11px 8px 11px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .face { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #ffc23d; color: #2b1a00; }
-.ask-win header div { flex: 1; min-width: 0; line-height: 1.2; } .ask-win header h2 { font-size: 20px; } .ask-win header p { font-size: 14px; color: var(--ink2); margin-top: 2px; } .btn.shut { font-size: 15px; }
+.ask-win .ask-top div { flex: 1; min-width: 0; line-height: 1.2; } .ask-win .ask-top h2 { font-size: 20px; } .ask-win .ask-top p { font-size: 14px; color: var(--ink2); margin-top: 2px; } .btn.shut { font-size: 15px; }
 .ask-win .log { padding: 14px 14px 10px; } .ask-win .log > :first-child { margin-top: 0; } .ask-win .composer { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
 .ask-win .starters { margin-top: 12px; } .ask-win .starters .hot button { min-height: 60px; box-shadow: inset 0 0 0 2px #ffc23d; } .ask-win .starters .hot small { display: block; font-weight: 480; font-size: 14px; }
 .ans.hello { margin-top: 0; }
