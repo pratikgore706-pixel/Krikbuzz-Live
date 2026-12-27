@@ -51,7 +51,7 @@ function Points({ games }: { games: Old[] }) {
             </tr>
           ))}</tbody>
         </table>
-        <small>From the {games.length} finished match{games.length === 1 ? '' : 'es'} kept here. 2 points for a win. The newest result is on the right.</small>
+        <small>From the {games.length} finished match{games.length === 1 ? '' : 'es'} kept here. 2 points for a win, 1 for a tie. The newest result is on the right.</small>
       </div>
     </section>
   );

@@ -12,17 +12,17 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 *The front page is one ball in very slow motion, and your scroll is the clock. The lights come on, it bounces, it is hit, and it comes straight through your screen. Then time stops. Scroll up and the glass puts itself back together. The speed is that of the newest real ball, and the boards show the real score.*
 
-![The match screen: a 3D ground, under it the score with both batters and the bowler as on a scorecard, this over and the win chance, and beside it the latest ball, a prediction and the commentary](docs/img/match.jpg)
+![The match screen: a 3D ground, under it the score with the 3D batter on one side and the bowler on the other, their figures and the win chance, and beside it the latest ball, a prediction and the commentary](docs/img/match.jpg)
 
 ![Batting yourself: the camera is behind the batter and a thin yellow ring closes on the spot where the ball arrives](docs/img/bat.jpg)
 
 *Your turn. The same six balls the real batter just faced, on the same ground. The live score keeps going underneath.*
 
-![The match rewound to over 7.5: a bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 17.1: a bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
 *The match rewound 8 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
-![The matches page: a search box, the live match, the finished ones with both scores and the result, and the next one](docs/img/matches.jpg)
+![The matches page: a search box, the live match, the finished ones with both scores and the result, and beside them the points table and the fans who are best at calling overs](docs/img/matches.jpg)
 
 *Every finished match stays for about a day, and opens again ball by ball.*
 
@@ -30,13 +30,13 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ## Try it in two minutes
 
-1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**. The first time, a short guide opens by itself and shows you around while the match goes on. **Skip** closes it, and **Guide** at the top opens it again.
+1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**. The first time, a short guide opens by itself and shows you around while the match goes on. **Not now** closes it, and **Guide** at the top opens it again.
 2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
-3. Press **More** on the ground, then **Bat this over yourself**, and tap when the ring closes on the ball.
+3. Press **You bat** on the ground, and tap when the ring closes on the ball.
 4. Open **Predict**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
 5. Press **Live** at the top of the ground to see the delay and that no ball is missing. There, press **Cut my network**, wait a few balls, and come back. Every ball you missed is there, in order, with the story.
 6. Press **Ask AI**, say hello, then type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
-7. Press **Matches** at the top, search for a team, and open a finished match. **Play from the first ball** hides the result until you get there.
+7. Press **Matches** at the top to see the points table, search for a team, and open a finished match. **Play from the first ball** hides the result until you get there, and **Live** at the top brings you back.
 
 ## Test results
 
@@ -54,8 +54,8 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 306 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 54 tests pass: the loading screen, the guided tour, finding a match, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 311 tests pass |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 57 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | First visit on a slow phone network (1.6 Mbit/s), measured before and after | Something to look at after 0.2 seconds instead of 1.2. The live score after 1.5 seconds, as before |
@@ -89,14 +89,14 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 | While it loads | The name, one line about the app and a thin line that fills as each part really arrives. Then every part of the page shows its own grey shape until it is ready, so nothing jumps. |
 | The latest ball | What happened, where it went and what the AI says about it, on one card. A small spark marks lines the AI wrote. |
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. The big screens in the stands show the real score. |
-| The score | Both batters and the bowler with their figures, this over ball by ball, and the win chance, all under the ground. Press a name to see that player's shots. On a computer, drag the line beside it to give either side more room. |
+| The score | The batter and bowler of the moment stand beside it in 3D, in their team's colours. Under them are both batters and the last two bowlers with their figures, and a tug of war for who is likely to win. Press a name to see that player's shots. On a computer, drag the line beside it to give either side more room. |
 | Bat an over yourself | Face the six balls that were just bowled, slowed a little for a thumb. Tap when the ring closes. Your runs against the real ones. |
 | Predict and beat the computer | Six dots count the balls left before your pick locks, and your points arrive on whatever screen you are on. Your call for this over is tracked ball by ball with its chance of coming true. The computer makes its own pick, from the overs so far, and you see who is ahead. |
-| Cheer | Under **More** on the ground. One tap, and hands go up in the stands on everyone's screen. |
+| Cheer | The yellow button on the ground. One tap, and hands go up in the stands on everyone's screen. |
 | Is it really live? | Tap **Live** for the delay measured on your screen, balls received, balls missing, and a button that cuts your own network. |
 | Dark and light | Dark for everyone at first. The **Dark** switch in the top bar changes the app and the stadium together, and nothing else does. |
 | Rewind the match | Drag back to any ball. The score, scorecard, insights and win chance go back with you, and **Ask AI** answers as of that ball. |
-| Matches | One page with the live match, the recent ones and a search by team or ground, one press from anywhere. Finished matches stay for about a day: play one back from its first ball, read its scorecard or ask about it. |
+| Matches | One page with the live match, the recent ones and a search by team or ground, one press from anywhere. A **Live / Matches** switch at the top moves between them. The points table, with net run rate, is worked out from the finished matches. They stay for about a day: play one back from its first ball, read its scorecard or ask about it. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Tap **Live** and press **Cut my network** to try it. |
 | AI with proof | Ask who is top scorer, or which team batted better in the powerplay. Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
 | Insights | What is worth noticing right now, each with the balls behind it and a question to ask next. Switch to **I'm new to it** for plain explanations. |

@@ -43,6 +43,8 @@
 }
 @media (min-width: 960px) and (max-width: 1159px) { .match { --strip: 90px; } .match.big { grid-template-columns: minmax(0, 1fr) 1px var(--panel, 38vw); } .rail, .match .ask-fab, .match .ask-fab.on-chat { right: 6px; width: 78px; } .rail button { font-size: 12px; } .big .stage-tools { right: 10px !important; transform: none !important; } }
 .latest .top b { white-space: nowrap; }
+/* While rewinding there is a slider under the ground, and the names below it still show whole. */
+@media (min-width: 960px) { .big.past .arena { flex-basis: clamp(160px, 100vh - 676px, 380px) !important; } .big.past .stage { min-height: 0; } }
 /* A small laptop: narrower players and tighter rows, so names stay whole and everything fits without scrolling. */
 @container watch (min-width: 700px) and (max-width: 800px) { .duel.bat { padding-left: 122px; } .duel.bowl { padding-right: 124px; } .star { width: 164px; } .star.bowl { right: -37px; } .duel strong { font-size: 18px; } }
 @media (min-width: 960px) and (max-height: 760px) { .scoreboard:not(.chase) .other { display: none; } .watch .win { padding-block: 7px 9px; } }
