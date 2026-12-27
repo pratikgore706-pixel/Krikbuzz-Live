@@ -4,6 +4,8 @@
 
 **Live:** https://app-production-798b4d07.up.railway.app
 
+**Documentation:** [read the project document](https://drive.google.com/file/d/1T-Vu89pGO7yVmzlOGVpHPECxu840aGx4/view?usp=sharing)
+
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
 ![The front page, scrolled from top to bottom: a wet leather ball in the dark, floodlights, a bounce, a bat, and then the ball comes through the screen and the broken glass stops in the air beside the live score](docs/img/front.webp)
