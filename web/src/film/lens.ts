@@ -25,7 +25,7 @@ void main(){ vec3 s = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x
 vec3 aces(vec3 v){ v = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * v; vec3 a = v * (v + .0245786) - .000090537, b = v * (.983729 * v + .432951) + .238081; return clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * (a / b), 0., 1.); }
 void main(){ vec2 uv = vUv, asp = vec2(uSize.x / uSize.y, 1.), d = (uv - uFrom) * asp; float r = length(d);
   // The knock of bat on ball runs outwards as a ring that bends the picture.
-  if (uShock > 0. && uShock < 1.4) { float k = r - uShock; uv -= normalize(d + 1e-5) / asp * exp(-k * k * 260.) * .035 * (1. - uShock / 1.4); }
+  if (uShock > 0. && uShock < 1.4) { float k = r - uShock; uv -= normalize(d + 1e-5) / asp * exp(-k * k * 300.) * .02 * (1. - uShock / 1.4); }
   vec2 c = uv - .5; float off = dot(c, c); vec3 s = vec3(0.);
   if (uRush > .002) { float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); for (int i = 0; i < 10; i++) { vec2 q = uv - (uv - uFrom) * uRush * (float(i) + j) / 10.; s += vec3(texture2D(uPic, q + c * off * .008).r, texture2D(uPic, q).g, texture2D(uPic, q - c * off * .008).b); } s *= .1; }
   else s = vec3(texture2D(uPic, uv + c * off * .007).r, texture2D(uPic, uv).g, texture2D(uPic, uv - c * off * .007).b);

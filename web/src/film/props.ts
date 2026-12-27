@@ -24,7 +24,11 @@ export class Clay {
 ${LIT}${SHADOW}
 vec2 r2(vec2 p){ return vec2(hash1(p), hash1(p + 17.3)); }
 float cracks(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float d = length(g + r2(i + g) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }
-float land(vec2 p){ float big = fbm(vec3(p * .09, 1.)), c = cracks(p * .1 + big * 1.4), open = smoothstep(.5, .62, big + .12); return big * 1.1 + noise3(vec3(p * 1.1, 4.)) * .16 + noise3(vec3(p * 4.7, 9.)) * .075 + noise3(vec3(p * 15., 2.)) * .03 - (1. - smoothstep(.0, .1, c)) * .32 * open - exp(-dot(p - uMark.xy, p - uMark.xy) * 1.4) * .5 * uMark.z; }
+float land(vec2 p){ float big = fbm(vec3(p * .09, 1.)), c = cracks(p * .1 + big * 1.4), open = smoothstep(.5, .62, big + .12); return big * 1.1 + noise3(vec3(p * 1.1, 4.)) * .16 + noise3(vec3(p * 4.7, 9.)) * .075
+#ifndef LITE
+  + noise3(vec3(p * 15., 2.)) * .03
+#endif
+  - (1. - smoothstep(.0, .1, c)) * .32 * open - exp(-dot(p - uMark.xy, p - uMark.xy) * 1.4) * .5 * uMark.z; }
 void main(){
   vec2 p = vP.xz + vec2(0., uTravel); float far = length(vP - cameraPosition), e = .02 + far * .0016, h = land(p);
   vec3 N = normalize(vec3(h - land(p + vec2(e, 0.)), e * 1.5, h - land(p + vec2(0., e)))), V = normalize(cameraPosition - vP);

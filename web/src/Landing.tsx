@@ -24,6 +24,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The moments kept as pictures, for the first look and for slow phones. */
 export const SHOTS = [0, 0.1, 0.2, 0.3, 0.39, 0.45, 0.535, 0.58, 0.68, 0.75, 0.806, 0.83, 1];
 const still = (i: number, tall: boolean) => `/film/${tall ? 'tall' : 'wide'}-${String(i).padStart(2, '0')}.webp`;
+/** How far the film is for a share of the page scrolled. It hurries through the air and takes its time over the breaking glass. */
+const PACE = [[0, 0], [0.1, 0.11], [0.3, 0.34], [0.5, 0.56], [0.6, 0.72], [0.67, 0.787], [0.8, 0.835], [0.9, 0.9], [1, 1]] as const;
+const reel = (x: number) => { const i = Math.max(1, PACE.findIndex((p) => p[0] >= x)), [a, b] = [PACE[i - 1]!, PACE[i]!]; return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]); };
 const part = (u: number, a: number, b: number) => Math.min(1, Math.max(0, (u - a) / (b - a)));
 
 export function Landing({ go }: { go: (p: string) => void }) {
@@ -54,7 +57,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
     void (async () => {
       try {
         const [{ Ground }, { Film }] = await Promise.all([import('./scene'), import('./film/film')]);
-        await Promise.all(['790 46px', '800 46px'].map((f) => document.fonts?.load(`${f} 'Anek Latin Variable'`))).catch(() => {});
+        await Promise.all(['790 expanded 46px', '790 46px', '640 46px', '800 46px'].map((f) => document.fonts?.load(`${f} 'Anek Latin Variable'`))).catch(() => {});
         if (dead || !canvas.current) return;
         const g = new Ground(canvas.current), f = new Film(g, matchMedia('(max-width: 899px)').matches);
         g.still = f.still = !moving;
@@ -105,7 +108,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
     const see = () => {
       raf = 0;
       if (!tale.current) return;
-      const room = tale.current.offsetHeight - innerHeight, u = !moving || room < 10 ? 1 : Math.min(1, Math.max(0, scrollY / room));
+      const room = tale.current.offsetHeight - innerHeight, u = !moving || room < 10 ? 1 : reel(Math.min(1, Math.max(0, scrollY / room)));
       setTall(innerWidth / innerHeight < 1.05);
       if (film.current) { film.current.want = u; if (first) film.current.u = u; film.current.onFrame = words; }
       if (!film.current || mode !== 'film') words(u);

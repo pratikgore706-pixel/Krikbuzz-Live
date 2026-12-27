@@ -17,7 +17,11 @@ float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * 
 float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+#ifdef LITE
+float fbm(vec3 p){ return noise3(p) * .64 + noise3(p * 2.7 + 7.) * .36; }
+#else
 float fbm(vec3 p){ return noise3(p) * .5 + noise3(p * 2.03 + 7.) * .27 + noise3(p * 4.1 + 3.) * .15 + noise3(p * 8.3) * .08; }
+#endif
 
 // A bank of lamps as seen in a shiny surface: a panel of small round lights.
 float bank(vec3 R, vec3 L, float blur, vec2 size){

@@ -44,7 +44,7 @@ class Word {
   }
   /** `under` is a small line below the word, for the one word that comes from the live match. */
   write(text: string, under = '', small = 58) {
-    const c = this.pic, font = "790 400px 'Anek Latin Variable', sans-serif", x = c.getContext('2d')!;
+    const c = this.pic, font = "790 expanded 400px 'Anek Latin Variable', sans-serif", x = c.getContext('2d')!;
     const set = () => { x.font = font; (x as any).fontStretch = 'expanded'; (x as any).letterSpacing = '-18px'; };
     set();
     const w = Math.ceil(x.measureText(text).width) + 40;
@@ -120,7 +120,8 @@ export class Film implements Director {
     this.words.forEach((w, i) => { w.write(['Lights.', 'Flat out.', 'Timed.', 'Gone.'][i]!); this.near.add(w.mesh); });
   }
   /** The second word is how fast the newest real ball came down. */
-  speed(text: string) { this.words[1].write(text, 'the newest ball in the live match', this.tall ? 84 : 58); }
+  speed(text: string) { this.next = text; }
+  private next = '';
   private begin(r: THREE.WebGLRenderer) {
     this.ready = true;
     this.ball = new CricketBall(r, this.lite);
@@ -130,6 +131,8 @@ export class Film implements Director {
     this.front.add(this.glass.root);
     this.ground.setLight(1, true);
     this.ground.clearField();
+    // Phones work out fewer layers of fine detail, which nobody sees at that size.
+    if (this.lite) this.near.traverse((o) => { const m = (o as THREE.Mesh).material; if (m instanceof THREE.ShaderMaterial) m.defines = { ...m.defines, LITE: '' }; });
     // Draw everything once, very small, so nothing has to be prepared in the middle of a scroll.
     const tiny = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType });
     this.near.traverse((o) => { o.visible = true; });
@@ -216,6 +219,8 @@ export class Film implements Director {
     if (q > 0) this.bat.root.position.add(V(q * q * 9, -rise * 0.3 - q * q * 34, -q * 46));
     this.bat.root.rotation.set(-turn, 0.12 - Math.max(0, -q) * 0.3, -0.12);
 
+    // It never changes while someone is reading it.
+    if (this.next && (u < 0.3 || u > 0.48)) { this.words[1].write(this.next, 'the newest ball in the live match', this.tall ? 84 : 58); this.next = ''; }
     const gap = this.squash.position.distanceTo(this.cam.position), T = this.tall;
     this.words[0].place(u, this.cam, gap + 1.6, 0, T ? 0.5 : 0.42, T ? 0.9 : 0.62);
     this.words[1].place(u, this.cam, gap + 1.7, T ? 0 : 0.14, T ? 0.44 : 0.4, T ? 0.94 : 0.74);
