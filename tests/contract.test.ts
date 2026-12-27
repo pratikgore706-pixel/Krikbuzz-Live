@@ -443,7 +443,11 @@ describe('finished matches', () => {
     expect(Math.abs(g.at - new Date(balls.at(-1).ts).getTime())).toBeLessThan(2000);
     let now: any;
     await until(async () => { now = (await call('/api/matches')).body.matches[0]; return now.score.legalBalls > 0; });
-    expect(now.scores.at(-1)).toMatchObject({ team: now.battingTeam, runs: now.score.runs, wickets: now.score.wickets });
+    // Asked again and again, also while a ball is on its way: the two scores in one answer always agree.
+    for (let i = 0; i < 60; i++) {
+      now = (await call('/api/matches')).body.matches[0];
+      if (now.score) expect(now.scores.at(-1)).toMatchObject({ team: now.battingTeam, runs: now.score.runs, wickets: now.score.wickets });
+    }
     // The list of matches stays as it was.
     expect((await call('/api/matches')).body.matches.map((m: any) => m.id)).not.toContain(g.id);
   }, 60_000);

@@ -147,8 +147,10 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     return {
       id: m.id, title: m.row.title, status: m.row.status, lastSeq: m.lastSeq, game: m.row.game, viewers: hub.viewers(m.id),
       teams: g?.meta.teams ?? null, venue: g?.meta.venue ?? null, innings: last?.innings ?? 1, over: last?.over ?? 0,
-      battingTeam: last?.battingTeam ?? null, score: last?.score ?? null, winChance: last?.winChance ?? null, result: g?.result ?? null,
-      scores: g?.innings.filter((i) => i.overs.length).map((i) => ({ team: i.batting, runs: i.runs, wickets: i.wickets, overs: oversText(i.legal) })) ?? [],
+      battingTeam: last?.battingTeam ?? null, score: last?.score ?? null, winChance: last?.winChance ?? null, result: last?.ends.game ? g?.result ?? null : null,
+      // A ball being bowled is counted before it is stored. Until then, the last stored ball speaks for its innings.
+      scores: last ? g?.innings.slice(0, last.innings).map((i) => (i.no === last.innings ? { team: last.battingTeam, runs: last.score.runs, wickets: last.score.wickets, overs: last.score.overs }
+        : { team: i.batting, runs: i.runs, wickets: i.wickets, overs: oversText(i.legal) })) ?? [] : [],
     };
   };
 
