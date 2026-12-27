@@ -29,7 +29,7 @@ function computerSaid(innings: 1 | 2, over: number): Bucket | null {
   if (!picks.get(k)) picks.set(k, computerPick(meta, balls, innings, over));
   return picks.get(k)!;
 }
-const say = (b: Bucket) => b.replace('-', '–');
+const say = (b: Bucket) => b.replace('-', '\u2060–\u2060'); // the joiners keep "6–10" on one line
 
 /** The over that can be called now, what this fan called, and what everyone else did. */
 function useCall() {

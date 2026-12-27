@@ -6,19 +6,19 @@
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
-![The front page at night: a child bats in a narrow lane strung with lamps, with the floodlit stadium at the end of it](docs/img/front.jpg)
+![The front page at night: a cricket ball with eyes bounces beside a child batting in a narrow lane strung with lamps, with the floodlit stadium at the end of it](docs/img/front.jpg)
 
-![Four stops of the front page: the ball flies over the rooftops, the bowler holds it, its light goes out to the city, and it lands on a phone](docs/img/story.jpg)
+![Four stops of the front page: a ball with eyes flies over the rooftops on fire, a real six fills the screen, the ball hangs over the stadium with fireworks, and it lands on a phone](docs/img/story.jpg)
 
 *The front page is one story, told by a ball with eyes. Scroll, and a child hits it out of a narrow lane, you fly beside it into the stadium, it goes for six, and it lands on your phone. The six is a real ball of the match, and the phone shows its real score.*
 
-![The match screen: a 3D ground, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
+![The match screen: who is playing whom across the top, a 3D ground with a floating pill of sections on its left, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
 
 ![Batting yourself: the camera is behind the batter and a yellow ring closes on the ball](docs/img/bat.jpg)
 
 *Your turn. The same six balls the real batter just faced, on the same ground. The live score keeps going underneath.*
 
-![The match rewound to over 14.3: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 7.6: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
 *The match rewound 77 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
