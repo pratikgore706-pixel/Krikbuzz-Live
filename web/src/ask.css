@@ -14,8 +14,7 @@
 .behind { display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); width: 100%; } .behind > span { display: flex; flex-wrap: wrap; gap: 4px; } .behind .mark { width: 27px; height: 27px; font-size: 14px; } .behind .mark.six { width: 30px; margin: 0 -1px; font-size: 15px; } .behind .mark.extra { font-size: 11px; } .behind .mark.dot i { width: 6px; height: 6px; } .ans .behind small { margin: 0; } .behind u { font-weight: 640; text-underline-offset: 3px; }
 .more-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; } .more-ideas button { min-height: 38px; padding: 0 13px; border-radius: 19px; font-size: 15px; font-weight: 580; box-shadow: inset 0 0 0 1.5px var(--line); } .more-ideas button:hover { background: var(--surface); }
 @media (min-width: 960px) {
-  .ask-fab { right: 24px; bottom: 24px; height: 50px; font-size: 17px; padding: 0 19px 0 13px; } .ask-fab.on-chat { bottom: 122px; }
-  .ask-win { inset: auto 20px 20px auto; width: 408px; height: min(660px, calc(100dvh - 92px)); border-radius: 26px; }
+  .ask-win { inset: auto 124px 16px auto; width: 408px; height: min(660px, calc(100dvh - 92px)); border-radius: 26px; }
 }
 
 /* ---------- the dark theme switch ---------- */

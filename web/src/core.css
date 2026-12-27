@@ -8,7 +8,7 @@
 @container watch (min-width: 700px) and (max-width: 1000px) { .duel em { display: none; } .duel.bat { padding-right: 8px; } .duel span b { font-size: 31px; } }
 @container watch (min-width: 700px) { .figures { justify-self: stretch; margin: 9px 0 0; } .figures div:first-child { padding-left: 12px; } }
 @media (max-width: 959px) { .tab-live .scoreboard:not(.chase) .state { display: none; } .tab-live .scoreboard:not(.chase) .figures { grid-column: auto; margin: 0; } .scoreboard:not(.chase) .figures div:nth-child(3) { display: none; } .scoreboard:not(.chase) .figures { grid-auto-columns: auto; justify-content: start; } .scoreboard:not(.chase) .figures div { padding: 0 9px; } .scoreboard:not(.chase) .figures div:first-child { padding-left: 0; } .chase .figures { margin-top: 9px; } }
-@media (max-width: 959px) { .welcome { padding: 2px 2px 2px 16px; border-radius: 15px; } .welcome span { display: none; } }
+
 @media (max-width: 959px) { .match:not(.tab-live) .figures { display: none; } .match:not(.tab-live) .scoreboard .state .need { display: block; } }
 /* A new number rolls in, like a scoreboard being changed by hand. */
 .runs .tick { transform-origin: 50% 0; animation: flip .32s cubic-bezier(.3, 1.4, .5, 1); } @keyframes flip { from { transform: translateY(-14%) scaleY(.72); } }
@@ -64,9 +64,12 @@
 .slow { position: relative; overflow: hidden; border-radius: 13px; background: var(--surface); padding: 10px 14px; font-size: 15px; } .slow span { position: relative; } .slow > i { position: absolute; inset: 0; background: #ffc23d; opacity: .3; transform-origin: left; animation: empty linear both; } @keyframes empty { to { transform: scaleX(0); } }
 .talk .quick { margin-right: 100px; padding-right: 22px; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
 .left { min-height: 20px; display: flex; align-items: center; gap: 9px; color: var(--ink2); font-size: 14px; padding-left: 4px; } .left span { display: flex; gap: 4px; } .left i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); } .left .on { background: #ffc23d; }
-@container panel (min-width: 700px) { .predict-tab > .col { display: grid; gap: 22px; align-content: start; min-width: 0; } .predict-tab .leaders { grid-row: 1; } }
+@container panel (min-width: 860px) { .predict-tab > .col { display: grid; gap: 22px; align-content: start; min-width: 0; } .predict-tab .leaders { grid-row: 2; } }
 
 .duel em { font-style: normal; white-space: nowrap; } @media (max-width: 959px) { .duel .mate em, .duel small em { display: none; } }
+
+/* One colour for the main thing to do, from the front page to the last sheet. */
+[data-theme='night'] .primary { background: #ffc23d; color: #17130a; } [data-theme='night'] .btn.login { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink2); }
 
 /* ---------- the way to the table ---------- */
 .rank-line { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; text-align: left; font-size: 15px; } .rank-line svg:first-child { color: #ffc23d; } [data-theme='day'] .rank-line svg:first-child { color: #a86700; } .rank-line span { flex: 1; min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rank-line b { font-weight: 660; } .rank-line:hover b { text-decoration: underline; text-underline-offset: 3px; }
@@ -79,4 +82,4 @@
   .ask-fab:not(.on-chat) { flex-direction: column; justify-content: center; gap: 0; width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; bottom: calc(92px + env(safe-area-inset-bottom)); right: 10px; } .ask-fab:not(.on-chat) svg { width: 24px; height: 24px; }
   .match:not(.tab-chat) .panel > main { padding-bottom: 150px; }
 }
-@container panel (min-width: 700px) { .rank-line.here { grid-column: 1 / -1; } }
+@container panel (min-width: 860px) { .rank-line.here { grid-column: 1 / -1; } }

@@ -3,7 +3,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import type { Ball } from '@shared/types';
 import { useFace } from './Player';
-import { useStore } from './store';
+import { useStore, type Prediction } from './store';
 
 const PATHS: Record<string, ReactNode> = {
   sound: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></>,
@@ -43,6 +43,9 @@ const PATHS: Record<string, ReactNode> = {
   text: <path d="M4 18 9 6l5 12M5.7 14h6.600M15 18l2.8-7 2.7 7M16 15.700h3.7" />,
   bat: <><path d="m13.200 4.800 6 6-8.200 8.200a2.200 2.200 0 0 1-3.100 0l-2.900-2.900a2.200 2.200 0 0 1 0-3.100zM16.200 7.800l4-4" /><circle cx="5.500" cy="6" r="1.900" /></>,
   robot: <><rect x="4.5" y="8.500" width="15" height="11" rx="3" /><path d="M12 8.500V5M2.500 12.500v3M21.500 12.500v3M9.500 16.500h5" /><circle cx="12" cy="4" r="1" /><path d="M9 12.600v.1M15 12.600v.1" strokeWidth="2.600" /></>,
+  tick: <path d="m5 12.500 4.500 4.500L19 7.500" />,
+  touch: <path d="M9 11.500V5.800a1.700 1.700 0 0 1 3.400 0v5l4.400.9a2.400 2.400 0 0 1 1.900 2.700l-.7 5.100H10.500L6.200 14.700a1.500 1.500 0 0 1 2.300-1.900zM5.500 7.500a5.300 5.300 0 0 1 10.300 0" />,
+  route: <><circle cx="6" cy="18.500" r="2" /><circle cx="18" cy="5.500" r="2" /><path d="M8 18.500h7.500a3.200 3.200 0 0 0 0-6.500h-7a3.200 3.200 0 0 1 0-6.500H16" /></>,
   clap: <><path d="M8.500 13.500 5.300 10.300a1.500 1.500 0 0 1 2.100-2.100l3 3-4-4a1.500 1.500 0 0 1 2.100-2.100l4 4-2.500-2.500a1.500 1.500 0 0 1 2.100-2.100l5.200 5.200c2.200 2.200 2.200 5.700 0 7.900s-5.700 2.200-7.900 0z" /><path d="M16.500 3.500 17 5M20 5.500l-1.400 1M21 9.500h-1.600" /></>,
   lock: <><rect x="5" y="10.500" width="14" height="9.500" rx="2.500" /><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14v2.500" /></>,
   shield: <><path d="M12 3.500 19 6v5.500c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6z" /><path d="m9 12 2.200 2.200L15.200 10" /></>,
@@ -169,3 +172,20 @@ export const hue = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCode
 export const Avatar = ({ id, name, size = 38 }: { id: string; name: string; size?: number }) => (
   <i className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.46, background: `oklch(0.5 0.15 ${hue(id)})` }}>{[...name.trim()][0]?.toUpperCase()}</i>
 );
+
+/** Marks every line the AI wrote. */
+export const Spark = ({ size = 26 }: { size?: number }) => (
+  <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="spark"><path d="M14 4.500c1 6.800 3.700 9.500 10.500 10.500C17.700 16 15 18.700 14 25.500 13 18.700 10.300 16 3.500 15 10.300 14 13 11.300 14 4.500z" /><path d="M24.500 19.500c.45 3 1.600 4.200 4.500 4.500-2.900.4-4.050 1.600-4.500 4.500-.45-2.900-1.600-4.100-4.500-4.500 2.900-.3 4.050-1.500 4.500-4.500z" /></svg>
+);
+
+/** The balls behind a number. */
+export const ballsOf = (balls: Ball[], seqs: number[]) => { const s = new Set(seqs); return balls.filter((b) => s.has(b.seq)); };
+
+export function Picks({ list }: { list: Prediction[] }) {
+  return (
+    <ul className="picks">{list.map((p) => (
+      <li key={p.id}><span>Over {p.over}, innings {p.innings}<small>You said {p.bucket.replace('-', ' to ').replace('11+', '11 or more')} runs</small></span>
+        <span className={`pt p${p.points ?? ''}`}>{p.points != null ? <><b>+{p.points}</b><small>{p.overRuns} runs came</small></> : p.void ? <>Not bowled<small>The innings ended first</small></> : 'Waiting'}</span></li>
+    ))}</ul>
+  );
+}

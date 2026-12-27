@@ -1,29 +1,28 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { TEAMS } from '@shared/teams';
 import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
 import { Bout, MiniScore, Scoreboard, Stage } from './Stage';
-import { InsightsTab } from './Insights';
+import { CardTab, ChatTab, InsightsTab, Sheets, Tour, fetchRest } from './lazy';
 import { LiveTab, WinBar } from './LiveTab';
 import { Header } from './Header';
 import { RewindBar } from './Rewind';
-import { Tour } from './Tour';
-import { share } from './Menu';
-import { CardTab } from './Scorecard';
+import { share } from './share';
 import { PredictTab, VerdictCard } from './Predict';
-import { ChatTab } from './Talk';
 import { AskAi } from './Ask';
-import { Sheets } from './Sheets';
+import { Invite } from './Invite';
+import { SheetSkeleton, TabSkeleton } from './skeleton';
+import { ready } from './boot';
 import { Icon, Toast } from './bits';
 import { ballSound } from './sound';
 import { hush, speak } from './voice';
 
 const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }];
 
-export function MatchPage({ id }: { id: string }) {
-  const { status, error, tab, game, sound, voice, user, unread, big, text, at } = useStore();
+export default function MatchPage({ id }: { id: string }) {
+  const { status, error, tab, tour, sheet, catchUp, game, sound, voice, user, unread, big, text, at } = useStore();
   const [wide, setWide] = useState(wideQuery.matches);
   useEffect(() => { const f = () => { setWide(wideQuery.matches); set({ big: opensBig() }); }; wideQuery.addEventListener('change', f); return () => wideQuery.removeEventListener('change', f); }, []);
 
@@ -31,7 +30,7 @@ export function MatchPage({ id }: { id: string }) {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
     if (get().matchId !== id) set({ status: 'loading', error: null, balls: [], game: null, meta: null });
-    set({ matchId: id, tab: TABS.find((t) => `#${t.id}` === location.hash)?.id ?? 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, verdict: null, tour: null, at: null, turn: null, big: opensBig() });
+    set({ matchId: id, tab: TABS.find((t) => `#${t.id}` === location.hash)?.id ?? 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, verdict: null, tour: location.hash === '#tour' ? 0 : null, at: null, turn: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       if (isPast(id)) return;
@@ -41,6 +40,9 @@ export function MatchPage({ id }: { id: string }) {
     });
     return () => { dead = true; stop?.(); hush(); };
   }, [id]);
+
+  // The loading screen has done its work: from here on, each part shows its own shape until it is ready.
+  useEffect(() => { ready(); fetchRest(); }, []);
 
   useEffect(() => onBall((b) => {
     // Someone back in over 7 should not hear over 15.
@@ -53,7 +55,7 @@ export function MatchPage({ id }: { id: string }) {
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
   const tabs = TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat'));
-  // A floating pill: down the left side of the ground on a computer, under the thumb on a phone.
+  // A floating pill in a strip of its own: down the right edge on a computer, under the thumb on a phone. It never lies over the match.
   const sections = (
     <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
       <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
@@ -61,7 +63,7 @@ export function MatchPage({ id }: { id: string }) {
       </button>
     ))}</nav>
   );
-  const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : <ChatTab />;
+  const body = status === 'loading' ? <TabSkeleton tab={tab} /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : <ChatTab />;
 
   return (
     <div className={`match tab-${tab} ${big ? 'big' : ''} ${at != null ? 'past' : ''} ${text === 'large' ? 'large' : ''}`}>
@@ -83,19 +85,19 @@ export function MatchPage({ id }: { id: string }) {
           {user?.role === 'admin' ? <button className="primary" onClick={() => openSheet({ kind: 'director' })}>Match control</button> : <button className="primary" onClick={() => go('/m/demo')}>Watch the demo match meanwhile</button>}</main>
       ) : (
         <>
-          <section className="watch" aria-label="The match now"><Bout /><div className="arena"><Stage />{wide && sections}</div>{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
+          <section className="watch" aria-label="The match now"><Bout /><div className="arena"><Stage /></div>{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
           <div className="panel">
-            <main id="content" tabIndex={-1} key={tab}>{body}</main>
+            <main id="content" tabIndex={-1} key={tab}><Suspense fallback={<TabSkeleton tab={tab} />}>{body}</Suspense></main>
           </div>
-          {!wide && sections}
+          {sections}
         </>
       )}
       {status === 'ready' && <AskAi />}
       <VerdictCard />
       <Toast />
-      <Sheets />
-      {status === 'ready' && <Tour />}
+      {(sheet || catchUp) && <Suspense fallback={sheet && <SheetSkeleton />}><Sheets /></Suspense>}
+      {status === 'ready' && <Invite />}
+      {status === 'ready' && tour != null && <Suspense fallback={null}><Tour /></Suspense>}
     </div>
   );
 }
-const Loading = () => <div className="skel page" role="status" aria-label="Loading the match"><i /><i /><i /><i /><i /></div>;

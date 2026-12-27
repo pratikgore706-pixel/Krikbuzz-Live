@@ -4,16 +4,71 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Krikbuzz Live</title>
-    <meta name="description" content="Live cricket you can watch, question and replay. Every ball in 3D, in your language." />
-    <meta name="theme-color" content="#1a1a1a" />
+    <meta name="description" content="A real-time cricket match centre. Watch every ball in 3D, predict the next over, chat with fans and ask the match anything." />
+    <meta name="theme-color" content="#050506" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Krikbuzz Live" />
+    <meta property="og:title" content="Krikbuzz Live. Too live for your screen." />
+    <meta property="og:description" content="Watch every ball in 3D, predict the next over, chat with fans and ask the match anything. Free, no account needed." />
+    <meta property="og:image" content="https://app-production-798b4d07.up.railway.app/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>try { if (localStorage.getItem('kb.theme') === 'day') document.documentElement.dataset.theme = 'day'; } catch {}</script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <!-- The loading screen is written into the page itself, so it is there before the app, its styles or its font have arrived.
+         Its words use the font the phone already has: fetching ours this early would hold up the app itself. The name is a drawing. -->
+    <style>
+      @property --hole { syntax: '<length>'; inherits: true; initial-value: 0px; }
+      #splash { --p: .06; position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; padding: 24px 24px 9vh; color: #fff; text-align: center; font: 500 17px/1.4 system-ui, sans-serif; background: radial-gradient(circle at 50% 42%, #1b1b1e, #050506 62%); -webkit-font-smoothing: antialiased; }
+      #splash .ball { width: clamp(92px, 17vmin, 132px); overflow: visible; animation: splash-drop .95s cubic-bezier(.45, 0, .85, .5) infinite alternate; }
+      #splash .shade { width: clamp(70px, 12vmin, 100px); height: 9px; margin: 12px 0 34px; border-radius: 50%; background: #000; animation: splash-shade .95s cubic-bezier(.45, 0, .85, .5) infinite alternate; }
+      #splash .name { width: clamp(236px, 52vmin, 380px); display: block; }
+      #splash p { margin: 16px 0 0; max-width: 21em; color: #c9c9cf; text-wrap: balance; }
+      /* Progress is a seam being stitched. It moves only when something has really arrived. */
+      #splash .seam { position: relative; width: clamp(200px, 44vmin, 320px); height: 14px; margin-top: 30px; transform: skewX(-24deg); background: repeating-linear-gradient(90deg, #ffffff30 0 3px, transparent 3px 10px); }
+      #splash .seam i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #ffc23d 0 3px, transparent 3px 10px); clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0); transition: clip-path .5s cubic-bezier(.2, .8, .3, 1); }
+      #splash .late { min-height: 52px; font-size: 16px; opacity: 0; transition: opacity .3s; } #splash.slow .late, #splash.failed .late { opacity: 1; }
+      #splash button { display: none; justify-self: center; border: 0; border-radius: 15px; padding: 14px 26px; font: inherit; font-weight: 700; color: #17130a; background: #ffc23d; cursor: pointer; } #splash.failed button { display: block; } #splash.failed .seam { visibility: hidden; } #splash.failed .ball, #splash.failed .shade { animation: none; }
+      /* It leaves by opening from the middle of the ball. */
+      #splash.done { pointer-events: none; -webkit-mask: radial-gradient(circle at 50% 38%, transparent var(--hole), #000 calc(var(--hole) + 1px)); mask: radial-gradient(circle at 50% 38%, transparent var(--hole), #000 calc(var(--hole) + 1px)); animation: splash-open .62s cubic-bezier(.6, 0, .3, 1) forwards; }
+      @keyframes splash-open { to { --hole: 120vmax; } }
+      @keyframes splash-drop { from { transform: translateY(-30px) rotate(-9deg); } to { transform: none; } }
+      @keyframes splash-shade { from { transform: scale(.55); opacity: .35; } to { opacity: .9; } }
+      @media (prefers-reduced-motion: reduce) { #splash .ball, #splash .shade { animation: none; } #splash.done { mask: none; -webkit-mask: none; animation: splash-fade .2s forwards; } @keyframes splash-fade { to { opacity: 0; } } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Krikbuzz Live is loading">
+      <svg class="ball" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#d8222f" /><path d="M58.6 18.2A30 30 0 1 1 6.2 47.3 34 34 0 0 0 58.6 18.2Z" fill="#a81423" /><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M3.5 26.3A40.2 40.2 0 0 1 59.4 22.3M2.9 32.5A36.8 36.8 0 0 1 60.9 28.4" stroke-width="1.7" /><path d="M6.4 28.1L10.0 29.0M11.6 23.4L14.9 25.0M9.6 20.7L9.5 16.9M17.6 19.8L20.5 22.0M16.1 16.8L16.7 13.0M24.1 17.4L26.5 20.1M23.2 14.1L24.5 10.5M30.9 16.3L32.8 19.4M30.7 12.9L32.6 9.6M37.8 16.5L39.1 19.9M38.2 13.1L40.8 10.2M44.6 17.9L45.2 21.5M45.6 14.7L48.7 12.3M51.0 20.6L50.9 24.3M56.8 24.5L56.0 28.1" stroke-width="2.4" /></g><g><ellipse cx="22" cy="37" rx="9.2" ry="11" fill="#fff" /><ellipse cx="43" cy="37" rx="9.2" ry="11" fill="#fff" /><g><circle cx="23.8" cy="37" r="6.4" fill="#22090c" /><circle cx="44.8" cy="37" r="6.4" fill="#22090c" /><path d="M25.6 30.7Q26.42 33.98 29.7 34.8Q26.42 35.62 25.6 38.9Q24.78 35.62 21.5 34.8Q24.78 33.98 25.6 30.7ZM46.6 30.7Q47.42 33.98 50.7 34.8Q47.42 35.62 46.6 38.9Q45.78 35.62 42.5 34.8Q45.78 33.98 46.6 30.7Z" fill="#fff" /></g></g><path d="M27.5 52.4Q32.5 56 37.5 52.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" /></svg>
+      <i class="shade"></i>
+      <svg class="name" viewBox="4 0 636 80" fill="#fff" role="img" aria-label="Krikbuzz Live"><path d="M47.4 75 25.7 47.2H22.9V37.4H25.7L47.3 11.1H69.1L41.8 43.6L41.8 39.6L69.8 75ZM6.1 75V11.1H24.6V75ZM90.3 49.1 85.7 39.2H89.6Q90.8 32.8 94.6 29Q98.5 25.3 105.3 25.3Q106.6 25.3 107.8 25.4Q108.9 25.6 109.9 25.8L111 43.4Q109.6 43.1 107.9 42.9Q106.3 42.8 104.6 42.8Q99.2 42.8 95.6 44.5Q92 46.2 90.3 49.1ZM72.4 75V26.3H89.6L88.9 43L90.6 43V75ZM114.9 75V26.3H133.1V75ZM124.1 22.1Q119 22.1 116.7 19.9Q114.5 17.8 114.5 14V13.7Q114.5 10 116.7 7.8Q119 5.6 124 5.6Q129 5.6 131.3 7.8Q133.6 10 133.6 13.7V14Q133.6 17.8 131.3 20Q129 22.1 124.1 22.1ZM176.5 75 160.2 54.2H157.1V44.7H160.2L176.1 26.3H197.9L176.1 50.5V47.4L198.7 75ZM141.2 75V9.2H159.4V75ZM236.6 76.4Q231.3 76.4 227.7 74.8Q224.1 73.2 222.1 70.2Q220 67.3 219.1 63.3H214.8L218.8 52.3Q218.9 55.1 220.1 57.1Q221.3 59.2 223.6 60.3Q226 61.4 229.4 61.4Q234.1 61.4 236.7 59.1Q239.3 56.8 239.3 52.3V48.6Q239.3 44 236.8 41.7Q234.4 39.3 229.6 39.3Q226.9 39.3 224.7 40.2Q222.5 41.1 220.9 42.5Q219.3 44 218.5 45.8L215.6 38H219.4Q220.2 34.2 222.2 31.2Q224.2 28.3 227.8 26.6Q231.4 24.9 237 24.9Q246.9 24.9 252.3 30.9Q257.7 36.9 257.7 48.8V52.1Q257.7 64.1 252.2 70.2Q246.7 76.4 236.6 76.4ZM200.9 75V9.2H219V25.1L218.8 42.1L218.8 43.2V59.3L218.5 61.6L219.1 75ZM281.6 26.3V52.4Q281.6 54.9 282.3 57Q283 59 284.8 60.2Q286.6 61.4 289.9 61.4Q292.5 61.4 294.4 60.6Q296.3 59.8 297.6 58.4Q298.9 57.1 299.7 55.5L302.1 63.3H299.4Q298.6 67 296.5 70Q294.4 72.9 290.8 74.7Q287.1 76.4 281.5 76.4Q275.4 76.4 271.4 74.2Q267.4 71.9 265.4 67.4Q263.4 62.9 263.4 56.3V26.3ZM317.6 26.3V75H299.4L300.1 60.9L299.4 59.1V26.3ZM371.6 60.4V75H324V61.9L347.9 40.9H324.2V26.3H371.2V39.4L347.2 60.4ZM423.9 60.4V75H376.3V61.9L400.2 40.9H376.5V26.3H423.5V39.4L399.5 60.4ZM470.2 75H451.6V11.1H470.2ZM461.6 59.8H501.8V75H461.6ZM507.4 75V26.3H525.6V75ZM516.5 22.1Q511.5 22.1 509.2 19.9Q506.9 17.8 506.9 14V13.7Q506.9 10 509.2 7.8Q511.5 5.6 516.5 5.6Q521.5 5.6 523.8 7.8Q526.1 10 526.1 13.7V14Q526.1 17.8 523.8 20Q521.5 22.1 516.5 22.1ZM559.1 63.3 568.9 26.3H587.7L572.8 75H543.9L528.8 26.3H547.8L557.8 63.3ZM618.9 76.6Q603.5 76.6 596.2 70.2Q588.8 63.9 588.8 51.9V49.3Q588.8 37.3 595.9 30.9Q602.9 24.5 616 24.5Q624.9 24.5 630.9 27.2Q636.9 30 639.9 35.1Q642.9 40.2 642.9 47.2V48.4Q642.9 50.2 642.7 52.2Q642.5 54.2 642.2 55.7H625.7Q626 53.2 626.1 50.7Q626.2 48.1 626.2 46.3Q626.2 43.4 625.1 41.4Q624 39.4 621.8 38.4Q619.5 37.3 616 37.3Q610.9 37.3 608.4 39.7Q605.9 42.1 605.9 46.4V49.7L606 51.3V54.2Q606 55.7 606.6 57.3Q607.2 58.8 608.8 60.1Q610.5 61.4 613.7 62.2Q616.9 63 622.1 63Q627.3 63 632.3 62.1Q637.3 61.3 642.1 59.7L640.5 72.6Q636.5 74.5 631 75.5Q625.6 76.6 618.9 76.6ZM597.8 55.7V45.4H638.6V55.7Z" /></svg>
+      <p>The real-time match centre any fan would keep open through a match.</p>
+      <div class="seam" aria-hidden="true"><i></i></div>
+      <p class="late">Your network is slow. Still loading.</p>
+      <button onclick="location.reload()">Try again</button>
+    </div>
+    <script>
+      (() => {
+        const splash = document.getElementById('splash'), late = splash.querySelector('.late');
+        const timer = setTimeout(() => splash.classList.add('slow'), 7000);
+        window.__boot = {
+          at: performance.now(),
+          step(share) { splash.style.setProperty('--p', share); },
+          fail(why) { if (splash.classList.contains('done')) return; clearTimeout(timer); late.textContent = why; splash.classList.add('failed'); },
+          done() { clearTimeout(timer); this.step(1); splash.classList.add('done'); setTimeout(() => splash.remove(), 700); },
+        };
+        addEventListener('error', (e) => { if (e.target.tagName === 'SCRIPT' && splash.isConnected) window.__boot.fail('Krikbuzz Live could not load. Check your connection.'); }, true);
+      })();
+    </script>
+    <script>
+      // The match itself is asked for now, while the app that will show it is still on its way.
+      (() => { const m = /^\/m\/([\w-]+)/.exec(location.pathname); if (m) { const reply = fetch('/api/matches/' + m[1]).then((r) => (r.ok ? r.json() : Promise.reject())); reply.catch(() => {}); window.__first = { id: m[1], reply }; } })();
+    </script>
     <div id="root"></div>
-    <noscript>Krikbuzz Live needs JavaScript to follow the match.</noscript>
+    <noscript><style>#splash { display: none; }</style>Krikbuzz Live needs JavaScript to follow the match.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,14 +1,15 @@
 /** Fan chat, with the match running through it. */
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from './api';
-import { addChat, get, loadChat, set, useShown, withUser } from './store';
+import { addChat, get, loadChat, loadEarlierChat, set, useShown, withUser } from './store';
 import { BallMark, Avatar, Icon, clock } from './bits';
+import { ChatSkeleton } from './skeleton';
 import { lineFor } from '@shared/commentary';
 import { TEAMS } from '@shared/teams';
 import type { Ball } from '@shared/types';
 
-export function ChatTab() {
-  const { chat, chatState, user, viewers, conn, balls, lang } = useShown();
+export default function ChatTab() {
+  const { chat, chatState, chatMore, user, viewers, conn, balls, lang } = useShown();
   const [text, setText] = useState('');
   const [error, setError] = useState<{ text: string; code?: string; said?: string } | null>(null);
   const [sent, setSent] = useState<number[]>([]), [now, setNow] = useState(Date.now());
@@ -21,6 +22,13 @@ export function ChatTab() {
   // The match runs through the chat: every six and wicket lands between the messages, at the moment it happened.
   const big = useMemo(() => balls.filter((b) => b.wicket || b.runsBat === 6).slice(-6), [balls]);
   const flow = useMemo(() => [...chat.map((m, i) => ({ ts: m.ts, m, prev: chat[i - 1], b: null })), ...big.map((b) => ({ ts: b.ts, m: null, prev: undefined, b }))].sort((x, y) => x.ts - y.ts), [chat, big]);
+  // Older messages arrive above. What the fan was reading stays where it was.
+  const oldest = chat[0]?.id, tall = useRef({ oldest, height: 0 });
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (b && tall.current.oldest !== oldest && tall.current.oldest && !stick.current) b.scrollTop += b.scrollHeight - tall.current.height;
+    if (b) tall.current = { oldest, height: b.scrollHeight };
+  }, [flow.length, chatState]);
   useEffect(() => { if (stick.current) box.current?.scrollTo({ top: box.current.scrollHeight }); }, [flow.length, chatState, error]);
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -45,9 +53,10 @@ export function ChatTab() {
   return (
     <div className="talk">
       <header className="chat-head"><div><h2>Fan chat</h2><p><i className="pulse live" />{viewers.toLocaleString('en-IN')} {viewers === 1 ? 'fan' : 'fans'} watching now</p></div><p className="safe"><Icon name="shield" size={18} />AI keeps it clean</p></header>
-      <div className="log" ref={box} role="log" aria-label="Fan chat" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }}>
-        {chatState === 'loading' && <div className="skel lines" aria-label="Loading chat" />}
+      <div className="log" ref={box} role="log" aria-label="Fan chat" tabIndex={0} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; if (b.scrollTop < 160) void loadEarlierChat(); }}>
+        {chatState === 'loading' && <ChatSkeleton />}
         {chatState === 'error' && <p className="empty">Chat could not load. <button className="link" onClick={loadChat}>Try again</button></p>}
+        {chatState === 'ready' && chatMore && <button className="quiet older" onClick={() => void loadEarlierChat()}>Show earlier messages</button>}
         {chatState === 'ready' && flow.map(({ m, b, prev }, i) => {
           if (b) return <Happened key={`b${b.seq}`} b={b} text={lineFor(b, lang)} />;
           const mine = m.userId === user?.id, joined = flow[i - 1]?.m === prev && prev?.userId === m.userId && m.ts - prev.ts < 120_000;

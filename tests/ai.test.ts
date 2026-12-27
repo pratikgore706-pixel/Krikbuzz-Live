@@ -140,7 +140,7 @@ describe('second round: trick questions', () => {
     expect((await said('highest partnership')).proof[0]!.seqs.length).toBeGreaterThan(0);
   });
   it('answers every question the app itself suggests', async () => {
-    const src = readFileSync(new URL('../web/src/Ask.tsx', import.meta.url), 'utf8'), ideas = [.../const IDEAS = \[(.*)\];/.exec(src)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    const src = readFileSync(new URL('../web/src/AskWindow.tsx', import.meta.url), 'utf8'), ideas = [.../const IDEAS = \[(.*)\];/.exec(src)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
     expect(ideas.length).toBeGreaterThan(4);
     for (const q of ideas) expect((await said(q)).answered, q).toBe(true);
   });

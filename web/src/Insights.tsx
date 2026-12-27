@@ -4,8 +4,8 @@ import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { oversPhrase, type Innings } from '@shared/engine';
 import { impact, insights, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
-import { isWide, openSheet, remember, set, useShown, useStore } from './store';
-import { askNow } from './Ask';
+import { askNow, isWide, openSheet, remember, set, useShown, useStore } from './store';
+import { useInsights } from './TopInsight';
 import { BallMark, Icon, Photo, ballWords, teamVar } from './bits';
 import { Facts } from './LiveTab';
 import { RunsChart } from './Scorecard';
@@ -30,20 +30,7 @@ function Card({ x, team }: { x: Insight; team?: TeamCode }) {
         <button className="chip" onClick={() => askNow(x.ask)}><Icon name="ask" size={17} />{x.ask}</button></div></li>
   );
 }
-const useInsights = () => { const { game, balls } = useShown(); return useMemo(() => (game ? insights(game, balls) : []), [game, balls]); };
-
-/** The single most interesting thing right now, for the commentary screen. */
-export function TopInsight() {
-  const x = useInsights()[0], simple = useStore((s) => s.simple);
-  if (!x) return null;
-  return (
-    <button className="nudge" onClick={() => { set({ tab: 'insights' }); if (!isWide()) scrollTo(0, 0); }}>
-      <Icon name="insights" size={24} /><span><b>{x.title}</b><small>{simple ? x.simple : x.text}</small></span><Icon name="next" size={18} />
-    </button>
-  );
-}
-
-export function InsightsTab() {
+export default function InsightsTab() {
   const { game, balls } = useShown(), list = useInsights();
   if (!game) return null;
   return (

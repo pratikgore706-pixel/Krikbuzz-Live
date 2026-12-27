@@ -9,6 +9,7 @@ import { cheer, leaveTunnel } from './live';
 import { cheerSound } from './sound';
 import { startRewind } from './Rewind';
 import { TurnOverlay, startTurn, useCanBat } from './Turn';
+import { BoardSkeleton, BoutSkeleton, GroundSkeleton } from './skeleton';
 import { BallMark, Crest, GroundMap, Icon, Photo, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -93,6 +94,7 @@ export function Stage() {
           onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}
         />
       )}
+      {mode === 'loading' && <GroundSkeleton />}
       {mode === 'flat' && <div className="flat"><GroundMap balls={shots ? shown : last ? [last] : []} label={last ? `Last ball: ${ballWords(last)}` : 'The ground'} /></div>}
 
       {word && !turn && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
@@ -187,7 +189,7 @@ function Duel() {
 /** Who is playing whom, across the top of the ground, each side in its own colours. */
 export function Bout() {
   const { game } = useShown();
-  if (!game) return <header className="bout wait"><h1>Live match</h1></header>;
+  if (!game) return <BoutSkeleton />;
   const { current: inn, result } = game;
   const doing = (t: TeamCode) => {
     if (result) return result.winner === t ? 'Won' : result.winner ? 'Lost' : 'Tied';
@@ -205,7 +207,7 @@ export function Bout() {
 export function Scoreboard() {
   const { game, balls } = useShown();
   const inn = game?.current, shown = inn?.overs.at(-1) ?? game?.innings[0]?.overs.at(-1);
-  if (!game || !inn) return null;
+  if (!game || !inn) return <BoardSkeleton />;
   const sc = scoreOf(inn, game.meta.overs), other = game.innings.find((i) => i !== inn), end = game.result;
   const list = shown ? balls.filter((b) => shown.seqs.includes(b.seq)) : [];
   const left = Math.max(0, 6 - (shown?.legal ?? 0));

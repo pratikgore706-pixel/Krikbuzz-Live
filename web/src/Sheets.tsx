@@ -6,13 +6,12 @@ import { lineFor } from '@shared/commentary';
 import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
 import { get, isWide, keepGuest, openSheet, playReplay, set, signIn, toast, useShown, useStore, type CatchUp } from './store';
-import { BallMark, Dialog, GroundMap, Icon, Photo, teamVar } from './bits';
-import { ballsOf } from './Scorecard';
+import { BallMark, ballsOf, Dialog, GroundMap, Icon, Photo, teamVar } from './bits';
 import { speak, hush } from './voice';
 import { enterTunnel } from './live';
 import { Guide, Language, Listen, Menu, Profile } from './Menu';
 
-export function Sheets() {
+export default function Sheets() {
   const { sheet, catchUp } = useStore();
   const close = () => openSheet(null);
   if (sheet?.kind === 'login') return <Login first={sheet.mode} why={sheet.why} then={sheet.then} close={close} />;

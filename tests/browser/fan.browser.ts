@@ -58,6 +58,7 @@ async function film(page: Page) {
   await page.waitForFunction(() => { const f = (window as any).__film; if (!f?.onFirst) return false; f.onSlow = null; (window as any).__ground.step(0.016); (window as any).__ground.paint(); return true; });
   await page.locator('.screen.film').waitFor();
 }
+const gate = () => { let open = () => {}; return { opened: new Promise<void>((r) => { open = r; }), open: () => open() }; };
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
 /** Predicting asks a visitor to log in, which is how most fans will meet the login. */
 async function predictAsGuest(page: Page) {
@@ -121,6 +122,65 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await to(1);
     await page.locator('.end').getByRole('link', { name: 'Watch the live match' }).click();
     await page.getByText(/watching/).first().waitFor();
+    await page.context().close();
+  });
+
+  it('says its name while it loads, shows the shape of the match, and then opens into it', async () => {
+    const page = await open(width, height), hold = gate(), data = gate();
+    await page.route(/assets\/index.*\.js/, async (r) => { await hold.opened; await r.continue(); });
+    await page.route(/api\/matches\/demo$/, async (r) => { await data.opened; await r.continue(); });
+    await page.goto(`${BASE}/m/demo`, { waitUntil: 'commit' });
+    await page.getByRole('status', { name: 'Krikbuzz Live is loading' }).waitFor();
+    expect(await page.locator('#splash').innerText()).toMatch(/real-time match centre/);
+    hold.open();
+    await page.getByRole('status', { name: 'Loading the match' }).waitFor();
+    await page.locator('#splash').waitFor({ state: 'detached' });
+    for (const name of ['Insights', 'Scorecard', 'Predict']) { await tab(page, name); await page.locator('.waiting').first().waitFor(); }
+    data.open();
+    await page.locator('.bucket').first().waitFor();
+    expect(await page.locator('.waiting, .sk-board').count()).toBe(0);
+    await page.context().close();
+  });
+
+  it('says so when it cannot load, and when an address leads nowhere', async () => {
+    const page = await open(width, height);
+    expect((await page.goto(`${BASE}/no/such/page`))!.status()).toBe(404);
+    await page.getByRole('heading', { name: 'There is no page here' }).waitFor();
+    expect((await page.request.get(`${BASE}/assets/last-week.js`)).status()).toBe(404);
+    await page.route(/assets\/index.*\.js/, (r) => r.abort());
+    await page.goto(BASE);
+    await page.getByRole('button', { name: 'Try again' }).waitFor();
+    await page.context().close();
+  });
+
+  it('shows a new fan around, lets them try things on the way, and does not ask twice', async () => {
+    const page = await open(width, height), card = page.locator('.tcard');
+    await page.evaluate(() => localStorage.removeItem('kb.toured'));
+    // Once more without the setting that says this fan has been here before.
+    await page.addInitScript(() => { if (!sessionStorage.getItem('again')) localStorage.removeItem('kb.toured'); sessionStorage.setItem('again', '1'); });
+    await page.goto(`${BASE}/m/demo`);
+    await page.getByRole('region', { name: 'New here?' }).getByRole('button', { name: 'Show me around' }).click();
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    await card.getByRole('heading', { name: 'The ground' }).waitFor();
+    // The page under the tour can be used, and the tour notices.
+    await page.getByRole('button', { name: width < 960 ? 'Bigger' : 'Stumps', exact: true }).click();
+    await card.getByText('That is it.').waitFor();
+    const seen = new Set<string>();
+    while (!await card.getByRole('button', { name: 'Start watching' }).count()) {
+      const title = await card.locator('h2').innerText();
+      seen.add(title);
+      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('That is it.').waitFor(); }
+      const box = (await card.boundingBox())!;
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, title).toBe(true);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(7);
+    await card.getByRole('button', { name: 'Start watching' }).click();
+    await page.goto(`${BASE}/m/demo`);
+    await page.locator('.row').first().waitFor();
+    await page.waitForTimeout(2800);
+    expect(await page.locator('.invite').count()).toBe(0);
     await page.context().close();
   });
 
@@ -220,6 +280,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('opens a finished match from the front page, plays it from the first ball, and goes back to the live one', async () => {
     const page = await open(width, height);
     await page.goto(BASE);
+    await page.locator('#splash').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: /^(All m|M)atches$/ }).first().click();
     await page.locator('.earlier a').first().click();
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();

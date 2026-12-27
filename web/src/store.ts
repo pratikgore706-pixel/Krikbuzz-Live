@@ -17,6 +17,9 @@ export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat';
 /** "over" is a finished game opened to look back at. Nothing more is coming, so it holds no connection. */
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel' | 'over';
 export const isPast = (matchId: string) => /-\d+$/.test(matchId);
+export const inMatch = () => location.pathname.startsWith('/m/');
+/** A match that is still being played, not a finished one opened to look back at. */
+export const inLive = () => inMatch() && !isPast(location.pathname);
 /** Dark until the fan switches it off. It never changes by itself. */
 export type Theme = 'day' | 'night';
 export type TextSize = 'normal' | 'large';
@@ -58,10 +61,13 @@ interface State {
   user: User | null;
   chat: ChatMsg[];
   chatState: 'idle' | 'loading' | 'ready' | 'error';
+  /** There are older messages to fetch. */
+  chatMore: boolean;
   unread: number;
   poll: { key: string; counts: Record<Bucket, number> } | null;
   mine: Prediction[];
   leaders: Leader[] | null;
+  leadersFailed: boolean;
   /** Points from every match, or only from the one being played. */
   scope: 'all' | 'game';
   /** How a call turned out, shown for a few seconds when its over ends. */
@@ -93,7 +99,7 @@ export function setTheme(theme: Theme) {
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
   conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, asking: false, tour: null, toast: null, user: null,
-  chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, scope: 'all', verdict: null, qa: [],
+  chat: [], chatState: 'idle', chatMore: false, unread: 0, poll: null, mine: [], leaders: null, leadersFailed: false, scope: 'all', verdict: null, qa: [],
   lang: saved<Lang>('lang', 'en'), theme: localStorage.getItem('kb.theme') === 'day' ? 'day' : 'night', sound: false, voice: false, shots: null,
   turn: null, big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
@@ -106,6 +112,9 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   set({ toast: { id, text, tone } });
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
+/** Has this device been shown around, or said no thanks? */
+export const toured = () => !!localStorage.getItem('kb.toured');
+export const markToured = () => localStorage.setItem('kb.toured', '1');
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
 export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: string) => localStorage.setItem(`kb.${k}`, v);
 
@@ -124,6 +133,7 @@ export const playReplay = (balls: Ball[]) => replayers.forEach((l) => l(balls));
 
 // ---------- match data ----------
 interface Snapshot { match: { id: string; status: string; lastSeq: number; viewers: number }; meta: GameMeta | null; balls: Ball[]; summaries: Summary[] }
+declare global { interface Window { __first?: { id: string; reply: Promise<unknown> } } }
 const snapKey = (id: string) => `kb.snap.${id}`;
 
 export async function loadMatch(matchId: string) {
@@ -131,7 +141,10 @@ export async function loadMatch(matchId: string) {
   let snap: Snapshot;
   let stale: number | null = null;
   try {
-    snap = await api<Snapshot>(`/matches/${encodeURIComponent(matchId)}`);
+    // The page asked for its match before this code had even arrived. If that answer is good, it saves a trip. It is used once.
+    const early = window.__first?.id === matchId ? await window.__first.reply.catch(() => null) as Snapshot | null : null;
+    delete window.__first;
+    snap = early ?? await api<Snapshot>(`/matches/${encodeURIComponent(matchId)}`);
     // The service worker may answer from its cache while offline.
     if (!navigator.onLine) stale = snap.balls.at(-1)?.ts ?? Date.now();
   } catch (e: any) {
@@ -253,21 +266,32 @@ export function showLeaders(leaders: Leader[]) {
   ranks = new Map(leaders.map((l) => [l.userId, l.rank]));
   ranked = key;
   const moved = leaders.some((l) => was.has(l.userId) && was.get(l.userId) !== l.rank), old = new Map(get().leaders?.map((l) => [l.userId, l.up]));
-  set({ leaders: leaders.map((l) => ({ ...l, up: moved ? (was.has(l.userId) ? was.get(l.userId)! - l.rank : 0) : old.get(l.userId) })) });
+  set({ leadersFailed: false, leaders: leaders.map((l) => ({ ...l, up: moved ? (was.has(l.userId) ? was.get(l.userId)! - l.rank : 0) : old.get(l.userId) })) });
 }
-export const setScope = (scope: 'all' | 'game') => { set({ scope, leaders: null }); void loadLeaders(); };
+export const setScope = (scope: 'all' | 'game') => { set({ scope, leaders: null, leadersFailed: false }); void loadLeaders(); };
 export const loadLeaders = async () => {
   const { scope, matchId } = get();
   try {
     const { leaderboard } = await api<{ leaderboard: Leader[] }>(`/matches/${matchId}/leaderboard?scope=${scope}`);
     if (get().scope === scope) showLeaders(leaderboard);
-  } catch { if (!get().leaders) set({ leaders: [] }); }
+  } catch { set({ leadersFailed: !get().leaders }); }
 };
 export async function loadChat() {
   set({ chatState: get().chat.length ? 'ready' : 'loading' });
-  try { set({ chat: (await api<{ messages: ChatMsg[] }>(`/matches/${get().matchId}/chat`)).messages, chatState: 'ready' }); } catch { if (!get().chat.length) set({ chatState: 'error' }); }
+  try { const r = await api<{ messages: ChatMsg[]; more: boolean }>(`/matches/${get().matchId}/chat`); set({ chat: r.messages, chatMore: r.more, chatState: 'ready' }); } catch { if (!get().chat.length) set({ chatState: 'error' }); }
 }
-export const addChat = (m: ChatMsg) => set((s) => (s.chat.some((x) => x.id === m.id) ? s : { chat: [...s.chat, m].slice(-200), unread: s.tab === 'chat' ? 0 : s.unread + 1 }));
+let fetching = false;
+/** The page of messages before the oldest one on the screen. */
+export async function loadEarlierChat() {
+  const { matchId, chat, chatMore } = get();
+  if (fetching || !chatMore || !chat[0]) return;
+  fetching = true;
+  try {
+    const r = await api<{ messages: ChatMsg[]; more: boolean }>(`/matches/${matchId}/chat?before=${chat[0].id}`);
+    if (get().matchId === matchId) set((s) => ({ chat: [...r.messages.filter((m) => !s.chat.some((x) => x.id === m.id)), ...s.chat], chatMore: r.more }));
+  } catch { /* scrolling up again asks again */ } finally { fetching = false; }
+}
+export const addChat = (m: ChatMsg) => set((s) => (s.chat.some((x) => x.id === m.id) ? s : { chat: [...s.chat, m].slice(-500), unread: s.tab === 'chat' ? 0 : s.unread + 1 }));
 
 // ---------- rewind ----------
 let past: { meta: GameMeta; at: number; balls: Ball[]; game: GameState } | null = null;
@@ -304,6 +328,8 @@ export async function askMatch(q: string) {
     return r.answer as string;
   } catch (e: any) { patch({ error: e.message }); return null; }
 }
+/** Opens Ask AI, with a question already asked if there is one. */
+export const askNow = (q?: string) => { set({ asking: true }); if (q) void askMatch(q); };
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
 
 /** Wide screens show the ground and one panel side by side. Phones show one thing at a time. */

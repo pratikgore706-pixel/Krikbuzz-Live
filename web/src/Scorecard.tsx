@@ -6,7 +6,7 @@ import { openSheet, useShown } from './store';
 import { Crest, Photo, teamVar } from './bits';
 import { SummaryCard } from './LiveTab';
 
-export function CardTab() {
+export default function CardTab() {
   const { game, summaries } = useShown();
   const [pick, setPick] = useState<number | null>(null);
   if (!game) return null;
@@ -108,4 +108,4 @@ export function RunsChart() {
   );
 }
 
-export const ballsOf = (balls: Ball[], seqs: number[]) => { const s = new Set(seqs); return balls.filter((b) => s.has(b.seq)); };
+

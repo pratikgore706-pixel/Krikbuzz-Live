@@ -5,8 +5,8 @@ import { TEAMS } from '@shared/teams';
 import { chancesNow, computerPick, duel, streak } from '@shared/rival';
 import { api } from './api';
 import { get, loadLeaders, set, setScope, toast, useStore, withUser, type Prediction } from './store';
-import { Avatar, Icon } from './bits';
-import { Picks } from './Menu';
+import { Avatar, Icon, Picks } from './bits';
+import { LeadersSkeleton } from './skeleton';
 
 const NAMES: Record<Bucket, string> = { '0-5': 'Quiet', '6-10': 'Steady', '11+': 'Big' };
 
@@ -196,14 +196,14 @@ export function RankLine({ here }: { here?: boolean }) {
 }
 
 export function Leaderboard() {
-  const { leaders, user, scope } = useStore();
+  const { leaders, leadersFailed, user, scope } = useStore();
   const me = leaders?.find((l) => l.userId === user?.id), ahead = me && leaders?.findLast((l) => l.rank < me.rank); // ranks skip a number after a tie
   return (
     <section className="leaders" aria-label="Leaderboard">
       <div className="head"><h2>Leaderboard</h2>
         <div className="seg" role="group" aria-label="Points from">{(['all', 'game'] as const).map((k) => <button key={k} aria-pressed={scope === k} onClick={() => setScope(k)}>{k === 'all' ? 'All matches' : 'This match'}</button>)}</div></div>
       {me && <p className="standing"><Avatar id={me.userId} name={me.name} size={40} /><span><b>You are number {me.rank}</b><small>{ahead ? `${ahead.points - me.points} points behind ${ahead.name}` : leaders!.some((l) => l.rank === 1 && l !== me) ? 'Level at the top' : 'Nobody is ahead of you'}</small></span><b>{me.points}</b></p>}
-      {!leaders ? <div className="skel lines" aria-label="Loading leaderboard" /> : (<>
+      {!leaders ? leadersFailed ? <p className="empty">The leaderboard could not load. <button className="link" onClick={() => void loadLeaders()}>Try again</button></p> : <LeadersSkeleton /> : (<>
         <ol className="podium" aria-label="The top three">{[1, 0, 2].map((k) => { const l = leaders[k]; return (
           <li key={k} className={`p${k + 1} ${l ? '' : 'free'}`}>{l ? <Avatar id={l.userId} name={l.name} size={k ? 48 : 62} /> : <i className="avatar none"><Icon name="user" size={22} /></i>}<span className="nm">{l ? l.name : 'Open'}</span><div><b>{k + 1}</b>{l && <small>{l.points} points</small>}</div></li>
         ); })}</ol>

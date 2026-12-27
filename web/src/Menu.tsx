@@ -4,22 +4,20 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
-import { get, go, isGuest, isPast, isWide, openSheet, remember, rename, set, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
+import { askNow, get, go, inLive, inMatch, isGuest, isWide, openSheet, remember, rename, set, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
 import { startTurn, useCanBat } from './Turn';
 import { enterTunnel, relang } from './live';
-import { Avatar, Dialog, Icon, ballKind } from './bits';
+import { Avatar, Dialog, Icon, Logo, Picks, ballKind } from './bits';
 import { hasVoice, hush, speak } from './voice';
 import { setSound } from './sound';
 import { alertsOn, turnAlerts } from './alerts';
 import { canFloat, floatScore } from './float';
 import { startRewind } from './Rewind';
-import { askNow } from './Ask';
+import { share } from './share';
+import { Dots, LinesSkeleton } from './skeleton';
 
 type P = { close: () => void };
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
-const inMatch = () => location.pathname.startsWith('/m/');
-/** A match that is still being played, not a finished one opened to look back at. */
-const inLive = () => inMatch() && !isPast(location.pathname);
 const toMenu = () => openSheet({ kind: 'menu' });
 
 const Switch = ({ on, label, note, disabled, onChange }: { on: boolean; label: string; note?: string; disabled?: boolean; onChange: (v: boolean) => void }) => (
@@ -28,16 +26,6 @@ const Switch = ({ on, label, note, disabled, onChange }: { on: boolean; label: s
 const Row = ({ icon, label, value, onClick }: { icon: string; label: string; value?: string; onClick: () => void }) => (
   <button className="mrow" onClick={onClick}><Icon name={icon} /><span>{label}</span>{value && <small>{value}</small>}<Icon name="next" size={17} /></button>
 );
-
-export async function share() {
-  const g = get().game, url = inMatch() ? location.href : location.origin;
-  const text = inMatch() && g ? !inLive() ? `${g.result?.text ?? 'A finished match'}. Watch it again:` : `${TEAMS[g.current.batting].name} are ${g.current.runs}/${g.current.wickets}. Watch it live:` : 'Live cricket, ball by ball in 3D:';
-  try {
-    if (navigator.share) return await navigator.share({ title: 'Krikbuzz Live', text, url });
-    await navigator.clipboard.writeText(`${text} ${url}`);
-    toast('Link copied. Paste it anywhere to share.', 'good');
-  } catch (e: any) { if (e.name !== 'AbortError') toast(`Copy this link to share: ${url}`); }
-}
 
 export function Menu({ close }: P) {
   const { user, lang, theme, text, sound, voice, mine, leaders } = useStore();
@@ -101,24 +89,16 @@ export function Profile({ close }: P) {
           : <div><h3>{user.name}</h3><small>{isGuest(user) ? 'Guest, not saved yet' : user.email}</small><button className="link" onClick={() => setEdit(true)}>Change name</button></div>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      <dl className="stats"><div><dt>Points</dt><dd>{r?.points ?? '…'}</dd></div><div><dt>Exactly right</dt><dd>{r ? <>{r.correct}<small> of {r.predictions}</small></> : '…'}</dd></div><div><dt>Leaderboard</dt><dd>{me && me.predictions ? <><small>No. </small>{me.rank}</> : <small>Not yet</small>}</dd></div></dl>
+      <dl className="stats"><div><dt>Points</dt><dd>{r?.points ?? <Dots />}</dd></div><div><dt>Exactly right</dt><dd>{r ? <>{r.correct}<small> of {r.predictions}</small></> : <Dots />}</dd></div><div><dt>Leaderboard</dt><dd>{me && me.predictions ? <><small>No. </small>{me.rank}</> : <small>Not yet</small>}</dd></div></dl>
       <section>
         <h3>My predictions</h3>
+        {!r && !error && <LinesSkeleton say="Loading your predictions" />}
         {r && !r.recent.length && <p className="empty">You have not predicted an over yet. {inLive() ? <button className="link" onClick={() => { close(); set({ tab: 'predict' }); }}>Predict the next one</button> : 'Open a live match and pick how many runs the next over will bring.'}</p>}
         {!!r?.recent.length && <Picks list={r.recent} />}
       </section>
     </Dialog>
   );
 }
-export function Picks({ list }: { list: Prediction[] }) {
-  return (
-    <ul className="picks">{list.map((p) => (
-      <li key={p.id}><span>Over {p.over}, innings {p.innings}<small>You said {p.bucket.replace('-', ' to ').replace('11+', '11 or more')} runs</small></span>
-        <span className={`pt p${p.points ?? ''}`}>{p.points != null ? <><b>+{p.points}</b><small>{p.overRuns} runs came</small></> : p.void ? <>Not bowled<small>The innings ended first</small></> : 'Waiting'}</span></li>
-    ))}</ul>
-  );
-}
-
 export function Language({ close }: P) {
   const { lang, balls } = useStore();
   const last = balls.at(-1);
@@ -173,7 +153,7 @@ export function Guide({ close }: P) {
   ];
   return (
     <Dialog title="What you can do here" onClose={close} side>
-      {conn !== 'over' && <button className="second" onClick={() => { close(); if (!isWide()) set({ tab: 'live' }); set({ tour: 0 }); }}>Show me around the screen</button>}
+      {conn !== 'over' && <button className="as-guest" onClick={() => { close(); set({ tour: 0 }); }}><Logo size={46} /><span><b>Show me around</b><small>A one minute tour of the screen. The match carries on.</small></span></button>}
       <ul className="guide">{items.filter((x) => conn !== 'over' || !LIVE_ONLY.includes(x.icon)).map((x) => <li key={x.name}><Icon name={x.icon} size={24} /><div><h3>{x.name}</h3><p>{x.say}</p><button className="link" disabled={x.off} onClick={x.run}>{x.act}</button></div></li>)}</ul>
     </Dialog>
   );

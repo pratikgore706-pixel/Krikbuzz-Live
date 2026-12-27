@@ -4,7 +4,7 @@
  * The film itself is in ./film. A phone too slow for it gets the same shots as still pictures, and someone who asked their
  * phone for less movement gets only the last one.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
 import { oversPhrase, tally } from '@shared/engine';
 import type { Ball, GameMeta, Score } from '@shared/types';
@@ -13,14 +13,16 @@ import type { Film } from './film/film';
 import { api } from './api';
 import { openSheet, useStore } from './store';
 import { Crest, Dialog, Icon, Toast } from './bits';
-import { Sheets } from './Sheets';
+import { Sheets, fetchRest } from './lazy';
+import { EarlierSkeleton, MatchesSkeleton, SheetSkeleton } from './skeleton';
+import { arrived, ready as show } from './boot';
 import { Header } from './Header';
 import './landing.css';
 
 interface Row { id: string; status: string; lastSeq: number; game: number; teams: [TeamCode, TeamCode] | null; battingTeam: TeamCode | null; score: Score | null; venue: string | null; viewers: number; result: { text: string } | null }
 interface Old { id: string; game: number; meta: GameMeta; result: { text: string } | null; scores: { team: TeamCode; runs: number; wickets: number; overs: string }[] }
 type Open = (id: string) => (e: React.MouseEvent) => void;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)').matches;
 /** The moments kept as pictures, for the first look and for slow phones. */
 export const SHOTS = [0, 0.1, 0.2, 0.3, 0.39, 0.45, 0.535, 0.58, 0.68, 0.75, 0.806, 0.83, 1];
 const still = (i: number, tall: boolean) => `/film/${tall ? 'tall' : 'wide'}-${String(i).padStart(2, '0')}.webp`;
@@ -37,13 +39,13 @@ function plain() {
 }
 const part = (u: number, a: number, b: number) => Math.min(1, Math.max(0, (u - a) / (b - a)));
 
-export function Landing({ go }: { go: (p: string) => void }) {
-  const user = useStore((s) => s.user);
+export default function Landing({ go }: { go: (p: string) => void }) {
+  const { user, sheet } = useStore();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fast, setFast] = useState<{ game: number; at: number; speed: number } | null>(null);
   const [list, setList] = useState(false);
-  const [away, setAway] = useState(false);
+  const [away, setAway] = useState(false), [idle, setIdle] = useState(false), [seen, setSeen] = useState(false);
   const [mode, setMode] = useState<'wait' | 'film' | 'stills'>('wait');
   const [ready, setReady] = useState(false);
   const [tall, setTall] = useState(innerWidth / innerHeight < 1.05);
@@ -58,6 +60,10 @@ export function Landing({ go }: { go: (p: string) => void }) {
     return () => clearInterval(t);
   }, []);
 
+  // The loading screen stays until the first picture is up and the film can run, but a slow phone is not kept waiting for the film.
+  useEffect(() => { if (seen && mode !== 'wait') { show(); fetchRest(); } }, [seen, mode]);
+  useEffect(() => { const t = setTimeout(() => { show(); fetchRest(); }, 5000); return () => clearTimeout(t); }, []);
+
   // The film is fetched after the words are on the page. Until it is ready there is a picture of its first moment.
   useEffect(() => {
     let dead = false;
@@ -68,6 +74,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
         const [{ Ground }, { Film }] = await Promise.all([import('./scene'), import('./film/film')]);
         await Promise.all(['790 expanded 46px', '790 46px', '640 46px', '800 46px'].map((f) => document.fonts?.load(`${f} 'Anek Latin Variable'`))).catch(() => {});
         if (dead || !canvas.current) return;
+        arrived(0.88);
         const g = new Ground(canvas.current), f = new Film(g, matchMedia('(max-width: 899px)').matches);
         g.still = f.still = !moving;
         g.director = f;
@@ -108,7 +115,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
 
   // The scroll is the clock. The words follow the film, not the finger, so the two never drift apart.
   useEffect(() => {
-    let raf = 0, first = true;
+    let raf = 0, first = true, pause = 0;
     const words = (u: number) => {
       const st = root.current?.style;
       if (!st) return;
@@ -126,18 +133,27 @@ export function Landing({ go }: { go: (p: string) => void }) {
       if (film.current) { film.current.want = u; if (first) film.current.u = u; film.current.onFrame = words; }
       if (!film.current || mode !== 'film') words(u);
       if (film.current) first = false;
+      // Someone who stops half way is told that there is more.
+      root.current?.style.setProperty('--told', String(u));
+      clearTimeout(pause);
+      setIdle(false);
+      if (moving && u > 0.06 && u < 0.9) pause = window.setTimeout(() => setIdle(true), 1100);
     };
     const on = () => { raf ||= requestAnimationFrame(see); };
     see();
     addEventListener('scroll', on, { passive: true });
     addEventListener('resize', on);
-    return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf); };
+    return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf); clearTimeout(pause); };
   }, [ready, mode]);
   const point = (held: boolean) => (e: React.PointerEvent) => film.current?.pointer((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, held);
 
   const open: Open = (id) => (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };
   const live = s && bat ? { s, t: bat } : null;
-  const toEnd = (e: React.MouseEvent) => { e.preventDefault(); scrollBy({ top: innerHeight * 0.95, behavior: moving ? 'smooth' : 'auto' }); };
+  const next = (e: React.MouseEvent) => { e.preventDefault(); scrollBy({ top: innerHeight * 0.95, behavior: moving ? 'smooth' : 'auto' }); };
+
+  const join = <button className="btn ghost join" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free</button>;
+  const tour = <a className="btn ghost" href="/m/demo#tour" onClick={open('demo#tour')}><Icon name="route" size={20} />Show me around</a>;
+  const all = <button className="btn ghost all" onClick={() => setList(true)}>All matches</button>;
 
   return (
     <div className={`front ${away ? 'going' : ''} ${moving ? '' : 'calm'}`} ref={root} onPointerMove={point(false)} onPointerDown={point(true)}>
@@ -149,14 +165,13 @@ export function Landing({ go }: { go: (p: string) => void }) {
         <div className="tale" ref={tale}>
           <div className={`screen ${mode}`}>
             <div className="shots" aria-hidden="true">
-              {(mode === 'stills' && moving ? SHOTS.map((_, i) => i) : [moving ? 0 : SHOTS.length - 1]).map((i) => <img key={`${i}${tall}`} data-i={i} src={still(i, tall)} alt="" style={{ opacity: i && moving ? 0 : 1 }} />)}
+              {(mode === 'stills' && moving ? SHOTS.map((_, i) => i) : [moving ? 0 : SHOTS.length - 1]).map((i) => <img key={`${i}${tall}`} data-i={i} src={still(i, tall)} alt="" onLoad={() => { arrived(0.75); setSeen(true); }} onError={() => setSeen(true)} style={{ opacity: i && moving ? 0 : 1 }} />)}
             </div>
             <canvas ref={canvas} aria-hidden="true" />
             <section className="hero" inert={away || !moving}>
               <h1>One ball.</h1>
               <p>Live cricket, played out in 3D the moment each ball is bowled. Free, and no account needed.</p>
-              <div className="ways"><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a><button className="btn ghost" onClick={() => setList(true)}>All matches</button></div>
-              <a className="cue" href="#end" onClick={toEnd}>Scroll to bowl it<Icon name="down" /></a>
+              <div className="ways"><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>{!user && join}{tour}{all}</div>
             </section>
             <section className="end" id="end">
               <h2 aria-label="Too live for your screen.">{['Too live for', 'your screen.'].map((w, i) => <span key={w} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{w}</span>)}</h2>
@@ -165,29 +180,31 @@ export function Landing({ go }: { go: (p: string) => void }) {
                 {live && <a className="now-on printed" data-team={live.t} href="/m/demo" onClick={open('demo')}><Crest code={live.t} size={38} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? <>{live.s.need} needed from {live.s.ballsLeft}<span> ball{live.s.ballsLeft === 1 ? '' : 's'}</span></> : <>{oversPhrase(live.s.legalBalls)}<span> bowled</span></>}</small></span>{!demo!.result && <i><i className="pulse live" />Live</i>}</a>}
                 <div className="ways">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
-                  {!user && <button className="btn ghost" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free</button>}
-                  <button className="btn ghost" onClick={() => setList(true)}>All matches</button>
+                  {!user && join}{tour}{all}
                 </div>
+                {moving && <button className="btn again" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}><Icon name="replay" size={19} />Bowl it again</button>}
               </div>
             </section>
+            {moving && <a className="cue" href="#end" onClick={next} inert={away}><i /><b>{touch ? 'Swipe up to begin' : 'Scroll to begin'}</b><Icon name="down" size={24} /></a>}
+            {moving && <p className={`cue more ${idle ? 'on' : ''}`} aria-hidden="true"><b>Keep {touch ? 'swiping' : 'scrolling'}</b><i className="seam"><i /></i></p>}
           </div>
         </div>
       </main>
       {list && <Matches rows={rows} error={error} open={open} close={() => setList(false)} />}
       <Toast />
-      <Sheets />
+      {sheet && <Suspense fallback={<SheetSkeleton />}><Sheets /></Suspense>}
     </div>
   );
 }
 
 /** Every match: the live one, any that are coming up, and the ones just played, still there to open, replay and ask about. */
 function Matches({ rows, error, open, close }: { rows: Row[] | null; error: string | null; open: Open; close: () => void }) {
-  const [old, setOld] = useState<Old[]>([]);
-  useEffect(() => { void api<{ games: Old[] }>('/matches/demo/earlier').then((r) => setOld(r.games)).catch(() => {}); }, []);
+  const [old, setOld] = useState<Old[] | null>(null);
+  useEffect(() => { void api<{ games: Old[] }>('/matches/demo/earlier').then((r) => setOld(r.games)).catch(() => setOld([])); }, []);
   return (
     <Dialog title="Matches" onClose={close} wide>
       {error && !rows && <p className="err" role="alert">{error}</p>}
-      {!rows && !error && <div className="skel match" aria-label="Loading matches" />}
+      {!rows && !error && <MatchesSkeleton />}
       <div className="games">{rows?.map((m) => (
         <a key={m.id} href={`/m/${m.id}`} onClick={open(m.id)} className={`game ${m.status}`}>
           {m.teams ? <>
@@ -197,7 +214,8 @@ function Matches({ rows, error, open, close }: { rows: Row[] | null; error: stri
           </> : <><p className="st"><b>Coming up</b></p><div><p><strong>Exhibition match</strong></p></div><p className="wait">It starts when the match admin begins it. Open the page and it will come alive by itself.</p></>}
         </a>
       ))}</div>
-      {old.length > 0 && <div className="earlier">
+      {!old && <div className="earlier"><EarlierSkeleton /></div>}
+      {!!old?.length && <div className="earlier">
         <h3>Missed one? Watch it again</h3>
         <p>Play a finished match from its first ball, read the scorecard or ask about it.</p>
         <ul>{old.slice(0, 12).map((g) => (

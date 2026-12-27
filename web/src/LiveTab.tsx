@@ -5,13 +5,11 @@ import type { Innings } from '@shared/engine';
 import { oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { go, isWide, openSheet, playFromStart, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
-import { BallMark, Crest, GroundMap, Icon, Logo, Photo, ballKind } from './bits';
+import { BallMark, Crest, GroundMap, Icon, Logo, Photo, Spark, ballKind } from './bits';
 import { QuickPredict } from './Predict';
-import { Spark } from './Ask';
 import { TurnCard } from './Turn';
-import { TopInsight } from './Insights';
+import { TopInsight } from './TopInsight';
 import { forecast, liteOf } from '@shared/sim';
-import { markToured, toured } from './Tour';
 
 export function LiveTab({ wide }: { wide: boolean }) {
   const { game, summaries, at, conn } = useShown();
@@ -24,7 +22,6 @@ export function LiveTab({ wide }: { wide: boolean }) {
         {conn === 'over' && <LookBack />}
         <LatestBall />
         {conn !== 'over' && at == null && <QuickPredict />}
-        {conn !== 'over' && <Welcome />}
         {wide && <TopInsight />}
       </div>
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
@@ -48,20 +45,6 @@ function LookBack() {
         {best.length > 0 && <button className="second" onClick={() => { scrollTo({ top: 0, behavior: 'smooth' }); set({ shots: null }); playReplay(best); }}><Icon name="replay" size={18} />Sixes and wickets</button>}
       </div>
       <button className="link" onClick={() => go('/m/demo')}>Back to the live match</button>
-    </section>
-  );
-}
-
-/** Shown once, to someone who has not been here before. */
-function Welcome() {
-  const [show, setShow] = useState(!toured());
-  const tour = useStore((s) => s.tour);
-  if (!show || tour != null) return null;
-  return (
-    <section className="welcome" aria-label="New here?">
-      <p><b>New here?</b><span> Take a 20 second look at what is where.</span></p>
-      <button className="chip" onClick={() => { setShow(false); set({ tour: 0 }); }}>Show me around</button>
-      <button className="icon" aria-label="No thanks" onClick={() => { markToured(); setShow(false); }}><Icon name="close" size={18} /></button>
     </section>
   );
 }
