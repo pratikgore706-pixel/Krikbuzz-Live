@@ -6,9 +6,13 @@
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
-![The front page: a full stadium with the batter and bowler of the live match standing large in front](docs/img/front.jpg)
+![The front page at night: a child bats in a narrow lane strung with lamps, with the floodlit stadium at the end of it](docs/img/front.jpg)
 
-![The match screen in daylight: a 3D ground, the batter and bowler beside the score, a tug of war for who is winning, and commentary on the right](docs/img/match.jpg)
+![Four stops of the front page: the ball flies over the rooftops, the bowler holds it, its light goes out to the city, and it lands on a phone](docs/img/story.jpg)
+
+*The front page is one story. Scroll, and the ball a child hits in a lane flies into the stadium, goes for six, and lands on your phone. The six is a real ball of the match, and the phone shows its real score.*
+
+![The match screen: a 3D ground, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
 
 ![Batting yourself: the camera is behind the batter and a yellow ring closes on the ball](docs/img/bat.jpg)
 
@@ -18,14 +22,14 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 *The match rewound 77 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
-![Four phone screens: the match, insights, batting an over yourself, and an answer with tappable numbers](docs/img/phone.jpg)
+![Four phone screens: the front page, the match, a locked prediction, and Ask AI saying hello and answering with tappable numbers](docs/img/phone.jpg)
 
 ## Try it in two minutes
 
 1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**.
 2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
 3. Press **You bat** (on a phone, **Face the bowler yourself**) and tap when the ring closes on the ball.
-4. Open **Predict**, pick a range for a coming over, and choose **Try it as a guest**. No form to fill in. Then watch your call ball by ball, and see if you beat the computer.
+4. Open **Predict**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
 5. Press **Live** at the top of the ground to see the delay and that no ball is missing. There, press **Cut my network**, wait a few balls, and come back. Every ball you missed is there, in order, with the story.
 6. Press the round **Ask AI** button, say hello, then type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
 
@@ -45,8 +49,8 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 284 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 28 tests pass: guest login, predict, chat, network drop, proof, rewind, finished matches, cheering, batting |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 304 tests pass |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 40 tests pass: the front page story, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
@@ -72,10 +76,12 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 
 | Feature | What a fan sees |
 |---|---|
+| The front page | One ball from a lane to your phone, in one 3D world that follows your scrolling in both directions. Each stop lets you try the thing it talks about. |
+| The latest ball | What happened, where it went and what the AI says about it, on one card. A small spark marks lines the AI wrote. |
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. The big screens in the stands show the real score. |
 | Batter and bowler | They stand beside the score in 3D and act out every ball: the shot, the celebration, the walk back. |
 | Bat an over yourself | Face the six balls that were just bowled, slowed a little for a thumb. Tap when the ring closes. Your runs against the real ones. |
-| Predict and beat the computer | Your call for this over is tracked ball by ball with its chance of coming true. The computer makes its own pick, from the overs so far, and you see who is ahead. |
+| Predict and beat the computer | A ring counts the balls left before your pick locks, and your points arrive on whatever screen you are on. Your call for this over is tracked ball by ball with its chance of coming true. The computer makes its own pick, from the overs so far, and you see who is ahead. |
 | Cheer | One tap, and hands go up in the stands on everyone's screen. |
 | Is it really live? | Tap **Live** for the delay measured on your screen, balls received, balls missing, and a button that cuts your own network. |
 | Dark and light | Dark for everyone at first. The **Dark** switch in the top bar changes the app and the stadium together, and nothing else does. |
@@ -105,7 +111,7 @@ flowchart LR
 
 - `shared/`: the rules of cricket, the simulator and the insights, used by both the server and the browser.
 - `server/`: accounts, realtime, predictions, chat and AI.
-- `web/`: the screens and the 3D ground.
+- `web/`: the screens, the 3D ground (`scene.ts`) and the front page story (`journey.ts`).
 - `tests/`: every rule, guardrail and line of the contract.
 
 ## The brief, line by line
