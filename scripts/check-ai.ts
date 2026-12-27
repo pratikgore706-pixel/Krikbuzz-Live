@@ -1,4 +1,4 @@
-/** Tries your AI key once and says in plain words whether it works:  npm run check:ai */
+/** Tries your AI key once and says in plain words whether it works: npm run check:ai */
 import '../server/config.ts';
 import { makeLlm, providersFromEnv } from '../server/llm.ts';
 const list = providersFromEnv();

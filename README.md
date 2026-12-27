@@ -33,7 +33,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**. A short guide opens by itself and explains each part and each button while the match goes on. **Not now** closes it, and **Guide** at the top opens it again.
 2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
 3. Press **You bat** on the ground, and tap when the ring closes on the ball.
-4. Open **Predict**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
+4. Open **Predict and leaderboard**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
 5. Press **Live** at the top of the ground to see the delay and that no ball is missing. There, press **Cut my network**, wait a few balls, and come back. Every ball you missed is there, in order, with the story.
 6. Press **Ask AI**, say hello, then type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
 7. Press **Matches** at the top to see the points table, search for a team, and open a finished match. **Play from the first ball** hides the result until you get there, and **Live** at the top brings you back.
@@ -68,6 +68,8 @@ The live link was measured on 26 December 2026. A first 15 minute run that day d
 Later that day a short run had 1 delivery of 600 at 1.05 seconds. With 300 fans, 2 of 36,600 took over a second, often for several fans on the same ball, which looks like packets lost on the way. The server now sends two tiny pings right behind each ball, so a lost packet is noticed and sent again sooner. After that, 2 of 73,200 deliveries took over 0.7 seconds, against 8 of 36,600 before. This is one afternoon on one network, so a late ball can still happen.
 
 On 27 December, 50 fans in three runs: 6 of 21,100 deliveries took over a second, the slowest 3.5 seconds for one fan, and no ball was missed. With a copy of the app and the 50 fans on one machine, the slowest took 4 milliseconds, so the waits look like trouble on the way, not in the app. Two more pings now follow each ball. In the run after that, 99.9% of deliveries arrived within 0.26 seconds. A later run had 1 of 3,700 deliveries at 1.06 seconds. In the next, none of 3,698 took over a second. The afternoon version was run twice: 1 of 3,700 deliveries took 1.03 seconds, then none did and the slowest was 0.27. The evening version was run three times, for 3 minutes each: 8 of 11,100 deliveries took over a second, the slowest 1.35, and the typical one took 0.15. On one machine, with no internet in between, its slowest was 3 milliseconds. No ball was missed in any of these runs.
+
+Each late ball was one fan's connection stalling while others already had the ball. So the app now fetches an overdue ball over a second connection, and shows whichever copy comes first. With that, 50 fans were timed from two places, one of them a GitHub machine: 11,150 deliveries, none over a second, the slowest 0.73, none missed. It needed the second way for 8 of them. The load test does the same as the app, and prints what the live line alone did as a separate line.
 
 ## Start it
 
