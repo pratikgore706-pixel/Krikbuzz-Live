@@ -161,6 +161,8 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('shows a new fan around, lets them try things on the way, and does not ask twice', async () => {
     const page = await open(width, height), card = page.locator('.tcard');
     await page.evaluate(() => localStorage.removeItem('kb.guide'));
+    // On a slow machine enough balls pass between two visits to open "You missed 6 balls" first. A fan closes that, and so does this one.
+    await page.addLocatorHandler(page.locator('dialog[open]'), () => page.keyboard.press('Escape'));
     // The first two visits are without the setting that says this fan has been here before.
     await page.addInitScript(() => { const visits = Number(sessionStorage.getItem('visits')); if (visits < 2) localStorage.removeItem('kb.guide'); sessionStorage.setItem('visits', `${visits + 1}`); });
     await page.goto(`${BASE}/m/demo`);
