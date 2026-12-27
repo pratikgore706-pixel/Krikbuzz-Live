@@ -12,21 +12,21 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 *The front page is one ball in very slow motion, and your scroll is the clock. The lights come on, it bounces, it is hit, and it comes straight through your screen. Then time stops. Scroll up and the glass puts itself back together. The speed is that of the newest real ball, and the boards show the real score.*
 
-![The match screen: who is playing whom across the top, a 3D ground with a floating pill of sections on its right, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
+![The match screen: who is playing whom across the top, a 3D ground, the batter and bowler beside the score, a tug of war for who is winning, the latest ball beside it, and a floating pill of sections in its own strip on the far right](docs/img/match.jpg)
 
 ![Batting yourself: the camera is behind the batter and a yellow ring closes on the ball](docs/img/bat.jpg)
 
 *Your turn. The same six balls the real batter just faced, on the same ground. The live score keeps going underneath.*
 
-![The match rewound to over 13.1: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 6.6: a yellow bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
-*The match rewound 9 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
+*The match rewound 8 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
 
 ![Four phone screens: the front page, the match, a locked prediction, and Ask AI saying hello and answering with tappable numbers](docs/img/phone.jpg)
 
 ## Try it in two minutes
 
-1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**.
+1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Show me around**. The ball from the logo walks you through the match page in a minute, while the match goes on. Or press **Watch the live match** and look around yourself.
 2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
 3. Press **You bat** (on a phone, **Face the bowler yourself**) and tap when the ring closes on the ball.
 4. Open **Predict**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
@@ -49,17 +49,18 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 304 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 43 tests pass: the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 305 tests pass |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 52 tests pass: the loading screen, the guided tour, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
+| First visit on a slow phone network (1.6 Mbit/s), measured before and after | Something to look at after 0.2 seconds instead of 1.2. The live score after 1.5 seconds, as before |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |
 
 The live link was measured on 26 December 2026. A first 15 minute run that day did not pass: one wait between balls was 3.08 seconds and one ball took 1.3 seconds to reach one fan. Balls now come every 2.4 seconds instead of 2.6, and the run above is the one after that change. Repeat it with `npm run load`.
 
 Later that day a short run had 1 delivery of 600 at 1.05 seconds. With 300 fans, 2 of 36,600 took over a second, often for several fans on the same ball, which looks like packets lost on the way. The server now sends two tiny pings right behind each ball, so a lost packet is noticed and sent again sooner. After that, 2 of 73,200 deliveries took over 0.7 seconds, against 8 of 36,600 before. This is one afternoon on one network, so a late ball can still happen.
 
-On 27 December, 50 fans in three runs: 6 of 21,100 deliveries took over a second, the slowest 3.5 seconds for one fan, and no ball was missed. With a copy of the app and the 50 fans on one machine, the slowest took 4 milliseconds, so the waits look like trouble on the way, not in the app. Two more pings now follow each ball. In the run after that, 99.9% of deliveries arrived within 0.26 seconds. In the last run of the day, on the newest version, 1 of 3,700 deliveries took 1.06 seconds, 99% arrived within 0.2, and again no ball was missed.
+On 27 December, 50 fans in three runs: 6 of 21,100 deliveries took over a second, the slowest 3.5 seconds for one fan, and no ball was missed. With a copy of the app and the 50 fans on one machine, the slowest took 4 milliseconds, so the waits look like trouble on the way, not in the app. Two more pings now follow each ball. In the run after that, 99.9% of deliveries arrived within 0.26 seconds. A later run had 1 of 3,700 deliveries at 1.06 seconds. In the last run of the day, on the newest version, none of 3,698 took over a second: the slowest was 0.39, 99% arrived within 0.21, and again no ball was missed.
 
 ## Start it
 
@@ -79,6 +80,8 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 | Feature | What a fan sees |
 |---|---|
 | The front page | One ball from the dark to broken glass, drawn live in 3D as you scroll, forwards or backwards. No video and no downloaded models. |
+| The guided tour | The ball from the logo shows a new fan around in nine stops. The page under it stays alive: it asks you to press things, and notices when you do. Open it again from **Guide**. |
+| While it loads | The name, one line about the app and a seam that gets stitched as each part really arrives. Then every part of the page shows its own grey shape until it is ready, so nothing jumps. |
 | The latest ball | What happened, where it went and what the AI says about it, on one card. A small spark marks lines the AI wrote. |
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. The big screens in the stands show the real score. |
 | Batter and bowler | They stand beside the score in 3D and act out every ball: the shot, the celebration, the walk back. |
