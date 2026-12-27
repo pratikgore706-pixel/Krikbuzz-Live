@@ -274,7 +274,7 @@ function WhatIf({ seq, close }: { seq: number; close: () => void }) {
         <div className="alt"><small>{alt.label}</small><b>{sim ? Math.round(sim.other) : 0}%</b><Hundred n={sim?.other ?? 0} colour={teamVar(team)} /></div>
       </div>
       <p className="cap">Each dot is one match out of 100. Filled dots are wins for {TEAMS[team].city}.</p>
-      <p className="verdict">{!sim || sim.n < RUNS ? `Playing out the match… ${(sim?.n ?? 0).toLocaleString()} times so far` : diff === 0 ? `It would hardly have mattered to ${TEAMS[team].city}.` : `${TEAMS[team].city}'s chance would be ${Math.abs(diff)} points ${diff > 0 ? 'higher' : 'lower'}.`}</p>
+      <p className="verdict">{!sim || sim.n < RUNS ? `Playing out the match… ${(sim?.n ?? 0).toLocaleString()} times so far` : diff === 0 ? `It would hardly have mattered to ${TEAMS[team].city}.` : `${TEAMS[team].city}'s chance would be ${Math.abs(diff)} point${Math.abs(diff) === 1 ? '' : 's'} ${diff > 0 ? 'higher' : 'lower'}.`}</p>
       {sim && sim.a.length > 0 && ball.innings === 1 && <Hist a={sim.a} b={sim.b} team={team} alt={alt.label} />}
       <small className="fine">Each version is played to the end {RUNS.toLocaleString()} times on your phone, using every batter's and bowler's strength. It is an estimate.</small>
     </Dialog>

@@ -30,3 +30,5 @@
 @media (min-width: 960px) and (max-height: 800px) { .big .arena { flex-basis: 170px; } .watch .scoreboard { gap: 10px 32px; padding-block: 12px; } .watch .runs { font-size: 48px; } .watch .win { padding-block: 6px 10px; } }
 @media (max-width: 959px) and (max-height: 770px) { .tab-live:not(.big) .stage { height: 200px; min-height: 0; } }
 @media (max-width: 959px) and (max-height: 655px) { .tab-live:not(.big) .stage { height: 150px; } .tab-live .chase .other { display: none; } }
+/* The Ask AI button floats over this corner on a phone, so nothing that is read there runs under it. */
+@media (max-width: 959px) { .latest .told-by, .latest .how { padding-right: 36px; } } @media (max-width: 959px) and (max-height: 790px) { .scoreboard .over { padding-right: 52px; } }

@@ -10,6 +10,7 @@ import { QuickPredict } from './Predict';
 import { TurnCard } from './Turn';
 import { TopInsight } from './TopInsight';
 import { forecast, liteOf } from '@shared/sim';
+import { inningsHeadline } from '@shared/story';
 
 export function LiveTab({ wide }: { wide: boolean }) {
   const { game, summaries, at, conn } = useShown();
@@ -53,11 +54,11 @@ function LookBack() {
 export function WinBar() {
   const { balls, game } = useShown();
   const chance = balls.at(-1)?.winChance;
-  if (!chance || !game) return null;
+  if (!chance || !game || game.result) return null;
   const [a, b] = [...game.meta.teams].sort() as [TeamCode, TeamCode], x = chance[a] ?? 50;
   return (
     <section className="win" aria-label={`Chance of winning: ${TEAMS[a].name} ${x}%, ${TEAMS[b].name} ${100 - x}%`}>
-      <h2>{game.result ? 'How it finished' : 'Win chance'}</h2>
+      <h2>Win chance</h2>
       <p><span>{TEAMS[a].city} <b>{x}%</b></span><span><b>{100 - x}%</b> {TEAMS[b].city}</span></p>
       <div className="share" aria-hidden="true"><i data-team={a} style={{ width: `${x}%` }} /><i data-team={b} /></div>
     </section>
@@ -95,10 +96,11 @@ export function Facts({ inn }: { inn: Innings }) {
 }
 
 export function SummaryCard({ s }: { s: Summary }) {
+  const inn = useShown().game?.innings.find((i) => i.no === s.innings);
   const show = (seqs: number[], title: string) => openSheet({ kind: 'proof', title, seqs, how: 'These are the balls behind this highlight.' });
   return (
     <section className="summary">
-      <h2>{s.headline}</h2>
+      <h2>{inn ? inningsHeadline(inn) : s.headline}</h2>
       <ol>{s.highlights.map((h, i) => <li key={i}><button onClick={() => show(h.seqs, ['The batting', 'The bowling', 'The big over'][i]!)}>{h.text}</button></li>)}</ol>
       <small>{s.source === 'ai' ? 'Told by AI, checked against the scorecard.' : 'Written from the scorecard.'} Tap a line to see its balls.</small>
     </section>

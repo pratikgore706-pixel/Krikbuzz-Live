@@ -168,8 +168,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.addInitScript(() => { if (!sessionStorage.getItem('again')) localStorage.removeItem('kb.toured'); sessionStorage.setItem('again', '1'); });
     await page.goto(`${BASE}/m/demo`);
     // Nobody has to look for it: the first visit opens it.
-    await card.getByRole('button', { name: 'Start' }).click();
-    await card.getByRole('heading', { name: 'The ground' }).waitFor();
+    await card.getByRole('heading', { name: 'This is the live match' }).waitFor();
     // The page under the tour can be used, and the tour notices.
     await page.locator('.stage-tools').getByRole('button', { name: 'Replay' }).click();
     await card.getByText('Done.').waitFor();
@@ -183,7 +182,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
-    expect(seen.size).toBeGreaterThanOrEqual(7);
+    expect(seen.size).toBeGreaterThanOrEqual(4);
     await card.getByRole('button', { name: 'Done' }).click();
     await page.goto(`${BASE}/m/demo`);
     await page.locator('.row').first().waitFor();

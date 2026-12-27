@@ -9,23 +9,16 @@ import './tour.css';
 
 type S = ReturnType<typeof get>;
 interface Step { at: string; title: string; text: string; /** Something to press, and how to tell that it was pressed. */ go?: { say: string; done: (now: S, replays: number) => boolean } }
-const GROUND: Step = { at: '.stage', title: 'The ground', text: 'Every ball is played out here from its real line, speed and distance. More holds the other cameras and every shot of the innings.', go: { say: 'Press Replay to see the last ball again.', done: (_, replays) => replays > 0 } };
 const LIVE: Step[] = [
-  { at: '', title: 'A quick look around', text: 'Nine short stops. The match carries on behind this, and you can leave at any time.' },
-  GROUND,
-  { at: '.onair', title: 'Really live', text: 'How many fans are watching, and how long a ball takes to reach you. Lose your network and you still get every ball you missed. Press it to test that.' },
-  { at: '.scoreboard', title: 'The score', text: 'The score and what is needed, both batters and the bowler, and every ball of this over. Press a name to see how that player is doing.' },
-  { at: '.quick-call', title: 'Call the next over', text: 'Guess how many runs the next over brings: 10 points if you are right, 3 if you are close. You can play as a guest.' },
+  { at: '.stage', title: 'This is the live match', text: 'Every ball is played out here from its real line, speed and distance. Five short stops show you the rest, and you can leave at any time.', go: { say: 'Press Replay to see the last ball again.', done: (_, replays) => replays > 0 } },
+  { at: '.scoreboard', title: 'The score', text: 'Who is batting, who is bowling, and every ball of this over. Press a name to see how that player is doing.' },
+  { at: '.quick-call', title: 'Call the next over', text: 'Guess how many runs it brings: 10 points if you are right, 3 if you are close. You can play as a guest.' },
   { at: '.sections', title: 'The rest of the match', text: 'Insights, the scorecard, predictions and the fan chat are always one press away.', go: { say: 'Press Insights to see what matters right now.', done: (s) => s.tab === 'insights' } },
-  { at: '.feed', title: 'Every ball opens', text: 'Watch it again, go back to that moment, or change it: what if that wicket had been a six?', go: { say: 'Press any ball in the list.', done: () => !!document.querySelector('.row.open') } },
-  { at: '.ask-fab', title: 'Ask AI', text: 'Type or speak a question about this match. Every number is counted from the balls, and you can see which ones. If the match cannot answer it, it says so.' },
-  { at: '.topbar', title: 'Matches and settings', text: 'Matches has the live one and the recent ones. On the right are the theme, your profile, and settings for language, sound and wicket alerts. This guide is there too.' },
+  { at: '.ask-fab', title: 'Ask AI', text: 'Ask anything about this match. Every number is counted from the balls, and you can see which ones. Guide, at the top or in settings, shows you this again.' },
 ];
 /** A finished match has nothing to predict or chat about, but it can be played again. */
 const PAST: Step[] = [
-  { at: '', title: 'This match is over', text: 'You can still watch all of it. Five short stops show you how.' },
-  { at: '.lookback', title: 'Watch it again', text: 'Play it from the first ball, with the result hidden until you get there, or see only the sixes and wickets.' },
-  GROUND,
+  { at: '.lookback', title: 'This match is over', text: 'You can still watch all of it. Play it from the first ball, with the result hidden until you get there, or see only the sixes and wickets.' },
   { at: '.sections', title: 'How it was won', text: 'The scorecard has every player. Insights has the balls that turned the match.', go: { say: 'Press Scorecard.', done: (s) => s.tab === 'card' } },
   { at: '.ask-fab', title: 'Ask about it', text: 'Who top scored? Which over cost the most? Answers are counted from the balls of this match.' },
 ];
@@ -96,7 +89,7 @@ export default function Tour() {
           <small>{step + 1} of {STEPS.length}</small>
           {!last && <button className="quiet" onClick={end}>Skip</button>}
           {step > 0 && <button className="quiet" onClick={() => move(-1)}>Back</button>}
-          <button className="primary" onClick={() => (last ? end() : move(1))}>{last ? 'Done' : step ? 'Next' : 'Start'}</button>
+          <button className="primary" onClick={() => (last ? end() : move(1))}>{last ? 'Done' : 'Next'}</button>
         </div>
       </div>
     </div>

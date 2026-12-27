@@ -13,7 +13,7 @@ export function Header({ match, children }: { /** On the match page a phone need
       <a className="btn to-matches" href="/matches" onClick={to('/matches')} aria-current={location.pathname === '/matches' ? 'page' : undefined}>Matches</a>
       <nav aria-label="Main">
         {children}
-        <button className="dark-switch" role="switch" aria-checked={dark} aria-label="Dark theme" onClick={() => { setTheme(dark ? 'day' : 'night'); if (location.pathname === '/') toast(dark ? 'The match pages are light now. This page is always at night.' : 'The match pages are dark now, like this one.'); }}><span>Dark</span><i><Icon name={dark ? 'moon' : 'sun'} size={12} /></i></button>
+        <button className="dark-switch" role="switch" aria-checked={dark} aria-label="Dark theme" onClick={() => { setTheme(dark ? 'day' : 'night'); if (location.pathname === '/') toast(dark ? 'The match pages are light now. This page is always at night.' : 'The match pages are dark now, like this one.'); }}><Icon name="moon" size={16} /><span>Dark</span><i /></button>
         {!user && <button className="btn login" onClick={() => openSheet({ kind: 'login', mode: 'login' })}>Log in</button>}
         <button className="mine-btn" onClick={() => openSheet({ kind: 'menu' })} aria-label={user ? `Your profile and settings, ${user.name}` : 'Settings'} aria-haspopup="dialog">
           {user ? <Avatar id={user.id} name={user.name} size={32} /> : <i className="avatar none"><Icon name="gear" size={18} /></i>}

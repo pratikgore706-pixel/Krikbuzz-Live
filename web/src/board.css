@@ -30,6 +30,7 @@
   .match:not(.tab-live) .side { grid-template-columns: auto auto 1fr; gap: 0 10px; } .match:not(.tab-live) .team { grid-column: auto; } .match:not(.tab-live) .runs { font-size: 28px; } .match:not(.tab-live) .state { text-align: right; font-size: 14px; } .match:not(.tab-live) .state .need { display: block; }
   .match:not(.tab-live) .overs-now { display: block; color: var(--board-ink2); font-size: 14px; }
 }
+@container watch (min-width: 620px) and (max-width: 840px) { .figures div:nth-child(3) { display: none; } }
 @media (max-width: 440px) { .scoreboard:not(.chase) .figures div:nth-child(3) { display: none; } }
 @media (max-width: 350px) { .over { gap: 9px; } .over .marks { gap: 3px; } .over .mark { width: 24px; } }
 
