@@ -250,6 +250,20 @@ describe('chat', () => {
     expect(shown).not.toContain('said yesterday');
     c.sock.close();
   });
+  it('hands out older messages a page at a time, in order, with none twice', async () => {
+    const t = await fan(), id = (await call('/api/auth/me', undefined, t)).body.user.id;
+    await server.db.query("INSERT INTO chat (match_id, user_id, name, text) SELECT 'exhibition', $1, 'Asha', 'line ' || n FROM generate_series(1, 7) n", [id]);
+    const seen: string[] = [];
+    let before = '', more = true;
+    for (let i = 0; more && i < 9; i++) {
+      const r = (await call(`/api/matches/exhibition/chat?limit=3${before}`)).body;
+      seen.unshift(...r.messages.map((m: any) => m.text));
+      ({ more } = r);
+      before = `&before=${r.messages[0].id}`;
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `line ${n}`));
+    for (const bad of ['before=0', 'before=x', 'limit=0', 'limit=5000']) expect((await call(`/api/matches/demo/chat?${bad}`)).status, bad).toBe(400);
+  });
   it('allows 5 messages in 10 seconds, then says 429', async () => {
     const t = await fan();
     const r = await Promise.all(Array.from({ length: 8 }, (_, i) => call('/api/matches/demo/chat', { text: `shot number ${i}` }, t)));

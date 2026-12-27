@@ -236,8 +236,10 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   app.get('/api/matches/:id/chat', async (req) => {
     const m = matchOf(req);
-    const rows = await db.query('SELECT id, user_id AS "userId", name, text, created_at AS ts FROM chat WHERE match_id = $1 AND created_at > $2 ORDER BY id DESC LIMIT 60', [m.id, new Date(Date.now() - CHAT_SHOWN_MS)]);
-    return { messages: rows.reverse().map((r) => ({ ...r, ts: new Date(r.ts).getTime() })) };
+    // The newest messages first, and the ones before them a page at a time, as a fan scrolls up.
+    const q = parse(z.object({ before: z.coerce.number().int().positive().max(2 ** 31 - 1).default(2 ** 31 - 1), limit: z.coerce.number().int().min(1).max(100).default(40) }), req.query);
+    const rows = await db.query('SELECT id, user_id AS "userId", name, text, created_at AS ts FROM chat WHERE match_id = $1 AND created_at > $2 AND id < $3 ORDER BY id DESC LIMIT $4', [m.id, new Date(Date.now() - CHAT_SHOWN_MS), q.before, q.limit + 1]);
+    return { messages: rows.slice(0, q.limit).reverse().map((r) => ({ ...r, ts: new Date(r.ts).getTime() })), more: rows.length > q.limit };
   });
   app.post('/api/matches/:id/chat', async (req, reply) => {
     const user = await auth.require(req);
@@ -293,7 +295,13 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
       root: web, cacheControl: false,
       setHeaders: (res, path) => { res.header('cache-control', path.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache'); },
     });
-    app.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'));
+    // Every page of the app is one file. An address it does not know still gets it, to say so nicely, with the honest status.
+    // A missing file is just missing: sending the page in its place would break an old tab that asks for a part of the last version.
+    app.setNotFoundHandler((req, reply) => {
+      const path = req.url.split('?')[0]!;
+      if (/^\/(assets|film)\/|\.\w{2,5}$/.test(path)) return reply.code(404).type('text/plain').send('Not found');
+      return reply.code(path === '/' || /^\/m\/[\w-]+\/?$/.test(path) ? 200 : 404).sendFile('index.html');
+    });
   }
 
   let closing = false;
