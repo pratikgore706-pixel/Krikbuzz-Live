@@ -43,6 +43,7 @@ async function open(width: number, height: number): Promise<Page> {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem('kb.toured', '1');
+    localStorage.setItem('kb.toured.past', '1');
     (window as any).__draw = true; // the front page draws its film here even without a graphics card
     // Hold the ground still from the start: without a graphics card it would take the whole processor. draw(true) lets it go.
     let ground: any;
@@ -51,6 +52,7 @@ async function open(width: number, height: number): Promise<Page> {
   await page.goto(`${BASE}/m/demo`);
   await page.locator('.row').first().waitFor();
   await page.waitForFunction(() => !!(window as any).__ground);
+  await page.locator('#splash').waitFor({ state: 'detached' });
   return page;
 }
 /** The front page's film draws its first picture and then waits for the test to move it. */
@@ -60,6 +62,11 @@ async function film(page: Page) {
 }
 const gate = () => { let open = () => {}; return { opened: new Promise<void>((r) => { open = r; }), open: () => open() }; };
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
+/** The buttons over the ground that are not needed all the time are in one small menu. */
+async function more(page: Page, name: string) {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.tool-menu').getByRole('button', { name }).click();
+}
 /** Predicting asks a visitor to log in, which is how most fans will meet the login. */
 async function predictAsGuest(page: Page) {
   await tab(page, 'Predict');
@@ -160,28 +167,28 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     // Once more without the setting that says this fan has been here before.
     await page.addInitScript(() => { if (!sessionStorage.getItem('again')) localStorage.removeItem('kb.toured'); sessionStorage.setItem('again', '1'); });
     await page.goto(`${BASE}/m/demo`);
-    await page.getByRole('region', { name: 'New here?' }).getByRole('button', { name: 'Show me around' }).click();
-    await card.getByRole('button', { name: 'Show me around' }).click();
+    // Nobody has to look for it: the first visit opens it.
+    await card.getByRole('button', { name: 'Start' }).click();
     await card.getByRole('heading', { name: 'The ground' }).waitFor();
     // The page under the tour can be used, and the tour notices.
-    await page.getByRole('button', { name: width < 960 ? 'Bigger' : 'Stumps', exact: true }).click();
-    await card.getByText('That is it.').waitFor();
+    await page.locator('.stage-tools').getByRole('button', { name: 'Replay' }).click();
+    await card.getByText('Done.').waitFor();
     const seen = new Set<string>();
-    while (!await card.getByRole('button', { name: 'Start watching' }).count()) {
+    while (!await card.getByRole('button', { name: 'Done' }).count()) {
       const title = await card.locator('h2').innerText();
       seen.add(title);
-      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('That is it.').waitFor(); }
+      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('Done.').waitFor(); }
       const box = (await card.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, title).toBe(true);
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
     expect(seen.size).toBeGreaterThanOrEqual(7);
-    await card.getByRole('button', { name: 'Start watching' }).click();
+    await card.getByRole('button', { name: 'Done' }).click();
     await page.goto(`${BASE}/m/demo`);
     await page.locator('.row').first().waitFor();
     await page.waitForTimeout(2800);
-    expect(await page.locator('.invite').count()).toBe(0);
+    expect(await card.count()).toBe(0);
     await page.context().close();
   });
 
@@ -278,12 +285,21 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.context().close();
   });
 
-  it('opens a finished match from the front page, plays it from the first ball, and goes back to the live one', async () => {
-    const page = await open(width, height);
+  it('finds a finished match by its team, shows a new fan around it, plays it from the first ball, and goes back to the live one', async () => {
+    const page = await open(width, height), rows = page.locator('.matches li');
+    await page.addInitScript(() => localStorage.removeItem('kb.toured.past'));
     await page.goto(BASE);
     await page.locator('#splash').waitFor({ state: 'detached' });
-    await page.getByRole('button', { name: /^(All m|M)atches$/ }).first().click();
-    await page.locator('.earlier a').first().click();
+    await page.locator('.hero').getByRole('link', { name: 'Recent matches' }).click();
+    await page.getByRole('heading', { name: 'Matches', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Recent' }).click();
+    const team = await rows.first().locator('.sides strong').first().innerText(), box = page.getByRole('searchbox');
+    await box.fill('no such team');
+    await page.getByText(/No match/).waitFor();
+    await box.fill(team.split(' ')[0]!.toLowerCase());
+    await rows.filter({ hasText: team }).first().getByRole('link').click();
+    await page.locator('.tcard').getByRole('heading', { name: 'This match is over' }).waitFor();
+    await page.locator('.tcard').getByRole('button', { name: 'Skip' }).click();
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
     expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(3);
     await page.getByRole('button', { name: 'Play from the first ball' }).click();
@@ -313,7 +329,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('hears another fan cheer, and shows how live it is', async () => {
     const one = await open(width, height), two = await open(width, height);
     const heard = two.locator('.hands span').first().waitFor({ state: 'attached' });
-    await one.getByRole('button', { name: 'Cheer' }).click();
+    await more(one, 'Cheer with everyone');
     await heard;
     await two.locator('.onair').click();
     await two.getByRole('dialog').getByText('balls missing').waitFor();
@@ -323,7 +339,8 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('lets the fan bat the last over, and keeps the live score going', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
-    await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
+    while (await page.locator('.row').count() < 8) await page.waitForTimeout(400);
+    await more(page, 'Bat this over yourself');
     // Time passes on the ground without drawing it, or a slow test machine would take minutes over one ball.
     await page.evaluate(() => void setInterval(() => (window as any).__ground.step(0.05), 50));
     const before = await score.innerText();
@@ -333,6 +350,21 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.getByRole('button', { name: 'Stop' }).click();
     await page.locator('.turn').waitFor({ state: 'detached' });
     await page.context().close();
+  });
+
+  it.runIf(width >= 960)('gives the panel more room when its edge is dragged, and remembers it', async () => {
+    const page = await open(width, height), wide = async () => (await page.locator('.panel').boundingBox())!.width, was = await wide(), line = (await page.locator('.divider').boundingBox())!;
+    await page.mouse.move(line.x, height / 2);
+    await page.mouse.down();
+    await page.mouse.move(line.x + (width < 1100 ? -25 : -60), height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs(await wide() - was)).toBeGreaterThan(3);
+    const now = await wide();
+    await page.reload();
+    await page.locator('.row').first().waitFor();
+    await expect.poll(async () => Math.abs(await wide() - now)).toBeLessThan(2);
+    await page.locator('.divider').dblclick();
+    await expect.poll(async () => Math.abs(await wide() - was)).toBeLessThan(2);
   });
 
   it('never scrolls sideways', async () => {
