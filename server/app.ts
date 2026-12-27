@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 import compress from '@fastify/compress';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
@@ -105,6 +106,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     }
   });
 
+  await app.register(cors, { origin: '*', methods: ['GET', 'POST', 'PATCH', 'DELETE'], exposedHeaders: ['retry-after'] });
   await app.register(compress, { threshold: 1024 });
   const web = resolve('dist/web'), page = existsSync(`${web}/index.html`) ? readFileSync(`${web}/index.html`, 'utf8') : '';
   const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`);

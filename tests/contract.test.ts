@@ -370,11 +370,15 @@ describe('people who try to break in', () => {
       expect((await call('/api/matches/demo/simulate', { action: 'ball' }, t)).status, t).toBe(401);
     }
   });
-  it('tells the browser to run only our own code, and lets no other site read the answers', async () => {
+  it('tells the browser to run only our own code, and lets a page on another site call the API without cookies', async () => {
     const r = await fetch(`${base}/api/auth/me`, { headers: { origin: 'https://evil.example' } });
     expect(r.headers.get('content-security-policy')).toMatch(/default-src 'self'.*object-src 'none'.*frame-ancestors 'self'/);
     expect(r.headers.get('content-security-policy')).not.toMatch(/script-src[^;]*unsafe/);
-    expect(r.headers.get('access-control-allow-origin')).toBeNull();
+    expect(r.headers.get('access-control-allow-origin')).toBe('*');
+    expect(r.headers.get('access-control-allow-credentials')).toBeNull();
+    const ask = await fetch(`${base}/api/matches/demo/predictions`, { method: 'OPTIONS', headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' } });
+    expect(ask.status).toBe(204);
+    expect(ask.headers.get('access-control-allow-headers')).toMatch(/authorization/i);
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
   });
   it('hangs up on a line that never stops talking, and slows down a fan who hammers predictions', async () => {
