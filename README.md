@@ -102,9 +102,9 @@ No login is needed to watch, or to ask the AI.
 | Fan | `fan@krikbuzz.example` with password `HowzatDemo2026` | Predict, chat, earn points. Works on the live link and on your own copy |
 | Your own fan | Press **Play as a guest** (one tap, no form), or sign up with any email | The same, with your own name and points |
 | Admin, on your own copy | Printed in the window when you run `npm start` | Control the match: bowl any ball at once, such as a six, a wicket or a wide |
-| Admin, on the live link | Not published. Ask me and I will send it | The same |
+| Admin, on the live link | `admin@krikbuzz.local` with password `nVzfxi5xik4HvyfA`. Log in, open a match, press your profile icon at the top right, then **Match control** | The same, at most 20 balls a minute |
 
-The fan login is public on purpose and is used nowhere else. Everyone who uses it shares one name and one guess per over, so a guest login is better for trying predictions. The live admin login is private because an admin decides the next ball in a match that everybody is watching and predicting.
+Both logins are test logins for this app only, and public on purpose. Everyone who uses the fan login shares one name and one guess per over, so a guest login is better for trying predictions. The admin login works on the match that everybody is watching, so please go easy on the wickets.
 
 ## What makes it different
 
