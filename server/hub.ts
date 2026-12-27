@@ -39,12 +39,13 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
 
   /**
    * If the last packet of a ball is lost on the way, nothing follows it, so the sender notices late: 0.7 to 1.2 seconds on the
-   * live link, for 1 delivery in 4,500. Two tiny pings right behind the ball make the loss show at once, and it is sent again.
+   * live link, for 1 delivery in 4,500. Tiny pings right behind the ball make the loss show at once, and it is sent again.
+   * Sometimes the first pings are lost with the ball, or the second copy is lost too, so two more follow a little later.
    * Browsers answer pings by themselves, and no page or program ever sees them.
    */
   function nudge(room: Set<Client>) {
     if (room.size > NUDGE_UP_TO) return;
-    for (const ms of [40, 120]) setTimeout(() => { for (const c of room) if (c.ws.readyState === 1) c.ws.ping(); }, ms).unref();
+    for (const ms of [40, 120, 300, 600]) setTimeout(() => { for (const c of room) if (c.ws.readyState === 1) c.ws.ping(); }, ms).unref();
   }
 
   function deliver(matchId: string, msg: BusEvent['msg']) {
