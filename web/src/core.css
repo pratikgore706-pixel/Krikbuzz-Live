@@ -7,7 +7,7 @@
 /* Between a phone and a computer the batter's column is narrow, so a word goes before a number is squeezed. */
 @container watch (min-width: 700px) and (max-width: 1000px) { .duel em { display: none; } .duel.bat { padding-right: 8px; } .duel span b { font-size: 31px; } }
 @container watch (min-width: 700px) { .figures { justify-self: stretch; margin: 9px 0 0; } .figures div:first-child { padding-left: 12px; } }
-@media (max-width: 959px) { .tab-live .scoreboard:not(.chase) .state { display: none; } .tab-live .scoreboard:not(.chase) .figures { grid-column: auto; margin: 0; } .scoreboard:not(.chase) .figures div:nth-child(3) { display: none; } .scoreboard:not(.chase) .figures div:first-child { padding-left: 0; } .chase .figures { margin-top: 9px; } }
+@media (max-width: 959px) { .tab-live .scoreboard:not(.chase) .state { display: none; } .tab-live .scoreboard:not(.chase) .figures { grid-column: auto; margin: 0; } .scoreboard:not(.chase) .figures div:nth-child(3) { display: none; } .scoreboard:not(.chase) .figures { grid-auto-columns: auto; justify-content: start; } .scoreboard:not(.chase) .figures div { padding: 0 9px; } .scoreboard:not(.chase) .figures div:first-child { padding-left: 0; } .chase .figures { margin-top: 9px; } }
 @media (max-width: 959px) { .welcome { padding: 2px 2px 2px 16px; border-radius: 15px; } .welcome span { display: none; } }
 @media (max-width: 959px) { .match:not(.tab-live) .figures { display: none; } .match:not(.tab-live) .scoreboard .state .need { display: block; } }
 /* A new number rolls in, like a scoreboard being changed by hand. */

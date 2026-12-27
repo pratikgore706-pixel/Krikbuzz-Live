@@ -7,7 +7,7 @@
 .crest { flex: none; display: block; }
 .side { grid-area: side; padding: 10px 16px 6px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; align-items: center; }
 .team { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; font-size: 17px; } .team strong { font-weight: 660; } .team span { color: var(--board-ink2); font-size: 15px; }
-.runs { font-size: clamp(50px, 17.5vw, 82px); font-weight: 800; font-stretch: 116%; line-height: .9; letter-spacing: -.045em; margin: 9px 0 3px -2px; white-space: nowrap; display: flex; align-items: baseline; }
+.runs { font-size: clamp(50px, 16vw, 82px); font-weight: 800; font-stretch: 116%; line-height: .9; letter-spacing: -.045em; margin: 9px 0 3px -2px; white-space: nowrap; display: flex; align-items: baseline; }
 .runs i { font-style: normal; font-weight: 300; opacity: .7; margin: 0 .03em; font-stretch: 75%; }
 .tick { display: inline-block; animation: tick .32s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes tick { from { transform: translateY(-.22em) scaleY(1.18); opacity: .2; } }
