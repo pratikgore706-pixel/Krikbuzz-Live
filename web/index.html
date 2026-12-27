@@ -38,12 +38,13 @@
       <p>The real-time match centre any fan would keep open through a match.</p>
       <div class="line" aria-hidden="true"><i></i></div>
       <p class="late">Your network is slow. Still loading.</p>
-      <button onclick="location.reload()">Try again</button>
+      <button>Try again</button>
     </div>
     <script>
       (() => {
         const splash = document.getElementById('splash'), late = splash.querySelector('.late');
         const timer = setTimeout(() => splash.classList.add('slow'), 7000);
+        splash.querySelector('button').onclick = () => location.reload();
         window.__boot = {
           at: performance.now(),
           step(share) { splash.style.setProperty('--p', share); },

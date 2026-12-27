@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { TEAMS } from '@shared/teams';
 import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
-import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, toured, useStore, wideQuery, type Tab } from './store';
+import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, setListening, toast, toured, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
 import { Bout, MiniScore, Scoreboard, Stage } from './Stage';
 import { CardTab, ChatTab, InsightsTab, Sheets, Tour, fetchRest } from './lazy';
@@ -16,10 +16,10 @@ import { Divider } from './Divider';
 import { SheetSkeleton, TabSkeleton } from './skeleton';
 import { ready } from './boot';
 import { Icon, Toast } from './bits';
-import { ballSound } from './sound';
+import { ballSound, setSound } from './sound';
 import { hush, speak } from './voice';
 
-const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict and leaderboard' }, { id: 'chat', label: 'Chat' }];
 
 export default function MatchPage({ id }: { id: string }) {
   const { status, error, tab, tour, sheet, catchUp, game, sound, voice, user, unread, big, text, at } = useStore();
@@ -59,6 +59,22 @@ export default function MatchPage({ id }: { id: string }) {
     if (get().voice) setTimeout(() => get().voice && speak(lineFor(get().balls.find((x) => x.seq === b.seq) ?? b, get().lang), get().lang, !!b.wicket || !!b.boundary), 450);
   }), []);
 
+  // The match is heard from the start. Browsers stay silent until the first press or key, so the crowd joins in then.
+  useEffect(() => {
+    if (isPast(id)) return;
+    const start = (e?: Event) => { if (!(e?.target as Element | null)?.closest?.('.listen')) setSound(get().sound); };
+    if (navigator.userActivation?.hasBeenActive) start();
+    for (const e of ['pointerup', 'keydown']) addEventListener(e, start, { once: true });
+    return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, start); setSound(false); };
+  }, [id]);
+  const listen = () => {
+    if (!voice && !sound) return openSheet({ kind: 'listen' });
+    setListening({ voice: false, sound: false });
+    setSound(false);
+    hush();
+    toast('Listening is off. Press Listen to turn it on.');
+  };
+
   useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} (${oversText(game.current.legal)}) ${isPast(id) ? 'finished' : 'live'} | Krikbuzz Live`; }, [game]);
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
@@ -66,7 +82,7 @@ export default function MatchPage({ id }: { id: string }) {
   // A floating pill in a strip of its own: down the right edge on a computer, under the thumb on a phone. It never lies over the match.
   const sections = (
     <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
-      <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
+      <button key={t.id} className={t.id === 'predict' ? 'long' : undefined} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
         <Icon name={t.id} size={22} /><span>{t.id === 'live' && wide ? 'Commentary' : t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
       </button>
     ))}</nav>
@@ -80,7 +96,7 @@ export default function MatchPage({ id }: { id: string }) {
         {status !== 'error' && status !== 'waiting' && <>
           {!wide && tab === 'live' && <MiniScore />}
           <button className="btn roomy" onClick={() => set({ tour: 0 })}><Icon name="help" size={18} />Guide</button>
-          <button className={`btn listen ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={18} />Listen</button>
+          <button className={`btn listen ${voice || sound ? 'on' : ''}`} aria-pressed={voice || sound} aria-label="Listen" onClick={listen}><Icon name={voice || sound ? 'sound' : 'mute'} size={18} /><span>Listen</span></button>
           <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={18} />Share</button>
         </>}
       </Header>

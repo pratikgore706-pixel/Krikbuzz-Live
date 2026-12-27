@@ -89,6 +89,13 @@ interface State {
 }
 const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
 
+/** The voice and the crowd are on until a fan turns them off, and that choice is remembered. */
+const listening = () => { const on = saved('listen', 'voice,sound'); return { voice: on.includes('voice'), sound: on.includes('sound') }; };
+export const setListening = (to: { voice?: boolean; sound?: boolean }) => {
+  set(to);
+  remember('listen', (['voice', 'sound'] as const).filter((k) => get()[k]).join());
+};
+
 /** The page wears the theme from the first moment, before anything is drawn. */
 export function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
@@ -100,7 +107,7 @@ export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
   conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, asking: false, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', chatMore: false, unread: 0, poll: null, mine: [], leaders: null, leadersFailed: false, scope: 'all', verdict: null, qa: [],
-  lang: saved<Lang>('lang', 'en'), theme: localStorage.getItem('kb.theme') === 'day' ? 'day' : 'night', sound: false, voice: false, shots: null,
+  lang: saved<Lang>('lang', 'en'), theme: localStorage.getItem('kb.theme') === 'day' ? 'day' : 'night', ...listening(), shots: null,
   turn: null, big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
 export const set = useStore.setState;
@@ -118,7 +125,7 @@ const tourKey = (matchId: string) => (isPast(matchId) ? 'kb.guide.past' : 'kb.gu
 export const toured = (matchId: string) => notNow.has(tourKey(matchId)) || !!localStorage.getItem(tourKey(matchId));
 export const leaveTour = (forGood: boolean) => { const k = tourKey(get().matchId); notNow.add(k); if (forGood) localStorage.setItem(k, '1'); };
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
-export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: string) => localStorage.setItem(`kb.${k}`, v);
+export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground' | 'listen', v: string) => localStorage.setItem(`kb.${k}`, v);
 
 /** Things that want to know about each ball as it lands: the 3D ground, sound and speech. */
 type BallListener = (b: Ball, live: boolean) => void;

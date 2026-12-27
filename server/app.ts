@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Fastify from 'fastify';
 import compress from '@fastify/compress';
-import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
 import { oversText, replay } from '../shared/engine.ts';
@@ -81,7 +80,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     matches.set(row.id, m);
   }
 
-  const hub = makeHub(app.server, db, bus, matches, serverId, log);
+  const hub = makeHub(app.server, db, bus, matches, serverId, config.ballMs, log);
   const sim = makeSimulator(db, bus, matches, serverId, config, log);
   const commentator = makeCommentator(llm, {
     batchMs: config.commentaryBatchMs, langs: hub.langs, viewers: hub.viewers, log,
@@ -110,14 +109,20 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     }
   });
 
-  await app.register(cors, { origin: true, methods: ['GET', 'POST', 'PATCH', 'DELETE'] });
   await app.register(compress, { threshold: 1024 });
+  // The browser runs only our own files and the few lines written into the page, each known by its fingerprint.
+  const web = resolve('dist/web'), page = existsSync(`${web}/index.html`) ? readFileSync(`${web}/index.html`, 'utf8') : '';
+  const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`);
+  const policy = ["default-src 'self'", `script-src 'self' ${inline.join(' ')}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+    "connect-src 'self' ws: wss:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"].join('; ');
   // Postgres cannot store the empty character, so it is refused at the door instead of breaking something inside.
   app.addHook('preValidation', async (req) => {
     if (/%00/.test(req.url) || (req.body && JSON.stringify(req.body).includes('\\u0000'))) throw new HttpError(400, 'invalid', 'That text has a character we cannot read.');
   });
   app.addHook('onSend', async (req, reply) => {
-    reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin').header('x-frame-options', 'SAMEORIGIN');
+    reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin').header('x-frame-options', 'SAMEORIGIN')
+      .header('permissions-policy', 'camera=(), geolocation=(), payment=(), microphone=(self)').header('content-security-policy', policy);
+    if (req.protocol === 'https') reply.header('strict-transport-security', 'max-age=31536000');
     if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
   });
   app.setErrorHandler((err: any, _req, reply) => {
@@ -174,6 +179,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.post('/api/auth/login', async (req) => {
     const b = parse(Login, req.body);
     await slow(`login:${b.email}`, 20, 600_000, 'Too many login attempts.');
+    await slow(`login-from:${req.ip}`, 200, 600_000, 'Too many login attempts from this network.');
     return auth.login(b.email, b.password);
   });
   app.post('/api/auth/keep', async (req) => {
@@ -219,6 +225,8 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.post('/api/matches/:id/predictions', async (req, reply) => {
     const user = await auth.require(req);
     const m = matchOf(req);
+    // Each try takes the same lock as a ball, so nobody may hold up the match by hammering this.
+    await slow(`predict:${user.id}`, 60, 60_000, 'That is a lot of predictions.');
     const p = await predict(db, user, m.id, parse(Prediction, req.body) as any);
     reply.code(201).send({ ...p, prediction: p });
     poll(db, m.id, p).then((counts) => bus.publish({ matchId: m.id, msg: { type: 'poll', game: p.game, innings: p.innings, over: p.over, counts } })).catch(() => {});
@@ -292,8 +300,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   });
   app.all('/api/*', async () => { throw new HttpError(404, 'not_found', 'There is nothing at this address.'); });
 
-  const web = resolve('dist/web');
-  if (existsSync(web)) {
+  if (page) {
     await app.register(fastifyStatic, {
       root: web, cacheControl: false,
       setHeaders: (res, path) => { res.header('cache-control', path.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache'); },

@@ -375,6 +375,22 @@ describe('people who try to break in', () => {
       expect((await call('/api/matches/demo/simulate', { action: 'ball' }, t)).status, t).toBe(401);
     }
   });
+  it('tells the browser to run only our own code, and lets no other site read the answers', async () => {
+    const r = await fetch(`${base}/api/auth/me`, { headers: { origin: 'https://evil.example' } });
+    expect(r.headers.get('content-security-policy')).toMatch(/default-src 'self'.*object-src 'none'.*frame-ancestors 'self'/);
+    expect(r.headers.get('content-security-policy')).not.toMatch(/script-src[^;]*unsafe/);
+    expect(r.headers.get('access-control-allow-origin')).toBeNull();
+    expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('hangs up on a line that never stops talking, and slows down a fan who hammers predictions', async () => {
+    const loud = listen();
+    await loud.open;
+    const closed = new Promise<number>((ok) => loud.sock.on('close', ok));
+    for (let i = 0; i < 600; i++) loud.sock.send('{"type":"ping"}');
+    expect(await closed).toBe(1008);
+    const t = await fan(), codes = (await Promise.all(Array.from({ length: 61 }, () => call('/api/matches/demo/predictions', { innings: 1, over: 1, bucket: '0-5' }, t)))).map((x) => x.status);
+    expect(codes.filter((c) => c === 429)).toHaveLength(1);
+  });
   it('never breaks on strange input: always a clear refusal, never a server error', async () => {
     const t = await fan(), sql = "1'; DROP TABLE balls; --", odd = [null, 0, -1, 1.5, 1e99, '', ' ', sql, {}, [], true, 'x'.repeat(5000), '\u0000'];
     for (const x of odd) {

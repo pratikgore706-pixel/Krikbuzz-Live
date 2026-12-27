@@ -3,17 +3,20 @@
  *   npm run load -- http://localhost:8080 50 40
  * Connects N fans, times every ball to every fan, then drops them all and checks the replay.
  * With two addresses separated by a comma, fans are split across two servers.
+ * A ball that is overdue is also asked for by an ordinary request, the way the app does it. Both times are reported: the live line alone,
+ * and what the fan sees.
  * On a long run a phone line can fail by itself. A fan who loses it comes back the way the app does, and that is reported.
  */
 import { WebSocket } from 'ws';
 const [targets = 'http://localhost:8080', count = '50', secs = '40'] = process.argv.slice(2);
 const bases = targets.split(',').map((t) => t.replace(/\/$/, '')), n = Number(count);
-type C = { sock: WebSocket; seqs: number[]; base: string };
+type C = { sock: WebSocket; seqs: number[]; base: string; late?: NodeJS.Timeout };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const gaps = (s: number[]) => s.filter((x, i) => i && x !== s[i - 1]! + 1).length;
 
-/** For each ball: when it was bowled by the server's clock, and when each connected fan got it. */
-const arrivals = new Map<number, number[]>(), sent = new Map<number, number>();
+/** For each ball: when it was bowled by the server's clock, when each connected fan first had it, and when the live line brought it. */
+const arrivals = new Map<number, Map<number, number>>(), onLine = new Map<number, number[]>(), sent = new Map<number, number>();
+let every = 2400, asked = 0;
 const cuts: string[] = [], began = Date.now();
 let watching = true;
 
@@ -22,6 +25,7 @@ const open = (base: string, since: number | null, onBall: (m: { seq: number; ts:
   let live = false;
   sock.on('message', (d) => {
     const m = JSON.parse(String(d));
+    if (m.type === 'hello') every = m.ballMs ?? every;
     if (m.type === 'synced') live = true;
     else if (m.type === 'ball') onBall(m, live);
   });
@@ -31,10 +35,30 @@ const open = (base: string, since: number | null, onBall: (m: { seq: number; ts:
 
 async function watch(i: number): Promise<C> {
   const base = bases[i % bases.length]!, c: C = { sock: null as never, seqs: [], base };
+  const got = (m: { seq: number; ts: number }) => {
+    sent.set(m.seq, m.ts);
+    const at = arrivals.get(m.seq) ?? new Map<number, number>();
+    arrivals.set(m.seq, at);
+    if (!at.has(i)) at.set(i, Date.now());
+  };
+  const expect = (last: number, tries = 0) => {
+    clearTimeout(c.late);
+    c.late = setTimeout(async () => {
+      if (!watching) return;
+      asked++;
+      if (tries < 3) expect(last, tries + 1);
+      const r = await fetch(`${base}/api/matches/demo/balls?since=${last}`).then((x) => x.json() as Promise<{ balls: { seq: number; ts: number }[] }>).catch(() => null);
+      r?.balls.forEach(got);
+      const now = r?.balls.at(-1)?.seq;
+      if (now && !arrivals.has(now + 1)) expect(now);
+    }, tries ? 400 : every + 320 + Math.random() * 60);
+  };
   const heard = (m: { seq: number; ts: number }, live: boolean) => {
     c.seqs.push(m.seq);
-    sent.set(m.seq, m.ts);
-    if (live) arrivals.set(m.seq, [...(arrivals.get(m.seq) ?? []), Date.now()]);
+    if (!live) return void sent.set(m.seq, m.ts);
+    onLine.set(m.seq, [...(onLine.get(m.seq) ?? []), Date.now()]);
+    got(m);
+    expect(m.seq);
   };
   const join = async () => {
     c.sock = await open(base, c.seqs.at(-1) ?? null, heard);
@@ -59,13 +83,18 @@ await sleep(Number(secs) * 1000);
 const first = Math.max(...fans.map((f) => f.seqs[0]!)), end = Math.max(...sent.keys()) - 1;
 const missed = fans.reduce((sum, f) => { const got = new Set(f.seqs); let m = 0; for (let s = first; s <= end; s++) if (!got.has(s)) m++; return sum + m; }, 0);
 const twice = fans.reduce((sum, f) => sum + f.seqs.length - new Set(f.seqs).size, 0);
-const late = [...arrivals].filter(([s]) => s >= first && s <= end).flatMap(([s, a]) => a.map((t) => t - sent.get(s)!)).sort((a, b) => a - b);
+const waits = (from: Map<number, Map<number, number> | number[]>) => [...from].filter(([s]) => s >= first && s <= end).flatMap(([s, a]) => [...a.values()].map((t) => t - sent.get(s)!)).sort((a, b) => a - b);
+const late = waits(arrivals), line = waits(onLine);
 const times = [...sent].filter(([s]) => s >= first).sort((a, b) => a[0] - b[0]).map(([, t]) => t), between = times.slice(1).map((t, i) => t - times[i]!);
-const pct = (p: number) => late[Math.min(late.length - 1, Math.floor(late.length * p))], slow = late.filter((x) => x >= 1000).length;
+const slow = late.filter((x) => x >= 1000).length;
+const spread = (l: number[]) => { const pct = (p: number) => l[Math.min(l.length - 1, Math.floor(l.length * p))]; return `median ${pct(0.5)} ms, 99% ${pct(0.99)} ms, 99.9% ${pct(0.999)} ms, worst ${l.at(-1)} ms. Later than 1 second: ${l.filter((x) => x >= 1000).length}`; };
 console.log(`Balls bowled: ${end - first + 1}. Missed by anyone: ${missed}. Received twice: ${twice}. Deliveries timed: ${late.length}`);
-console.log(`Bowled to received: median ${pct(0.5)} ms, 99% ${pct(0.99)} ms, 99.9% ${pct(0.999)} ms, worst ${late.at(-1)} ms. Later than 1 second: ${slow}`);
-const slowest = [...arrivals].filter(([q]) => q >= first && q <= end).map(([q, a]) => { const waits = a.map((t) => t - sent.get(q)!); return { q, quick: Math.min(...waits), over: waits.filter((w) => w > 500) }; }).filter((b) => b.over.length);
-for (const b of slowest) console.log(`  Ball ${b.q}: over half a second for ${b.over.length} of ${n} fans (${b.over.join(', ')} ms), while the quickest fan had it in ${b.quick} ms`);
+console.log(`Bowled to seen by the fan: ${spread(late)}`);
+console.log(`The live line alone: ${spread(line)}. Overdue balls asked for a second way: ${asked}`);
+for (const [q, a] of [...arrivals].sort((x, y) => x[0] - y[0])) {
+  const waits = [...a.values()].map((t) => t - sent.get(q)!), over = waits.filter((w) => w > 500);
+  if (q >= first && q <= end && over.length) console.log(`  Ball ${q}: over half a second for ${over.length} of ${n} fans (${over.join(', ')} ms). The quickest fan had it in ${Math.min(...waits)} ms`);
+}
 console.log(`Time between balls: ${Math.min(...between)} to ${Math.max(...between)} ms`);
 console.log(cuts.length ? `Lines that failed by themselves: ${cuts.length}, each fan came back and caught up. ${cuts.slice(0, 5).join(', ')}` : 'No line failed by itself');
 

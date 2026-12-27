@@ -4,7 +4,7 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
-import { askNow, get, go, inLive, inMatch, isGuest, isWide, openSheet, remember, rename, set, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
+import { askNow, get, go, inLive, inMatch, isGuest, isWide, openSheet, remember, rename, set, setListening, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
 import { startTurn, useCanBat } from './Turn';
 import { cheer, enterTunnel, relang } from './live';
 import { Avatar, Dialog, Icon, Mascot, Picks, ballKind } from './bits';
@@ -117,8 +117,8 @@ export function Listen({ close }: P) {
   return (
     <Dialog title="Listen to the match" onClose={close} side>
       <div className="rows">
-        <Switch on={voice} label="Read the commentary aloud" note="A voice tells you what happened on every ball." onChange={(v) => { set({ voice: v }); if (v && balls.length) speak(lineFor(balls.at(-1)!, lang), lang); else hush(); }} />
-        <Switch on={sound} label="Crowd sound" note="Bat, cheers and groans from the stands." onChange={(v) => { set({ sound: v }); setSound(v); }} />
+        <Switch on={voice} label="Read the commentary aloud" note="A voice tells you what happened on every ball." onChange={(v) => { setListening({ voice: v }); if (v && balls.length) speak(lineFor(balls.at(-1)!, lang), lang); else hush(); }} />
+        <Switch on={sound} label="Crowd sound" note="Bat, cheers and groans from the stands." onChange={(v) => { setListening({ sound: v }); setSound(v); }} />
       </div>
       <div className="rows"><Row icon="globe" label="Language" value={LANG_NAMES[lang]} onClick={() => openSheet({ kind: 'language' })} /></div>
       {!hasVoice(lang) && <p className="lead">This device has no voice for {LANG_NAMES[lang]}, so reading aloud may stay silent.</p>}

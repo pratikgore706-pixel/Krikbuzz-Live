@@ -3,6 +3,7 @@
  * what it missed. Missed balls are collected first and shown as one catch-up story.
  */
 import type { Ball } from '@shared/types';
+import { api } from './api';
 import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, loadUser, set, setCommentary, showCatchUp, showLeaders, startGame } from './store';
 
 let ws: WebSocket | null = null;
@@ -11,6 +12,23 @@ let tries = 0;
 let timer: number | undefined;
 let watchdog: number | undefined;
 let everLive = false;
+let every = 2400, late: number | undefined;
+
+/**
+ * A second road for a late ball. Now and then one connection stalls for a second or more on its way across the world. When the next
+ * ball is overdue, it is asked for over an ordinary request, which travels on a connection of its own. Whichever comes first is shown.
+ */
+function expectBall(tries = 0) {
+  clearTimeout(late);
+  if (get().viewers > 2000) return;
+  late = window.setTimeout(async () => {
+    const { matchId, lastSeq, conn } = get();
+    if (conn !== 'live' || document.visibilityState !== 'visible') return;
+    if (tries < 3) expectBall(tries + 1);
+    const { balls } = await api<{ balls: Ball[] }>(`/matches/${matchId}/balls?since=${lastSeq}`).catch(() => ({ balls: [] }));
+    if (balls.length && matchId === get().matchId && get().conn === 'live' && get().lastSeq === lastSeq && addBalls(balls, true)) expectBall();
+  }, tries ? 400 : every + 320 + Math.random() * 60);
+}
 
 function connect() {
   clearTimeout(timer);
@@ -38,8 +56,9 @@ function connect() {
     const m = JSON.parse(e.data);
     switch (m.type) {
       case 'pong': trips.push((performance.now() - sent) / 2); set({ delay: Math.max(1, Math.round(Math.min(...trips.slice(-4)))) }); break;
-      case 'hello': set({ viewers: m.viewers }); break;
+      case 'hello': every = m.ballMs ?? every; set({ viewers: m.viewers }); break;
       case 'ball':
+        if (!syncing) expectBall();
         if (syncing) syncing.push(m);
         else if (!addBalls([m], true)) void resync();
         else set((s) => ({ heard: { ...s.heard, live: s.heard.live + 1 } }));
@@ -53,6 +72,7 @@ function connect() {
         set((s) => ({ conn: 'live', lostAt: null, heard: { ...s.heard, back: s.heard.back + (everLive ? missed.length : 0), drops: s.heard.drops + (everLive ? 1 : 0) } }));
         if (everLive && missed.length >= 3) showCatchUp(missed, 'network', lostAt ? Math.round((Date.now() - lostAt) / 1000) : 0);
         everLive = true;
+        expectBall();
         if (!get().user) void loadUser(); // opened without network: the saved login could not be checked until now
         break;
       }
@@ -71,6 +91,7 @@ function connect() {
     clearInterval(beat);
     if (ws !== sock) return;
     clearTimeout(watchdog);
+    clearTimeout(late);
     if (stopped) return;
     if (get().conn !== 'tunnel') set((s) => ({ conn: 'lost', lostAt: s.lostAt ?? Date.now() }));
     // Back off a little more each time, with some randomness so a million phones do not return in the same instant.

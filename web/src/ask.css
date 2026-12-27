@@ -22,15 +22,17 @@
 /* Once the score has moved up into the bar, the words that can go make room for it. */
 .topbar .mini { margin-right: 6px; }
 @media (max-width: 480px) { .in-match:has(.mini) .dark-switch span { display: none; } .in-match:has(.mini) .flip a { padding: 0 8px; } } @media (max-width: 385px) { .in-match:has(.mini) :is(.dark-switch, .flip .pulse) { display: none; } .in-match:has(.mini) .mini small { display: none; } }
-@media (max-width: 400px) { .flip a { padding: 0 10px; gap: 6px; } } @media (max-width: 340px) { .flip a { padding: 0 7px; font-size: 13px; } .flip .pulse { display: none; } .in-match .listen { display: none; } }
+@media (max-width: 400px) { .flip a { padding: 0 10px; gap: 6px; } } @media (max-width: 340px) { .flip a { padding: 0 7px; font-size: 13px; } .flip .pulse { display: none; } .in-match .listen { padding-inline: 4px !important; } }
 
 /* ---------- the dark theme switch ---------- */
 .dark-switch { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; } .dark-switch:hover { background: var(--raised); }
 .dark-switch i { position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--ink2); transition: background .2s; } .dark-switch svg { display: none; flex: none; } .dark-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--page); transition: transform .2s; }
 .dark-switch[aria-checked='true'] i { background: var(--ink); } .dark-switch[aria-checked='true'] i::after { transform: translateX(14px); }
-@media (max-width: 959px) { .in-match nav:has(.login) .listen { display: none; } .topbar .login { padding: 0 12px; margin: 0 2px; } .topbar { gap: 4px; padding-inline: 12px 8px; } .topbar nav { gap: 0; } .topbar .btn, .dark-switch { padding-inline: 8px; } .in-match:has(.mini) :is(.login, .listen) { display: none; } }
+@media (max-width: 959px) { .topbar .login { padding: 0 12px; margin: 0 2px; } .topbar { gap: 4px; padding-inline: 12px 8px; } .topbar nav { gap: 0; } .topbar .btn, .dark-switch { padding-inline: 8px; } .in-match:has(.mini) :is(.login, .listen) { display: none; } }
 @media (max-width: 430px) { .topbar:not(.in-match) .dark-switch span { display: none; } .topbar:not(.in-match) .dark-switch svg { display: block; } }
-@media (max-width: 400px) { .dark-switch { gap: 6px; } .in-match .btn > svg { display: none; } }
+/* The match can always be silenced in one press, so on a phone the speaker stays even where there is no room for its name. */
+@media (max-width: 480px) { .in-match nav:has(.login) :is(.listen, .dark-switch) span { display: none; } .in-match nav:has(.login) .listen svg { display: block !important; flex: none; } .in-match nav:has(.login) .dark-switch svg { display: block; } } @media (max-width: 379px) { .in-match nav:has(.login) .dark-switch svg { display: none; } }
+@media (max-width: 400px) { .dark-switch { gap: 6px; } .in-match nav:not(:has(.login)) .btn > svg { display: none; } }
 @media (max-width: 370px) { .topbar .brand b, .dark-switch span { display: none; } .dark-switch svg { display: block; } .in-match:has(.mini) .to-matches { display: none; } }
 
 /* ---------- account ---------- */

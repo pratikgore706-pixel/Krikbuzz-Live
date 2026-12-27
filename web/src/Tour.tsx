@@ -20,7 +20,7 @@ const LIVE: Step[] = [
   { at: button(1), title: 'Commentary', phone: 'Match', text: 'Every ball in words, the newest on top. Press a ball to watch it again, go back to it, or change it.' },
   { at: button(2), tab: 'insights', title: 'Insights', text: 'What matters right now: who is on top, why, and the balls that turned the match.' },
   { at: button(3), tab: 'card', title: 'Scorecard', text: 'Every batter and bowler of both teams, with their numbers. Press a name to see that player.' },
-  { at: button(4), tab: 'predict', title: 'Predict', text: 'Guess the runs in a coming over. 10 points if you are right, 3 if you are close, and a place on the leaderboard.' },
+  { at: button(4), tab: 'predict', title: 'Predict and leaderboard', text: 'Guess the runs in a coming over. 10 points if you are right, 3 if you are close. The leaderboard below shows who is best at it.' },
   { at: button(5), tab: 'chat', title: 'Chat', text: 'Talk to everyone who is watching. Rude messages are stopped.' },
   { at: '.ask-fab', title: 'Ask me anything', text: 'Type or speak a question about this match. I count every number from the balls, and I will show you which ones. If the match cannot answer it, I say so.' },
   { at: '.topbar nav', title: 'Your corner', text: 'The dark switch, your profile and points, the language, sound and wicket alerts. The whole list of what you can do is here too, and so am I, whenever you want me back.' },

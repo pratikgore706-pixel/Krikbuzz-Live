@@ -41,6 +41,7 @@ const errors: string[] = [];
 async function open(width: number, height: number): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 0.5, serviceWorkers: 'block' })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(() => {
     localStorage.setItem('kb.guide', '1');
     localStorage.setItem('kb.guide.past', '1');
@@ -186,7 +187,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
     // Every button of the pill is explained, and Ask AI.
-    for (const name of [width < 960 ? 'Match' : 'Commentary', 'Insights', 'Scorecard', 'Predict', 'Chat', 'Ask me anything']) expect([...seen]).toContain(name);
+    for (const name of [width < 960 ? 'Match' : 'Commentary', 'Insights', 'Scorecard', 'Predict and leaderboard', 'Chat', 'Ask me anything']) expect([...seen]).toContain(name);
     await card.getByRole('button', { name: 'Start watching' }).click();
     await page.goto(`${BASE}/m/demo`);
     await page.locator('.row').first().waitFor();
@@ -268,6 +269,35 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.getByRole('button', { name: /Come out/ }).click();
     await page.getByText(/You missed \d+ balls/).waitFor();
     await page.getByRole('button', { name: 'Back to live' }).click();
+    await page.context().close();
+  });
+
+  it('gets an overdue ball a second way when the live line stalls', async () => {
+    const page = await open(width, height);
+    let stalled = false;
+    await page.routeWebSocket(/\/ws\?/, (ws) => { const server = ws.connectToServer(); server.onMessage((m) => { if (!stalled) ws.send(m); }); });
+    await page.reload();
+    await page.locator('.row').first().waitFor();
+    await page.waitForTimeout(2500);
+    stalled = true;
+    const shown = () => page.locator('.latest').innerText();
+    const was = await shown();
+    await page.waitForFunction((t) => (document.querySelector('.latest') as HTMLElement).innerText !== t, was, { timeout: 8000 });
+    await page.context().close();
+  });
+
+  it('is heard from the start, falls silent with one press of Listen, remembers that, and asks before it starts again', async () => {
+    const page = await open(width, height), button = page.locator('.listen');
+    expect(await button.getAttribute('aria-pressed')).toBe('true');
+    await button.click();
+    expect(await button.getAttribute('aria-pressed')).toBe('false');
+    expect(await page.locator('dialog[open]').count()).toBe(0);
+    await page.reload();
+    await page.locator('.row').first().waitFor();
+    expect(await button.getAttribute('aria-pressed')).toBe('false');
+    await button.click();
+    await page.getByRole('dialog', { name: 'Listen to the match' }).getByRole('switch', { name: /Read the commentary aloud/ }).click();
+    expect(await button.getAttribute('aria-pressed')).toBe('true');
     await page.context().close();
   });
 

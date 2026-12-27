@@ -1,10 +1,11 @@
-/** Stadium sound made from noise and tones, so there is nothing to download. Off until the fan turns it on. */
+/** Stadium sound made from noise and tones, so there is nothing to download. */
 import type { Ball } from '@shared/types';
 
 let ctx: AudioContext | null = null;
 let master: GainNode;
 let murmur: GainNode;
 let noise: AudioBuffer;
+let resting: number | undefined;
 
 function setup() {
   ctx = new AudioContext();
@@ -31,7 +32,8 @@ export function setSound(on: boolean) {
   if (!ctx) return;
   void ctx.resume();
   murmur.gain.setTargetAtTime(on ? 0.12 : 0, ctx.currentTime, 0.4);
-  if (!on) setTimeout(() => ctx?.suspend(), 900);
+  clearTimeout(resting);
+  if (!on) resting = window.setTimeout(() => ctx?.suspend(), 900);
 }
 function roar(size: number, len: number, freq = 900) {
   if (!ctx) return;
