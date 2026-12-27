@@ -353,12 +353,15 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it.runIf(width >= 960)('gives the panel more room when its edge is dragged, and remembers it', async () => {
     const page = await open(width, height), wide = async () => (await page.locator('.panel').boundingBox())!.width, was = await wide(), line = (await page.locator('.divider').boundingBox())!;
+    const to = line.x + (width < 1100 ? -25 : -60), right = await page.locator('.panel').evaluate((p) => p.getBoundingClientRect().right);
     await page.mouse.move(line.x, height / 2);
     await page.mouse.down();
-    await page.mouse.move(line.x + (width < 1100 ? -25 : -60), height / 2, { steps: 4 });
+    await page.mouse.move(to, height / 2, { steps: 4 });
     await page.mouse.up();
-    await expect.poll(async () => Math.abs(await wide() - was)).toBeGreaterThan(3);
+    // Wait for the whole drag. A slow machine still draws the steps on the way.
+    await expect.poll(async () => Math.abs(await wide() - (right - to))).toBeLessThan(2);
     const now = await wide();
+    expect(now).toBeGreaterThan(was + 3);
     await page.reload();
     await page.locator('.row').first().waitFor();
     await expect.poll(async () => Math.abs(await wide() - now)).toBeLessThan(2);
