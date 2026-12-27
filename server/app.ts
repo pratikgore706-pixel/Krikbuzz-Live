@@ -64,6 +64,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   const cluster = await setting(db, 'cluster', () => randomUUID());
   const bus = await openBus(config.redisUrl, cluster, (e) => app.log.warn(`redis: ${e.message}`));
   const auth = await makeAuth(db, config.jwtSecret);
+  await auth.ensureDemoFan();
   if (config.adminEmail && config.adminPassword) await auth.ensureAdmin(config.adminEmail, config.adminPassword);
   const limit = makeLimiter(bus.redis, cluster);
   const llm = makeLlm(opts.providers ?? [], config.llmDailyLimit, (m) => app.log.warn(m), opts.fetcher);

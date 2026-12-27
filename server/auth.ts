@@ -80,6 +80,12 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
       const user: User = { id: row.id, email: row.email, name: row.name, role: row.role };
       return { token: await token(user), user };
     },
+    async ensureDemoFan() {
+      await db.query(
+        `INSERT INTO users (id, email, name, password_hash) VALUES ($1,'fan@krikbuzz.example','Demo fan',$2)
+         ON CONFLICT (email) DO UPDATE SET role = 'fan', password_hash = EXCLUDED.password_hash`,
+        [randomUUID(), await hashPassword('HowzatDemo2026')]);
+    },
     async ensureAdmin(email: string, password: string) {
       await db.query(
         `INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,'Match admin',$3,'admin')

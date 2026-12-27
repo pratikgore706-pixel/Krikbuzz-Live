@@ -8,6 +8,8 @@
 
 **Video:** [watch the project video](https://youtu.be/DOpRCXWpE-0)
 
+**Jump to:** [Setup](#setup) · [Test logins](#test-logins) · [Feature status](#feature-status) · [AI usage log](#ai-usage-log) · [ARCHITECTURE.md](ARCHITECTURE.md)
+
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
 ![The front page, scrolled from top to bottom: a wet leather ball in the dark, floodlights, a bounce, a bat, and then the ball comes through the screen and the broken glass stops in the air beside the live score](docs/img/front.webp)
@@ -61,7 +63,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 200 plain connections, 400 sign-ups, 480 log-ins and 400 predictions from one address within a minute | All accepted. Balls still arrived within 0.03 seconds on the same machine |
 | What the browser may run | Only our own files. No other site can put the app in a frame. Any site may call the API, but only with a login token of its own: we use no cookies, so a fan's login cannot be borrowed |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 313 tests pass |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 314 tests pass |
 | A fan's visit in a real browser, on a phone, a small laptop and a computer | 65 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
@@ -76,7 +78,7 @@ On 27 December, 50 fans in three runs: 6 of 21,100 deliveries took over a second
 
 Each late ball was one fan's connection stalling while others already had the ball. So the app now fetches an overdue ball over a second connection, and shows whichever copy comes first. With that, 50 fans were timed from two places, one of them a GitHub machine: 11,150 deliveries, none over a second, the slowest 0.73, none missed. It needed the second way for 8 of them. The load test does the same as the app, and prints what the live line alone did as a separate line. A plain script that only listens to the live line has no second way. Timed like that, from the same two places, 2 of 26,700 deliveries took over a second, the slowest 1.17, and none was missed.
 
-## Start it
+## Setup
 
 You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the database is built in.
 
@@ -88,6 +90,21 @@ npm start
 Open http://localhost:8080. A match is already on. The admin login is printed in the window.
 
 To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or OpenRouter), and run `npm run check:ai`. Without a key everything still works: commentary comes from built-in lines and answers are computed and shown as they are.
+
+[`.env.example`](.env.example) lists every setting with a line on what it is for. None is needed on a laptop.
+
+## Test logins
+
+No login is needed to watch, or to ask the AI.
+
+| Who | How | What they can do |
+|---|---|---|
+| Fan | `fan@krikbuzz.example` with password `HowzatDemo2026` | Predict, chat, earn points. Works on the live link and on your own copy |
+| Your own fan | Press **Play as a guest** (one tap, no form), or sign up with any email | The same, with your own name and points |
+| Admin, on your own copy | Printed in the window when you run `npm start` | Control the match: bowl any ball at once, such as a six, a wicket or a wide |
+| Admin, on the live link | Not published. Ask me and I will send it | The same |
+
+The fan login is public on purpose and is used nowhere else. Everyone who uses it shares one name and one guess per over, so a guest login is better for trying predictions. The live admin login is private because an admin decides the next ball in a match that everybody is watching and predicting.
 
 ## What makes it different
 
@@ -133,20 +150,22 @@ flowchart LR
 - `web/`: the screens, the 3D ground (`scene.ts`) and the front page film (`film/`: the ball, the bat and dust, the glass, and the camera lens).
 - `tests/`: every rule, guardrail and line of the contract.
 
-## The brief, line by line
+## Feature status
 
-| | Where |
-|---|---|
-| M1 Auth and roles | `server/auth.ts`. scrypt passwords, signed tokens, role read from the database on every request. One-tap guest login, always an ordinary fan |
-| M2 Live feed | `shared/engine.ts`. One set of cricket rules, used by both server and browser |
-| M3 Realtime | `server/hub.ts` |
-| M4 Predictions | `server/predictions.ts`. Locked by a database row lock, unique per fan per over |
-| M5 Fan chat | `server/moderation.ts`, `server/limiter.ts` |
-| M6 AI | `server/commentator.ts`, `server/ask.ts`, `server/grounding.ts` |
-| M7 Quality | `web/src`. Phone first, keyboard and screen reader checked, offline and error states |
-| G1 Two servers | `server/bus.ts`, `server/simulator.ts`, `compose.yaml`. Tested with real Redis in `.github/workflows/ci.yml`. The live link runs one server, which is all it needs |
-| G2 Innings summary | `server/summary.ts` |
-| Bonus | Wicket alerts, offline scorecard, voice questions |
+| | Status | What works | Where |
+|---|---|---|---|
+| M1 Auth and roles | Done | Sign up, log in, one-tap guest. Scrypt passwords, signed tokens, role read from the database on every request | `server/auth.ts` |
+| M2 Live feed | Done | Every ball stored with a number. Runs, wickets, overs, run rate and full scorecards, counted again by a second scorer in the tests | `shared/engine.ts` |
+| M3 Realtime | Done | Every ball to every fan, missed balls replayed in order. Timings are under [Test results](#test-results), with the rare late ones | `server/hub.ts` |
+| M4 Predictions | Done | Locked at the first ball, one per fan per over, 10 or 3 points, live leaderboard | `server/predictions.ts` |
+| M5 Fan chat | Done | Realtime, 5 messages in 10 seconds, abuse refused with a 422 | `server/moderation.ts`, `server/limiter.ts` |
+| M6 AI | Done | A line for every ball that never delays it, and Ask the match with proof and refusals. If the AI is busy or out of free calls, built-in lines and computed answers show instead | `server/commentator.ts`, `server/ask.ts`, `server/grounding.ts` |
+| M7 Product quality | Done | Phone first, loading, empty, error and offline states, keyboard and screen reader basics | `web/src` |
+| G1 Two servers with Redis | Built and tested, not used on the live link | GitHub runs two servers with real Redis and 50 fans on every push. **The live link runs one server** | `server/bus.ts`, `server/simulator.ts`, `compose.yaml` |
+| G2 Innings summary | Done | A summary with 3 highlights when an innings ends | `server/summary.ts` |
+| Bonus: offline scorecard | Done | Installs as an app, and the last scorecard opens without a network | `web/` |
+| Bonus: wicket alerts | Built, partly tested | Checked by automatic tests, not yet on a real phone | `server/push.ts` |
+| Bonus: voice questions | Built, partly tested | Uses the browser's own speech recognition, not yet tried on a real phone | `web/src` |
 
 ## Check it
 
@@ -170,6 +189,34 @@ To time the live link from GitHub's machines, open **Actions**, choose **50 fans
 - Refusals: 401 not logged in, 403 not an admin, 409 locked or already predicted, 422 abusive message, 429 too fast.
 - The leaderboard covers the demo match across all its games. Add `?scope=game` for the current game only.
 
+## AI usage log
+
+AI wrote most of this project, and I directed it. The contest allows AI and asks where it was used, so here it is.
+
+| Tool | Used for |
+|---|---|
+| Claude, by Anthropic | Wrote most of the code, the tests, the design and the documents in this repository, fixed the bugs and ran the checks, under my direction |
+| ChatGPT and Perplexity | Research |
+| Gemini | Some images, videos and video ideas outside this repository. The pictures here are captures of the running app |
+| Gemini and Groq, inside the app | Commentary, the wording of answers, innings summaries and chat checking |
+
+**What I decided:** the direction and the four special features (catch me up, answers with proof, What if?, commentary in Indian languages), the look, the hosting, and what to keep or send back after trying each version.
+
+| Date | What AI was used for | What was checked, changed or thrown away |
+|---|---|---|
+| 23 December | First version: cricket rules, simulator, live line, predictions, chat, Ask, match screen | I found the first screen cluttered and sent it back. It was rebuilt with one section at a time |
+| 25 December | Hosting, new stadium and players, rewind, guest login, browser tests | A 50-fan test on the live link before going further |
+| 26 December | Real AI keys, more tests, harder checks | A second scorer, sharing no code with the first, found that leg-byes to the rope were given to the batter as a four. Fixed. The chat check without AI stopped 89 of 598 insults, so it was replaced by one that stops 527 |
+| 27 December, morning | A new front page | I rejected the first story page as too cartoonish. The falling ball and breaking glass replaced it |
+| 27 December, afternoon | A plainer match screen | I rejected it because the cricket feel was gone. The players and team colours came back |
+| 27 December, evening | Late balls, security, cleaning up | Timed from two places with 50 fans. 8 of 11,100 deliveries were late, so the app got a second way to fetch a ball |
+
+**AI output that is never trusted as it is:**
+
+- Every number and player name the app's AI writes is compared with the stored balls. If one is wrong, the line is thrown away and the fan sees our own sentence.
+- The AI does no counting. Our code does it, and shows the balls behind each number.
+- Early mistakes in the AI-written code that testing caught: a win chance that jumped by luck alone, Ask answering a different question from the one asked, and What if? sometimes helping the wrong team. All are fixed.
+
 ## Known limits
 
 - Balls are kept for the last 120 games, about a day (`RETAIN_GAMES`), and `since=0` returns the newest 3,500. Points and predictions are kept for good. The chat shows the last 12 hours.
@@ -180,6 +227,6 @@ To time the live link from GitHub's machines, open **Actions**, choose **50 fans
 
 ## Put it online
 
-See [docs/DEPLOY.md](docs/DEPLOY.md). For how it works and the walkthrough questions, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+See [docs/DEPLOY.md](docs/DEPLOY.md). For the diagrams, data model and trade-offs, see [ARCHITECTURE.md](ARCHITECTURE.md). For how it works and the walkthrough questions, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 All teams and players are invented. Font: Anek by Ek Type (Open Font License).

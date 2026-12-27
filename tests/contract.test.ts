@@ -90,6 +90,12 @@ describe('health and auth', () => {
     expect((await call('/api/auth/keep', { ...mine, email: `other.${run}@test.in` }, again.body.token)).status).toBe(409);
     expect((await call('/api/auth/signup', { email: 'guest-1@guest.krikbuzz.local', password: 'secret123', name: 'x' })).status).toBe(400);
   });
+  it('lets the public demo fan from the README in, as an ordinary fan', async () => {
+    const r = await call('/api/auth/login', { email: 'fan@krikbuzz.example', password: 'HowzatDemo2026' });
+    expect(r.status).toBe(200);
+    expect(r.body.user.role).toBe('fan');
+    expect((await call('/api/matches/demo/simulate', {}, r.body.token)).status).toBe(403);
+  });
   it('keeps simulate for admins', async () => {
     expect((await call('/api/matches/demo/simulate', {})).status).toBe(401);
     expect((await call('/api/matches/demo/simulate', {}, 'forged.token.here')).status).toBe(401);
