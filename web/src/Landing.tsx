@@ -162,6 +162,13 @@ export function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => { if (at !== 4) setCut(false); if (at !== 3) { hush(); if (trip.current) trip.current.turnGoal = 0; } if (at < 2) { setCalled(false); setShown(null); } }, [at]);
   useEffect(() => { if (called && ready) play(six, 0.8); }, [called, ready]);
 
+  const fresh = async () => {
+    const { matches } = await api<{ matches: Row[] }>('/matches'), n = matches.find((x) => x.id === 'demo')!.lastSeq;
+    const { balls } = await api<{ balls: Ball[] }>(`/matches/demo/balls?since=${Math.max(0, n - 10)}`);
+    setRows(matches);
+    return balls.filter((b) => b.seq <= n);
+  };
+
   // A link can name the part of the match it opens: /m/demo#predict.
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };
   const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY + 1, behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
@@ -210,7 +217,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
               <More to="live" open={open}>See every ball of this match</More>
             </Act>
             <Act n={4} title="Lose your network, not the match." text="In a train, a lift or a packed stadium. The balls you missed come back in order, told as a short story.">
-              <Tunnel balls={pool.slice(-10)} cut={cut} setCut={setCut} here={at === 4} />
+              <Tunnel balls={pool.slice(-10)} fresh={fresh} cut={cut} setCut={setCut} here={at === 4} />
             </Act>
             <Act n={5} title="And it lands in your hand." text="Ask the match anything. Every number in the answer comes from the balls that were bowled.">
               <AskOne />
@@ -277,25 +284,33 @@ function Watch({ now, pick, play }: { now: Ball; pick: [Ball, string][]; play: (
 }
 
 // ---------- the network ----------
-function Tunnel({ balls, cut: dark, setCut: setDark, here }: { balls: Ball[]; cut: boolean; setCut: (v: boolean) => void; here: boolean }) {
+function Tunnel({ balls, fresh, cut: dark, setCut: setDark, here }: { balls: Ball[]; fresh: () => Promise<Ball[]>; cut: boolean; setCut: (v: boolean) => void; here: boolean }) {
   const [gone, setGone] = useState(0);
   const [back, setBack] = useState(false);
+  const [busy, setBusy] = useState(false);
   const list = useRef(balls);
   if (!dark && !back) list.current = balls;
   const story = useMemo(() => (back ? storyOf(list.current.slice(0, Math.max(1, gone)), 'en') : null), [back]);
   useEffect(() => {
-    if (!dark) return;
+    if (!dark || busy) return;
     const t = setInterval(() => setGone((g) => Math.min(list.current.length, g + 1)), 380);
     return () => clearInterval(t);
-  }, [dark]);
+  }, [dark, busy]);
   useEffect(() => { if (!here && !back) setGone(0); }, [here]);
+  // What comes back is what was really bowled last, so the story ends on the score the ground is showing.
+  const online = async () => {
+    setBusy(true);
+    const now = await fresh().catch(() => list.current);
+    if (now.length >= gone) list.current = [...now.slice(-gone), ...now.slice(0, -gone)];
+    setBusy(false); setBack(true); setDark(false);
+  };
   return (
     <div className="net">
       <div className="marks wrap" role="img" aria-label={back ? `${gone} balls recovered` : dark ? `${gone} balls missed` : 'Connected'}>
         {list.current.map((b, i) => (i < gone ? (back ? <span key={b.seq} style={{ animationDelay: `${i * 45}ms` }} className="found"><BallMark ball={b} /></span> : <i key={b.seq} className="mark lost">?</i>) : <i key={b.seq} className="mark empty" />))}
       </div>
-      {story ? <ul className="told-here">{story.lines.slice(0, 3).map((l, i) => <li key={i}>{l.text}</li>)}</ul> : <p className="line">{dark ? `You are offline. The match goes on, and you have missed ${gone} ball${gone === 1 ? '' : 's'}.` : 'You are online. Try cutting the network.'}</p>}
-      <button className="primary" onClick={() => { if (dark) { setBack(true); setDark(false); } else { setGone(0); setBack(false); setDark(true); } }} disabled={dark && !gone}>{dark ? 'Come back online' : back ? 'Cut it again' : 'Cut the network'}</button>
+      {story ? <ul className="told-here">{story.lines.slice(0, 3).map((l, i) => <li key={i}>{l.text.replace(/They are (\S+?)\.?$/, 'That made it $1.')}</li>)}</ul> : <p className="line">{dark ? `You are offline. The match goes on, and you have missed ${gone} ball${gone === 1 ? '' : 's'}.` : 'You are online. Try cutting the network.'}</p>}
+      <button className="primary" onClick={() => { if (dark) void online(); else { setGone(0); setBack(false); setDark(true); } }} disabled={dark && (!gone || busy)}>{dark ? 'Come back online' : back ? 'Cut it again' : 'Cut the network'}</button>
     </div>
   );
 }

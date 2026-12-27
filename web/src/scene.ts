@@ -694,6 +694,8 @@ export class Ground {
   /** Where the bowler holds the ball above his head before he bowls. */
   hand() { this.bowler.root.updateMatrixWorld(); return this.bowler.arms[1]!.localToWorld(V(0, -1.5, 0)); }
   get eye() { return this.cam.position; }
+  /** The camera as it really is, with everything that has nudged it. */
+  get lens() { return this.cam; }
   get lightNow() { return this.light; }
   get shape() { return this.aspect; }
   /** Seen from far away the stands need fewer people, and the players no shadows. */

@@ -520,7 +520,7 @@ export class Journey implements Director {
     const party = calm ? 0 : Math.max(0.3 * (1 - smooth(span(u, 0.8, 1.2))), smooth(span(u, 2.3, 2.7)) * (this.quiet ? 0 : 1)) * (1 - this.cut) * lerp(0.35, 1, night);
     this.sky.visible = party > 0.01;
     Object.assign(this.sky.material.uniforms.uTime!, { value: time }); this.sky.material.uniforms.uParty!.value = party; this.sky.material.uniforms.uScale!.value = this.ground.renderer.domElement.height;
-    this.word.show(this.ground.said, u > 2.3 && u < 3.5, this.rig, tall);
+    this.word.show(this.ground.said, u > 2.3 && u < 3.5, this.ground.lens, tall);
   }
   /** Nobody lets off fireworks for a wicket. */
   quiet = false;
@@ -549,11 +549,11 @@ function bigWord() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(64, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
-  let drawn = '';
+  let drawn = '', fit = 1;
   mesh.visible = false;
   return {
     mesh,
-    show(said: Ground['said'], here: boolean, cam: THREE.Camera, tall: boolean) {
+    show(said: Ground['said'], here: boolean, cam: THREE.PerspectiveCamera, tall: boolean) {
       const t = said ? (performance.now() - said.at) / 1000 - (said.word === 'SIX' ? 0.35 : 0.15) : 99;
       mesh.visible = here && t > 0 && t < 2.6;
       if (!mesh.visible) return;
@@ -563,6 +563,7 @@ function bigWord() {
         x.clearRect(0, 0, 1024, 384);
         x.font = "800 330px 'Anek Latin Variable', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
         x.fontStretch = 'expanded' as CanvasFontStretch;
+        fit = Math.min(1, 640 / x.measureText(word).width);
         x.shadowColor = tone; x.shadowBlur = 40; x.lineWidth = 22; x.strokeStyle = tone; x.strokeText(word, 512, 214); x.shadowBlur = 0;
         x.fillStyle = '#fff'; x.fillText(word, 512, 214);
         tex.needsUpdate = true;
@@ -571,7 +572,11 @@ function bigWord() {
       // It bursts out of the big screen on the right.
       mesh.position.set(tall ? 30.5 : 33, 22.5 + gone * 9, -63);
       mesh.quaternion.copy(cam.quaternion);
-      mesh.scale.setScalar(Math.max(0.01, s) * (tall ? 0.7 : 1.05));
+      // The camera follows the ball, so the word is kept inside the free part of the screen.
+      const size = (tall ? 0.7 : 1.05) * fit, far = cam.position.distanceTo(mesh.position), h = far * Math.tan((cam.fov * Math.PI) / 360), at = mesh.position.clone().project(cam), w = (20.5 * size) / (h * cam.aspect), high = (12 * size) / h;
+      const x1 = clamp(at.x, (tall ? -0.86 : -0.2) + w, (tall ? 0.86 : 0.82) - w), y1 = Math.min(at.y, (tall ? 0.74 : 0.86) - high);
+      if (x1 !== at.x || y1 !== at.y) { at.set(x1, y1, at.z); mesh.position.copy(at.unproject(cam)); }
+      mesh.scale.setScalar(Math.max(0.01, s) * size);
       mesh.material.opacity = 1 - gone;
     },
   };
