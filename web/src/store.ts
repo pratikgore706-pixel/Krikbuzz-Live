@@ -112,9 +112,10 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   set({ toast: { id, text, tone } });
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
-/** Has this device been shown around, or said no thanks? */
-export const toured = () => !!localStorage.getItem('kb.toured');
-export const markToured = () => localStorage.setItem('kb.toured', '1');
+/** Has this device been shown around, or said no thanks? A finished match works differently, so it has a short tour of its own. */
+const tourKey = (matchId: string) => (isPast(matchId) ? 'kb.toured.past' : 'kb.toured');
+export const toured = (matchId: string) => !!localStorage.getItem(tourKey(matchId));
+export const markToured = () => localStorage.setItem(tourKey(get().matchId), '1');
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
 export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: string) => localStorage.setItem(`kb.${k}`, v);
 

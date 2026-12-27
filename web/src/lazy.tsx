@@ -18,6 +18,7 @@ function later<P extends object = object>(load: Load<P>) {
 
 export const MatchPage = later<{ id: string }>(() => import('./MatchPage'));
 export const Landing = later<{ go: (path: string) => void }>(() => import('./Landing'));
+export const Matches = later(() => import('./Matches'));
 export const Sheets = later(() => import('./Sheets'));
 export const AskWindow = later(() => import('./AskWindow'));
 export const ChatTab = later(() => import('./Talk'));
@@ -28,7 +29,7 @@ export const Tour = later(() => import('./Tour'));
 const quiet = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1200));
 /** Fetches the rest, one at a time, so none of it competes with the match. A failure here does not matter: it is asked for again when needed. */
 export function fetchRest() {
-  const list = [MatchPage, Sheets, AskWindow, ChatTab, CardTab, InsightsTab, Tour];
+  const list = [MatchPage, Matches, Sheets, AskWindow, ChatTab, CardTab, InsightsTab, Tour];
   const next = () => { const p = list.shift(); if (p) quiet(() => void p.fetch().then(next, next)); };
   next();
 }

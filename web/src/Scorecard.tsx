@@ -3,7 +3,7 @@ import { TEAMS, surname } from '@shared/teams';
 import { dismissal, oversText, oversPhrase, rate, type Innings, tally } from '@shared/engine';
 import type { Ball } from '@shared/types';
 import { openSheet, useShown } from './store';
-import { Crest, Photo, teamVar } from './bits';
+import { Crest, Face, teamVar } from './bits';
 import { SummaryCard } from './LiveTab';
 
 export default function CardTab() {
@@ -11,7 +11,6 @@ export default function CardTab() {
   const [pick, setPick] = useState<number | null>(null);
   if (!game) return null;
   const inn = game.innings[(pick ?? game.current.no) - 1] ?? game.current;
-  const best = Math.max(30, ...inn.batters.map((b) => b.runs));
   const yet = TEAMS[inn.batting].players.filter((p) => !inn.batters.some((b) => b.name === p.name));
   return (
     <div className="card-tab">
@@ -22,12 +21,12 @@ export default function CardTab() {
       )}
       {summaries.filter((s) => s.innings === inn.no).map((s) => <SummaryCard key={s.innings} s={s} />)}
       <section>
-        <header className="side-head printed" data-team={inn.batting}><Crest code={inn.batting} size={38} /><h2>{TEAMS[inn.batting].name}<small>batting, {oversPhrase(inn.legal)}</small></h2><b>{tally(inn)}</b></header>
+        <header className="side-head" data-team={inn.batting}><Crest code={inn.batting} size={28} /><h2>{TEAMS[inn.batting].name}<small>batting, {oversPhrase(inn.legal)}</small></h2><b>{tally(inn)}</b></header>
         <div className="scroll"><table>
           <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th><abbr title="Strike rate">SR</abbr></th></tr></thead>
           <tbody>{inn.batters.map((b) => (
             <tr key={b.name} className={!b.out && !inn.done ? 'in' : ''}>
-              <th scope="row"><div className="pl-row"><Photo name={b.name} team={inn.batting} size={36} /><div><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{dismissal(b)}</small><i className="rbar" style={{ width: `${(b.runs / best) * 100}%`, background: teamVar(inn.batting) }} /></div></div></th>
+              <th scope="row"><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{dismissal(b)}</small></th>
               <td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{b.balls ? Math.round((b.runs * 100) / b.balls) : '-'}</td>
             </tr>
           ))}</tbody>
@@ -39,11 +38,11 @@ export default function CardTab() {
         {yet.length > 0 && <p className="yet"><b>{inn.done ? 'Did not bat' : 'Yet to bat'}</b> {yet.map((p) => p.name).join(', ')}</p>}
       </section>
       {inn.bowlers.length > 0 && <section>
-        <header className="side-head printed" data-team={inn.bowling}><Crest code={inn.bowling} size={38} /><h2>{TEAMS[inn.bowling].name}<small>bowling</small></h2><b>{inn.wickets}<small> wicket{inn.wickets === 1 ? '' : 's'}</small></b></header>
+        <header className="side-head" data-team={inn.bowling}><Crest code={inn.bowling} size={28} /><h2>{TEAMS[inn.bowling].name}<small>bowling</small></h2><b>{inn.wickets}<small> wicket{inn.wickets === 1 ? '' : 's'}</small></b></header>
         <div className="scroll"><table>
           <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th><abbr title="Runs per over">Econ</abbr></th></tr></thead>
           <tbody>{inn.bowlers.map((b) => (
-            <tr key={b.name}><th scope="row"><div className="pl-row"><Photo name={b.name} team={inn.bowling} size={36} /><div><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{b.dots} dot ball{b.dots === 1 ? '' : 's'}</small></div></div></th><td>{oversText(b.legal)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{rate(b.runs, b.legal).toFixed(1)}</td></tr>
+            <tr key={b.name}><th scope="row"><button className="link" onClick={() => openSheet({ kind: 'player', name: b.name })}>{b.name}</button><small>{b.dots} dot ball{b.dots === 1 ? '' : 's'}</small></th><td>{oversText(b.legal)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{rate(b.runs, b.legal).toFixed(1)}</td></tr>
           ))}</tbody>
         </table></div>
       </section>}

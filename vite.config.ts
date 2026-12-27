@@ -22,7 +22,7 @@ const loadingScreenFirst: Plugin = {
       };
       const styles = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
       for (const s of styles) html = html.replace(s, '');
-      const early = `<script>for (const f of location.pathname.startsWith('/m/') ? ${JSON.stringify(files('MatchPage'))} : ${JSON.stringify(files('Landing'))}) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: '/' + f }));</script>`;
+      const early = `<script>for (const f of location.pathname.startsWith('/m/') ? ${JSON.stringify(files('MatchPage'))} : location.pathname === '/matches' ? ${JSON.stringify(files('Matches'))} : ${JSON.stringify(files('Landing'))}) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: '/' + f }));</script>`;
       return html.replace('<div id="root">', `${styles.join('')}<div id="root">`).replace('</head>', `${early}</head>`);
     },
   },

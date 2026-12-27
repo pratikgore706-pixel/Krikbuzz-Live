@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { TEAMS } from '@shared/teams';
 import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
-import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useStore, wideQuery, type Tab } from './store';
+import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, toured, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
 import { Bout, MiniScore, Scoreboard, Stage } from './Stage';
 import { CardTab, ChatTab, InsightsTab, Sheets, Tour, fetchRest } from './lazy';
@@ -12,7 +12,7 @@ import { RewindBar } from './Rewind';
 import { share } from './share';
 import { PredictTab, VerdictCard } from './Predict';
 import { AskAi } from './Ask';
-import { Invite } from './Invite';
+import { Divider } from './Divider';
 import { SheetSkeleton, TabSkeleton } from './skeleton';
 import { ready } from './boot';
 import { Icon, Toast } from './bits';
@@ -44,6 +44,14 @@ export default function MatchPage({ id }: { id: string }) {
   // The loading screen has done its work: from here on, each part shows its own shape until it is ready.
   useEffect(() => { ready(); fetchRest(); }, []);
 
+  // The first live match and the first finished one each open with a short tour. It waits until the page is there and nothing else is talking.
+  const quiet = status === 'ready' && !sheet && !catchUp && tour == null;
+  useEffect(() => {
+    if (!quiet || toured(id)) return;
+    const t = setTimeout(() => { const s = get(); if (!s.asking && !s.turn && s.at == null && !toured(id)) set({ tour: 0 }); }, 1400);
+    return () => clearTimeout(t);
+  }, [quiet, id]);
+
   useEffect(() => onBall((b) => {
     // Someone back in over 7 should not hear over 15.
     if (get().at != null) return;
@@ -55,11 +63,11 @@ export default function MatchPage({ id }: { id: string }) {
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
   const tabs = TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat'));
-  // A floating pill in a strip of its own: down the right edge on a computer, under the thumb on a phone. It never lies over the match.
+  // A slim floating pill in a strip of its own on a computer, and a bar under the thumb on a phone. It never lies over the match.
   const sections = (
     <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
       <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
-        <Icon name={t.id} size={22} /><span>{t.id === 'live' && wide ? 'Commentary' : t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
+        <Icon name={t.id} size={20} /><span>{t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
       </button>
     ))}</nav>
   );
@@ -68,24 +76,25 @@ export default function MatchPage({ id }: { id: string }) {
   return (
     <div className={`match tab-${tab} ${big ? 'big' : ''} ${at != null ? 'past' : ''} ${text === 'large' ? 'large' : ''}`}>
       <a className="skip" href="#content">Skip to the commentary</a>
-      <Header back>
+      <Header match>
         {status !== 'error' && status !== 'waiting' && <>
           {!wide && tab === 'live' && <MiniScore />}
-          <button className="btn roomy" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={20} />Guide</button>
-          <button className={`btn listen ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={20} />Listen</button>
-          <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={20} />Share</button>
+          <button className="btn roomy" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={18} />Guide</button>
+          <button className={`btn listen ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={18} />Listen</button>
+          <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={18} />Share</button>
         </>}
       </Header>
 
       {status === 'error' ? (
-        <main className="full" id="content"><h2>{error === 'no_match' ? 'There is no match here' : 'The match could not load'}</h2><p>{error === 'no_match' ? 'The link may be old. The demo match is always on.' : error}</p>
-          {error === 'no_match' ? <button className="primary" onClick={() => go('/m/demo')}>Watch the demo match</button> : <button className="primary" onClick={() => location.reload()}>Try again</button>}</main>
+        <main className="full" id="content"><h2>{error !== 'no_match' ? 'The match could not load' : isPast(id) ? 'This match is no longer kept' : 'There is no match here'}</h2><p>{error !== 'no_match' ? error : isPast(id) ? 'Finished matches stay for about a day. Newer ones are on the matches page.' : 'The link may be old or mistyped.'}</p>
+          {error === 'no_match' ? <div className="two-ways"><button className="primary" onClick={() => go('/matches')}>See all matches</button><button className="second" onClick={() => go('/m/demo')}>Watch the live match</button></div> : <button className="primary" onClick={() => location.reload()}>Try again</button>}</main>
       ) : status === 'waiting' ? (
         <main className="full" id="content"><h2>This match has not started</h2><p>It begins when the match admin says so, and this page will come alive by itself.</p>
           {user?.role === 'admin' ? <button className="primary" onClick={() => openSheet({ kind: 'director' })}>Match control</button> : <button className="primary" onClick={() => go('/m/demo')}>Watch the demo match meanwhile</button>}</main>
       ) : (
         <>
           <section className="watch" aria-label="The match now"><Bout /><div className="arena"><Stage /></div>{at != null && <RewindBar />}<Scoreboard />{wide && status === 'ready' && <WinBar />}</section>
+          {wide && big && <section className="sides-size" aria-label="Size of the two sides"><Divider /></section>}
           <div className="panel">
             <main id="content" tabIndex={-1} key={tab}><Suspense fallback={<TabSkeleton tab={tab} />}>{body}</Suspense></main>
           </div>
@@ -96,7 +105,6 @@ export default function MatchPage({ id }: { id: string }) {
       <VerdictCard />
       <Toast />
       {(sheet || catchUp) && <Suspense fallback={sheet && <SheetSkeleton />}><Sheets /></Suspense>}
-      {status === 'ready' && <Invite />}
       {status === 'ready' && tour != null && <Suspense fallback={null}><Tour /></Suspense>}
     </div>
   );

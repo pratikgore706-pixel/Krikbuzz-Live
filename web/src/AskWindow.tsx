@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { insights } from '@shared/insights';
 import type { Ball } from '@shared/types';
 import { askMatch, isWide, openSheet, set, toast, useShown, useStore, type Fact, type QA } from './store';
-import { BallMark, Icon, Logo, ballsOf } from './bits';
+import { BallMark, Icon, Spark, ballsOf } from './bits';
 import { canListen, hush, listen, speak } from './voice';
 
 const IDEAS = ['Who is the top scorer?', 'Who is likely to win?', 'How many runs in the last 5 overs?', 'Who hit the first six?', 'Sabse zyada run kisne banaye?'];
@@ -48,7 +48,7 @@ export default function AskWindow() {
   return (
     <section className="ask-win" role="dialog" aria-label="Ask AI about this match" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       <div className="ask-top">
-        <Logo size={44} alive />
+        <i className="ask-mark"><Spark size={20} /></i>
         <div><h2>Ask AI</h2><p>{back ? `As it was at over ${back.over - 1}.${back.ball}` : 'Answers counted from the balls'}</p></div>
         <button className="btn shut" onClick={close}><Icon name="close" size={18} />Close</button>
       </div>

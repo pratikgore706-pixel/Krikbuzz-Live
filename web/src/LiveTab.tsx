@@ -1,11 +1,11 @@
-import { memo, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Innings } from '@shared/engine';
 import { oversPhrase, scoreOf } from '@shared/engine';
 import type { Ball, Lang } from '@shared/types';
 import { go, isWide, openSheet, playFromStart, playReplay, rewindTo, set, useShown, useStore, type Summary } from './store';
-import { BallMark, Crest, GroundMap, Icon, Logo, Photo, Spark, ballKind } from './bits';
+import { BallMark, Crest, GroundMap, Icon, Spark, ballKind } from './bits';
 import { QuickPredict } from './Predict';
 import { TurnCard } from './Turn';
 import { TopInsight } from './TopInsight';
@@ -49,7 +49,7 @@ function LookBack() {
   );
 }
 
-/** Who is likely to win, as a tug of war. The ball on the join rolls towards the side that is losing ground. */
+/** Who is likely to win, as one bar shared between the two sides. */
 export function WinBar() {
   const { balls, game } = useShown();
   const chance = balls.at(-1)?.winChance;
@@ -57,12 +57,9 @@ export function WinBar() {
   const [a, b] = [...game.meta.teams].sort() as [TeamCode, TeamCode], x = chance[a] ?? 50;
   return (
     <section className="win" aria-label={`Chance of winning: ${TEAMS[a].name} ${x}%, ${TEAMS[b].name} ${100 - x}%`}>
-      <h2>{game.result ? 'How it finished' : 'Who is likely to win'}</h2>
-      <div className="tug" style={{ '--x': Math.min(94, Math.max(6, x)) } as CSSProperties} aria-hidden="true">
-        <i className="printed" data-team={a} /><i className="printed" data-team={b} />
-        <p data-team={a} className={x < 24 ? 'tight' : ''}>{TEAMS[a].city} <b>{x}%</b></p><p data-team={b} className={x > 76 ? 'tight' : ''}><b>{100 - x}%</b> {TEAMS[b].city}</p>
-        <u><Logo size={40} /></u>
-      </div>
+      <h2>{game.result ? 'How it finished' : 'Win chance'}</h2>
+      <p><span>{TEAMS[a].city} <b>{x}%</b></span><span><b>{100 - x}%</b> {TEAMS[b].city}</span></p>
+      <div className="share" aria-hidden="true"><i data-team={a} style={{ width: `${x}%` }} /><i data-team={b} /></div>
     </section>
   );
 }
@@ -192,7 +189,6 @@ const Row = memo(function Row({ b, lang, open, fresh, toggle, sub }: { b: Ball; 
         <span className="no">{b.over - 1}.{b.ball}</span>
         <BallMark ball={b} />
         <span className="say">{lineFor(b, lang)}{b.commentary.source === 'ai' && <Spark size={13} />}{sub && <small lang="en">{sub}</small>}</span>
-        {b.wicket && <Photo name={b.wicket.player} team={b.battingTeam} size={44} />}
         <Icon name="down" size={18} />
       </button>
       {open && (

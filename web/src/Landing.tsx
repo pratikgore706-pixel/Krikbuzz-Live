@@ -7,20 +7,19 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
 import { oversPhrase, tally } from '@shared/engine';
-import type { Ball, GameMeta, Score } from '@shared/types';
+import type { Ball, Score } from '@shared/types';
 import type { Ground } from './scene';
 import type { Film } from './film/film';
 import { api } from './api';
 import { openSheet, useStore } from './store';
-import { Crest, Dialog, Icon, Toast } from './bits';
+import { Crest, Icon, Toast } from './bits';
 import { Sheets, fetchRest } from './lazy';
-import { EarlierSkeleton, MatchesSkeleton, SheetSkeleton } from './skeleton';
-import { arrived, ready as show } from './boot';
+import { SheetSkeleton } from './skeleton';
+import { arrived, ready as show, whenOpen } from './boot';
 import { Header } from './Header';
 import './landing.css';
 
 interface Row { id: string; status: string; lastSeq: number; game: number; teams: [TeamCode, TeamCode] | null; battingTeam: TeamCode | null; score: Score | null; venue: string | null; viewers: number; result: { text: string } | null }
-interface Old { id: string; game: number; meta: GameMeta; result: { text: string } | null; scores: { team: TeamCode; runs: number; wickets: number; overs: string }[] }
 type Open = (id: string) => (e: React.MouseEvent) => void;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)').matches;
 /** The moments kept as pictures, for the first look and for slow phones. */
@@ -42,19 +41,19 @@ const part = (u: number, a: number, b: number) => Math.min(1, Math.max(0, (u - a
 export default function Landing({ go }: { go: (p: string) => void }) {
   const { user, sheet } = useStore();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [fast, setFast] = useState<{ game: number; at: number; speed: number } | null>(null);
-  const [list, setList] = useState(false);
   const [away, setAway] = useState(false), [idle, setIdle] = useState(false), [seen, setSeen] = useState(false);
   const [mode, setMode] = useState<'wait' | 'film' | 'stills'>('wait');
   const [ready, setReady] = useState(false);
+  // The page opens out of focus with one word on it, comes into focus by itself, and does so at once for anyone who already scrolls.
+  const [hint, setHint] = useState<'wait' | 'on' | 'off' | 'gone'>('wait'), [waited, setWaited] = useState(false);
   const [tall, setTall] = useState(innerWidth / innerHeight < 1.05);
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), tale = useRef<HTMLDivElement>(null), ground = useRef<Ground | null>(null), film = useRef<Film | null>(null), repaint = useRef(() => {});
   const moving = !calm.matches;
 
   useEffect(() => {
     document.title = 'Krikbuzz Live, cricket you can see, ask and replay';
-    const load = () => api<{ matches: Row[] }>('/matches').then((r) => { setRows(r.matches); setError(null); }).catch((e) => setError(e.message));
+    const load = () => api<{ matches: Row[] }>('/matches').then((r) => setRows(r.matches)).catch(() => {});
     void load();
     const t = setInterval(() => { if (!document.hidden) void load(); }, 3000);
     return () => clearInterval(t);
@@ -63,6 +62,16 @@ export default function Landing({ go }: { go: (p: string) => void }) {
   // The loading screen stays until the first picture is up and the film can run, but a slow phone is not kept waiting for the film.
   useEffect(() => { if (seen && mode !== 'wait') { show(); fetchRest(); } }, [seen, mode]);
   useEffect(() => { const t = setTimeout(() => { show(); fetchRest(); }, 5000); return () => clearTimeout(t); }, []);
+
+  useEffect(() => {
+    if (!moving) return;
+    if (hint === 'wait') return whenOpen(() => setHint(scrollY > 40 ? 'gone' : 'on'));
+    if (hint === 'gone') { const t = setTimeout(() => setWaited(true), 6000); return () => clearTimeout(t); }
+    const t = setTimeout(() => setHint(hint === 'on' ? 'off' : 'gone'), hint === 'on' ? 1900 : 700);
+    const now = () => setHint((h) => (h === 'on' ? 'off' : h)), signs = ['wheel', 'touchmove', 'keydown', 'pointerdown', 'scroll'] as const;
+    signs.forEach((k) => addEventListener(k, now, { passive: true }));
+    return () => { clearTimeout(t); signs.forEach((k) => removeEventListener(k, now)); };
+  }, [hint]);
 
   // The film is fetched after the words are on the page. Until it is ready there is a picture of its first moment.
   useEffect(() => {
@@ -151,14 +160,11 @@ export default function Landing({ go }: { go: (p: string) => void }) {
   const live = s && bat ? { s, t: bat } : null;
   const next = (e: React.MouseEvent) => { e.preventDefault(); scrollBy({ top: innerHeight * 0.95, behavior: moving ? 'smooth' : 'auto' }); };
 
-  const join = <button className="btn ghost join" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free</button>;
-  const tour = <a className="btn ghost" href="/m/demo#tour" onClick={open('demo#tour')}><Icon name="route" size={20} />Show me around</a>;
-  const all = <button className="btn ghost all" onClick={() => setList(true)}>All matches</button>;
+  const all = <a className="btn ghost" href="/matches" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go('/matches'); scrollTo(0, 0); }}>Recent matches</a>;
 
   return (
     <div className={`front ${away ? 'going' : ''} ${moving ? '' : 'calm'}`} ref={root} onPointerMove={point(false)} onPointerDown={point(true)}>
       <Header>
-        <button className="btn list-btn" onClick={() => setList(true)}>Matches</button>
         {away && <a className="go mini-go" href="/m/demo" onClick={open('demo')}>Watch live</a>}
       </Header>
       <main>
@@ -171,61 +177,28 @@ export default function Landing({ go }: { go: (p: string) => void }) {
             <section className="hero" inert={away || !moving}>
               <h1>One ball.</h1>
               <p>Live cricket, played out in 3D the moment each ball is bowled. Free, and no account needed.</p>
-              <div className="ways"><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>{!user && join}{tour}{all}</div>
+              <div className="ways"><a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>{all}</div>
             </section>
             <section className="end" id="end">
               <h2 aria-label="Too live for your screen.">{['Too live for', 'your screen.'].map((w, i) => <span key={w} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{w}</span>)}</h2>
               <div>
                 <p>Watch every ball in 3D. Call the next over, ask the match anything, and talk to the crowd.</p>
-                {live && <a className="now-on printed" data-team={live.t} href="/m/demo" onClick={open('demo')}><Crest code={live.t} size={38} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? <>{live.s.need} needed from {live.s.ballsLeft}<span> ball{live.s.ballsLeft === 1 ? '' : 's'}</span></> : <>{oversPhrase(live.s.legalBalls)}<span> bowled</span></>}</small></span>{!demo!.result && <i><i className="pulse live" />Live</i>}</a>}
+                {live && <a className="now-on" data-team={live.t} href="/m/demo" onClick={open('demo')}><Crest code={live.t} size={28} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? <>{live.s.need} needed from {live.s.ballsLeft}<span> ball{live.s.ballsLeft === 1 ? '' : 's'}</span></> : <>{oversPhrase(live.s.legalBalls)}<span> bowled</span></>}</small></span>{!demo!.result && <i><i className="pulse live" />Live</i>}</a>}
                 <div className="ways">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
-                  {!user && join}{tour}{all}
+                  {all}{!user && <button className="btn ghost" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free</button>}
                 </div>
-                {moving && <button className="btn again" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}><Icon name="replay" size={19} />Bowl it again</button>}
+                {moving && <button className="btn again" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}><Icon name="replay" size={16} />Play it again</button>}
               </div>
             </section>
-            {moving && <a className="cue" href="#end" onClick={next} inert={away}><i /><b>{touch ? 'Swipe up to begin' : 'Scroll to begin'}</b><Icon name="down" size={24} /></a>}
-            {moving && <p className={`cue more ${idle ? 'on' : ''}`} aria-hidden="true"><b>Keep {touch ? 'swiping' : 'scrolling'}</b><i className="seam"><i /></i></p>}
+            {moving && hint !== 'gone' && <div className={`focus-pull ${hint}`} aria-hidden="true"><b>{touch ? 'Swipe up' : 'Scroll'}</b><i /></div>}
+            {moving && <a className={`cue ${hint === 'gone' && (idle || (!away && waited)) ? 'on' : ''}`} href="#end" onClick={next}>{touch ? 'Swipe up' : 'Scroll'}<i /></a>}
           </div>
         </div>
       </main>
-      {list && <Matches rows={rows} error={error} open={open} close={() => setList(false)} />}
       <Toast />
       {sheet && <Suspense fallback={<SheetSkeleton />}><Sheets /></Suspense>}
     </div>
   );
 }
 
-/** Every match: the live one, any that are coming up, and the ones just played, still there to open, replay and ask about. */
-function Matches({ rows, error, open, close }: { rows: Row[] | null; error: string | null; open: Open; close: () => void }) {
-  const [old, setOld] = useState<Old[] | null>(null);
-  useEffect(() => { void api<{ games: Old[] }>('/matches/demo/earlier').then((r) => setOld(r.games)).catch(() => setOld([])); }, []);
-  return (
-    <Dialog title="Matches" onClose={close} wide>
-      {error && !rows && <p className="err" role="alert">{error}</p>}
-      {!rows && !error && <MatchesSkeleton />}
-      <div className="games">{rows?.map((m) => (
-        <a key={m.id} href={`/m/${m.id}`} onClick={open(m.id)} className={`game ${m.status}`}>
-          {m.teams ? <>
-            <p className="st">{m.status === 'live' ? <><i className="pulse live" /><b>Live now</b></> : <b>Finished</b>}<span>{m.venue}</span></p>
-            <div>{m.teams.map((t) => <p key={t} className={`printed ${t === m.battingTeam ? 'bat' : ''}`} data-team={t}><Crest code={t} size={40} /><strong>{TEAMS[t].name}</strong>{t === m.battingTeam && m.score && <b>{tally(m.score)}<small>{oversPhrase(m.score.legalBalls)}</small></b>}</p>)}</div>
-            <span className="go">{m.status === 'live' ? 'Watch live' : m.result?.text ?? 'See the scorecard'}</span>
-          </> : <><p className="st"><b>Coming up</b></p><div><p><strong>Exhibition match</strong></p></div><p className="wait">It starts when the match admin begins it. Open the page and it will come alive by itself.</p></>}
-        </a>
-      ))}</div>
-      {!old && <div className="earlier"><EarlierSkeleton /></div>}
-      {!!old?.length && <div className="earlier">
-        <h3>Missed one? Watch it again</h3>
-        <p>Play a finished match from its first ball, read the scorecard or ask about it.</p>
-        <ul>{old.slice(0, 12).map((g) => (
-          <li key={g.id}><a href={`/m/${g.id}`} onClick={open(g.id)}>
-            {g.scores.map((s) => <span key={s.team}><Crest code={s.team} size={28} /><strong>{TEAMS[s.team].name}</strong><b>{tally(s)}</b></span>)}
-            <small>{g.result?.text}</small><i>Watch again</i>
-          </a></li>
-        ))}</ul>
-      </div>}
-      <p className="fine">The teams and players are made up. A cricket simulator bowls a ball every few seconds, day and night, so there is always a match to watch.</p>
-    </Dialog>
-  );
-}
