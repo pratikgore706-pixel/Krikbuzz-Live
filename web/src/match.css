@@ -39,7 +39,7 @@
   .match:not(.big) { padding-right: 120px; } .match:not(.big) .topbar { margin-right: -120px; } .match:not(.big) .rail { position: fixed; top: calc(50% + 30px); }
 }
 /* While you bat, the whole ground is yours. */
-.big:has(.turn) .rail { visibility: hidden; }
+.big:has([aria-label='Your turn to bat']) .rail { visibility: hidden; }
 @media (min-width: 960px) and (max-width: 1159px) { .big .stage-tools { right: 10px !important; transform: none; } .big .rail { top: calc(50% - 25px); } }
 .latest .top b { white-space: nowrap; }
 /* A small laptop: narrower players and tighter rows, so names stay whole and everything fits without scrolling. */
@@ -55,3 +55,5 @@
 /* On a short phone the last ball of the over stays clear of the Ask AI button. */
 @media (max-width: 959px) and (max-height: 790px) { .over { padding-right: 78px; } }
 @media (max-width: 959px) and (max-height: 770px) { .tab-live:not(.big):has(.chase) .stage { height: 154px; min-height: 0; } .tab-live .chase .other { display: none; } }
+/* On the shortest phones the ground gives up a little height, so this over is always above the buttons. */
+@media (max-width: 959px) and (max-height: 655px) { .tab-live:not(.big) .stage { height: 150px; min-height: 0; } }

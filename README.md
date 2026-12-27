@@ -50,7 +50,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
 | Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 304 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 40 tests pass: the front page story, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 43 tests pass: the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | Accessibility scan (axe), day and night, phone and computer | No problems found on any settled screen |

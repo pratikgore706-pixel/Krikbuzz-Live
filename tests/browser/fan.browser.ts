@@ -43,6 +43,7 @@ async function open(width: number, height: number): Promise<Page> {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem('kb.toured', '1');
+    (window as any).__draw = true; // the front page draws its film here even without a graphics card
     // Hold the ground still from the start: without a graphics card it would take the whole processor. draw(true) lets it go.
     let ground: any;
     Object.defineProperty(window, '__ground', { configurable: true, get: () => ground, set: (g) => { ground = g; g.draw = g.setVisible.bind(g); g.setVisible = () => {}; g.draw(false); } });

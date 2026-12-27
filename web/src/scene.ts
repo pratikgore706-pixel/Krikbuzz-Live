@@ -316,6 +316,7 @@ export class Ground {
     rope.rotation.x = Math.PI / 2;
     rope.position.y = 0.35;
     this.scene.add(turf, outside, rope);
+    this.grass = turf.material;
 
     const { canvas: bc, tex: bt } = sheet(4096, 128);
     bt.wrapS = THREE.RepeatWrapping;
@@ -708,6 +709,9 @@ export class Ground {
   clearField() {
     for (const f of [this.bowler, this.keeper, this.umpire, ...this.fielders, ...this.batters]) f.root.visible = false;
     this.feet.visible = this.ball.visible = this.ballShadow.visible = this.overGroup.visible = this.shotGroup.visible = false;
+    // Night air: the grass is deep, and the far stands sink into a cold haze.
+    this.grass.color.setRGB(0.46, 0.53, 0.5);
+    this.scene.fog = new THREE.Fog(0x18202c, 50, 330);
     // At night the roof is a dark edge under its own row of lights.
     this.roof.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshLambertMaterial).color.setScalar(0.2); });
   }
@@ -727,6 +731,7 @@ export class Ground {
     this.windows.opacity = 0.5 + 0.35 * all;
   }
   private signs: THREE.MeshBasicMaterial[] = [];
+  private grass!: THREE.MeshLambertMaterial;
   /** Seen from far away the stands need fewer people, and the players no shadows. */
   setFar(on: boolean) {
     this.renderer.shadowMap.autoUpdate = !on;

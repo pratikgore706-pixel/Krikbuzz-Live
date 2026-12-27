@@ -38,12 +38,12 @@ class Word {
   constructor(public from: number, public to: number) {
     this.tex.anisotropy = 8;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uPic: { value: this.tex }, uIn: { value: 0 }, uLight: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 vUv; uniform sampler2D uPic; uniform float uIn, uLight; void main(){ float a = texture2D(uPic, vUv).a * uIn; gl_FragColor = vec4(vec3(.95, .93, .9) * uLight * (.72 + .28 * vUv.y), a); }' }));
+      fragmentShader: 'varying vec2 vUv; uniform sampler2D uPic; uniform float uIn, uLight; void main(){ vec4 t = texture2D(uPic, vUv); gl_FragColor = vec4(vec3(.95, .93, .9) * t.r * uLight * (.76 + .24 * vUv.y), t.a * uIn); }' }));
     this.mesh.renderOrder = 1;
     this.mesh.frustumCulled = false;
   }
   /** `under` is a small line below the word, for the one word that comes from the live match. */
-  write(text: string, under = '', small = 58) {
+  write(text: string, under = '', small = 66) {
     const c = this.pic, font = "790 expanded 400px 'Anek Latin Variable', sans-serif", x = c.getContext('2d')!;
     const set = () => { x.font = font; (x as any).fontStretch = 'expanded'; (x as any).letterSpacing = '-18px'; };
     set();
@@ -53,7 +53,7 @@ class Word {
     x.clearRect(0, 0, c.width, c.height);
     x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
     x.fillText(text, 20, 318);
-    if (under) { x.font = `640 ${small}px 'Anek Latin Variable', sans-serif`; (x as any).fontStretch = 'normal'; (x as any).letterSpacing = '0px'; x.textAlign = 'right'; x.fillText(under, w - 30, 372 + small); x.textAlign = 'left'; }
+    if (under) { x.font = `640 ${small}px 'Anek Latin Variable', sans-serif`; (x as any).fontStretch = 'normal'; (x as any).letterSpacing = '0px'; x.textAlign = 'right'; x.shadowColor = '#000'; x.shadowBlur = small * 0.45; for (let i = 0; i < 3; i++) x.fillText(under, w - 30, 372 + small); x.shadowBlur = 0; x.textAlign = 'left'; }
     this.tex.needsUpdate = true;
     this.wide = c.width / c.height;
   }
@@ -80,7 +80,7 @@ const paths = (tall: boolean): Path => {
   return {
     eye: track([[0, ...w([0.4, 0.55, 2.8], [0.35, 0.75, 3.5])], [0.1, ...w([-0.7, 0.5, 3.2], [-0.5, 0.6, 4.2])], [0.25, ...w([-2.5, -0.75, 5.2], [-1.9, -0.7, 6.6])], [0.33, ...w([-0.5, 0.35, 6.4], [-0.2, 0.7, 8.2])], [AT.bounce, ...w([2.2, 0.75, 5.6], [1.5, 1.2, 7.2])], [0.46, ...w([4.6, 0.9, 6.2], [2.9, 1.4, 8.4])], [AT.bat, ...w([5.4, 0.25, 5], [3.6, 0.8, 7.6])], [0.58, ...w([4.4, -1.4, 6.6], [2.4, -1.4, 9])], [0.66, ...w([-1.6, 4.6, 7.2], [-0.8, 6, 9.4])], [0.73, ...w([0, 2.2, 13], [0, 3, 17])], [AT.glass, 0, 0, 5.4], [1, 0, 0, 5.4]]),
     look: track([[0, ...w([-0.86, 0.04, 0], [0, -0.42, 0])], [0.1, ...w([-0.6, 0, 0], [0, -0.35, 0])], [0.25, ...w([-0.55, 0.55, 0], [0, 0.5, 0])], [0.33, ...w([0.5, 0.45, 0], [0, 0.3, 0])], [AT.bounce, ...w([0.9, 0.3, -0.6], [0.1, 0.3, 0])], [0.46, ...w([-0.5, 0.45, -0.8], [0, 0.6, 0])], [AT.bat, ...w([-1, 0.5, -0.8], [-0.1, 0.8, 0])], [0.58, ...w([-1.1, 0.7, 0], [0, 0.9, 0])], [0.66, ...w([0.9, -0.2, 0], [0.1, -0.4, 0])], [0.73, 0, 0, 0], [AT.glass, 0, 0, 0], [1, 0, 0, 0]]),
-    ball: track([[0, 0, 0, 0], [0.66, 0, 0, 0], [0.73, ...w([1.4, 1.5, -26], [0.3, 1.8, -34])], [0.765, ...w([1.5, 1.2, -19], [0.2, 2, -26])], [AT.glass, ...w([1.02, 0.12, 0.15], [0.02, 0.72, 0])], [AT.glass + 0.016, ...w([1.03, 0.13, 0.2], [0.02, 0.73, 0.05])], [0.86, ...w([1.12, 0.2, 0.55], [0.03, 0.84, 0.3])], [1, ...w([1.2, 0.24, 0.62], [0.03, 0.92, 0.34])]]),
+    ball: track([[0, 0, 0, 0], [0.66, 0, 0, 0], [0.73, ...w([1.2, 1.3, -13], [0.2, 1.6, -18])], [0.765, ...w([1.3, 1.1, -10], [0.1, 1.7, -14])], [AT.glass, ...w([1.02, 0.12, 0.15], [0.02, 0.72, 0])], [AT.glass + 0.016, ...w([1.03, 0.13, 0.2], [0.02, 0.73, 0.05])], [0.86, ...w([1.12, 0.2, 0.55], [0.03, 0.84, 0.3])], [1, ...w([1.2, 0.24, 0.62], [0.03, 0.92, 0.34])]]),
     fov: track([[0, ...(tall ? [40] : [31])], [0.25, tall ? 46 : 36], [0.46, tall ? 44 : 34], [AT.bat, tall ? 42 : 32], [0.66, tall ? 50 : 42], [AT.glass, tall ? 46 : 34], [1, tall ? 46 : 34]] as [number, number][]),
     stand: track([[0, 0, 2.2, 8.4], [0.25, 0, 1.8, 7.6], [0.33, 0.3, 1.6, 6], [AT.bounce, 0.6, 1.3, 1], [0.46, 1.2, 1.2, -4], [AT.bat, 1.5, 1.2, -6.5], [0.58, 1.6, 2.4, -4], [0.66, 2, 46, 30], [0.73, 0, 58, 96], [AT.glass, 0, 56, 104], [1, 0, 55, 100]]),
   };
@@ -122,6 +122,7 @@ export class Film implements Director {
   /** The second word is how fast the newest real ball came down. */
   speed(text: string) { this.next = text; }
   private next = '';
+  private lift = 0;
   private begin(r: THREE.WebGLRenderer) {
     this.ready = true;
     this.ball = new CricketBall(r, this.lite);
@@ -159,6 +160,10 @@ export class Film implements Director {
     // The pointer leans the camera a little, and once time stands still the camera swings slowly round what hangs there.
     c.position.x += this.point.x * lerp(0.12, 0.42, calm) * drift;
     c.position.y += this.point.y * lerp(0.08, 0.26, calm) * drift;
+    // A short phone has less room above the words, so the ball hangs a little further away and higher.
+    const short = tall ? clamp((aspect - 0.47) / 0.11) * ease(u, 0.74, 0.8) : 0;
+    c.position.z += short * 1.5;
+    this.lift = short * 0.5;
     const l = p.look(u), look = V(l[0], l[1], l[2]);
     c.lookAt(look);
     c.updateProjectionMatrix();
@@ -184,12 +189,16 @@ export class Film implements Director {
     const w = -1.05 - ease(u, 0, 0.16) * 1.5;
     lamps.uRimDir.value.set(Math.sin(w), lerp(0.95, 0.5, ease(u, 0, 0.16)), Math.cos(w)).normalize();
     lamps.uRim.value = lerp(1.02, 0.16, lit);
+    // High in the air every tower is on it, and it burns against the dark stands.
+    const high = ease(u, 0.6, 0.68) * (1 - ease(u, 0.785, 0.8));
+    if (high) { lamps.uRimDir.value.lerp(V(-0.45, 0.85, 0.25), high).normalize(); lamps.uRim.value += high * 1.15; }
     // At the end the light of your own room falls on the ball, because it has come through to your side.
     const mine = ease(u, 0.8, 0.88);
     if (mine) { lamps.uRimDir.value.lerp(V(-0.62, 0.62, 0.62), mine).normalize(); lamps.uRim.value += mine * 0.85; }
     this.ground.setPower(this.power);
 
     const at = p.ball(u);
+    at[1]! += this.lift;
     this.squash.position.set(at[0]!, at[1]!, at[2]!);
     // Spin: a slow turn in the dark, the seam upright in flight, a wild tumble off the bat.
     const spin = -u * 2.2 - ease(u, 0.24, 0.36) * 3 - Math.max(0, u - 0.36) * 26 + Math.max(0, u - AT.bat) * 60 * (1 - 0.0) - Math.max(0, u - AT.glass) * 33.5;
@@ -220,7 +229,7 @@ export class Film implements Director {
     this.bat.root.rotation.set(-turn, 0.12 - Math.max(0, -q) * 0.3, -0.12);
 
     // It never changes while someone is reading it.
-    if (this.next && (u < 0.3 || u > 0.48)) { this.words[1].write(this.next, 'the newest ball in the live match', this.tall ? 84 : 58); this.next = ''; }
+    if (this.next && (u < 0.3 || u > 0.48)) { this.words[1].write(this.next, 'fastest ball of the live match', this.tall ? 92 : 66); this.next = ''; }
     const gap = this.squash.position.distanceTo(this.cam.position), T = this.tall;
     this.words[0].place(u, this.cam, gap + 1.6, 0, T ? 0.5 : 0.42, T ? 0.9 : 0.62);
     this.words[1].place(u, this.cam, gap + 1.7, T ? 0 : 0.14, T ? 0.44 : 0.4, T ? 0.94 : 0.74);
@@ -238,7 +247,7 @@ export class Film implements Director {
     this.haze.set(u < 0.7 ? 0.9 + (this.still ? 0 : (t % 1000) * 0.004) : 0, px);
 
     // Focus: the stadium is only light at first and sharpens as the camera leaves the ball.
-    L.blur = lerp(lerp(30, 15, ease(u, 0.2, 0.33)), 2.2, ease(u, 0.56, 0.68)) + ease(u, 0.76, AT.glass) * 5;
+    L.blur = lerp(lerp(30, 15, ease(u, 0.2, 0.33)), 3.6, ease(u, 0.56, 0.68)) + ease(u, 0.76, AT.glass) * 4;
     L.dim = lerp(0.85, 1, lit);
     const fast = ease(u, 0.3, 0.36) * (1 - ease(u, 0.44, 0.52));
     L.streak.set(0, 0).add(new THREE.Vector2(fast * 0.05, 0));
@@ -270,18 +279,22 @@ export class Film implements Director {
     this.onFrame?.(u);
     this.pace();
   }
-  private shown = 0; private before = 0; private sum = 0; private count = 0;
+  private shown = 0; private before = 0; private sum = 0; private count = 0; private stuck = 0;
   /** Fewer dots at once if the film stutters, and an honest stop if it still cannot be shown moving. */
   private pace() {
     const now = performance.now(), ms = now - this.before;
     this.before = now;
     if (++this.shown === 1) this.onFirst?.();
-    if (this.still || this.shown < 5 || ms > 3000) return;
+    if (this.still || this.shown < 3) return;
+    // Four bad pictures in a row is a verdict. One alone may only be a tab that was away.
+    this.stuck = ms > 220 ? this.stuck + 1 : 0;
+    if (this.stuck > 3) { this.onSlow?.(); this.onSlow = null; }
+    if (ms > 220) return;
     this.sum += ms;
-    if (++this.count < 4 || (this.count < 14 && this.sum / this.count < 220)) return;
+    if (++this.count < 14) return;
     const mean = this.sum / this.count;
     this.sum = this.count = 0;
-    if (mean > 220 || (mean > 85 && this.lens.scale <= 0.5)) { this.onSlow?.(); this.onSlow = null; } else if (mean > 24 && this.lens.scale > 0.5) this.lens.scale = Math.max(0.5, this.lens.scale - (mean > 45 ? 0.25 : 0.125));
+    if (mean > 85 && this.lens.scale <= 0.5) { this.onSlow?.(); this.onSlow = null; } else if (mean > 24 && this.lens.scale > 0.5) this.lens.scale = Math.max(0.5, this.lens.scale - (mean > 45 ? 0.25 : 0.125));
   }
   dispose() { this.lens.dispose(); if (this.ready) this.ball.dispose(); }
 }

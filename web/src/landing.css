@@ -5,8 +5,7 @@ html:has(.front) { background: #050506; }
 .screen { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: #050506; }
 .screen canvas, .shots, .shots img { position: absolute; inset: 0; width: 100%; height: 100vh; height: 100lvh; } .shots img { object-fit: cover; will-change: opacity; }
 .screen canvas { opacity: 0; transition: opacity .5s; touch-action: pan-y; } .screen.film canvas { opacity: 1; }
-/* The film is always at night, so the dark switch has nothing to change here. It is on every other page and in the settings. */
-.front .dark-switch { display: none; }
+.front .dark-switch:hover { background: rgba(255, 255, 255, .16); } .front .dark-switch i { background: rgba(255, 255, 255, .42); } .front .dark-switch[aria-checked='true'] i { background: #ffc23d; }
 /* No bar, only what is on it: the words float on the picture with a little shade behind them. */
 .front .topbar { position: fixed; inset: 0 0 auto; background: none; border: 0; color: #fff; padding-inline: clamp(12px, 3vw, 40px); text-shadow: 0 1px 12px rgba(0, 0, 0, .75); }
 .front .topbar::before { content: ''; position: absolute; inset: 0 0 -40px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(5, 5, 6, .66), rgba(5, 5, 6, .28) 52%, transparent); }
@@ -49,6 +48,8 @@ a.btn { color: inherit; text-decoration: none; padding: 0 13px; }
   .front .list-btn { display: none; } .hero .ghost { display: inline-flex; } .hero .ways .go { flex: 1 0 auto; } .going .brand b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .front .mini-go { margin: 0; padding: 10px 12px; }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 21/20) { .hero, .end { padding-top: 60px; padding-bottom: 16px; } .hero h1 { font-size: 26vh; } .hero p { margin: .9em 0; max-width: 36vw; } .front .end h2 { font-size: 17vh; } .end p { display: none; } .end > div { gap: 12px; } .cue { display: none; } .front .go, .front .ways .btn { font-size: 16px; height: auto; padding: 13px 18px; } .front .topbar .go { padding: 9px 13px; } }
-@media (max-height: 620px) and (max-aspect-ratio: 21/20) { .end p { display: none; } }
+@media (max-height: 680px) and (max-aspect-ratio: 21/20) { .end p { display: none; } }
 @media (min-width: 1700px) and (min-height: 900px) { .front section .go, .ways .btn { font-size: 21px; padding: 0 30px; height: 66px; line-height: 66px; } .ways .btn { line-height: 1; } .now-on { padding: 14px 26px 14px 17px; } .now-on b { font-size: 48px; } .now-on strong { font-size: 20px; } .now-on small { font-size: 17.5px; } }
-@media (max-width: 350px) { .now-on > i { display: none; } .now-on b { font-size: 28px; } .front .topbar { gap: 4px; padding-inline: 8px; } .front .brand { gap: 6px; } .front .topbar .brand b { font-size: 15.5px; } .front .mine-btn { margin-left: 0; } .game { padding: 16px; } .game p.printed { padding: 12px; } .game div p { gap: 9px; } .game strong { font-size: 17px; } .game div b { font-size: 32px; } .front .btn.login { padding: 0 11px; margin: 0 2px; } }
+@media (max-width: 420px) { .now-on small { white-space: nowrap; font-size: 14.5px; } .now-on small span { display: none; } }
+@media (max-width: 380px) { .now-on > i { display: none; } }
+@media (max-width: 350px) { .now-on b { font-size: 28px; } .front .topbar { gap: 4px; padding-inline: 8px; } .front .brand { gap: 6px; } .front .topbar .brand b { font-size: 15.5px; } .front .mine-btn { margin-left: 0; } .game { padding: 16px; } .game p.printed { padding: 12px; } .game div p { gap: 9px; } .game strong { font-size: 17px; } .game div b { font-size: 32px; } .front .btn.login { padding: 0 11px; margin: 0 2px; } }

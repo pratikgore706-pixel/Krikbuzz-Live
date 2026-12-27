@@ -27,13 +27,21 @@ const still = (i: number, tall: boolean) => `/film/${tall ? 'tall' : 'wide'}-${S
 /** How far the film is for a share of the page scrolled. It hurries through the air and takes its time over the breaking glass. */
 const PACE = [[0, 0], [0.1, 0.11], [0.3, 0.34], [0.5, 0.56], [0.6, 0.72], [0.67, 0.787], [0.8, 0.835], [0.9, 0.9], [1, 1]] as const;
 const reel = (x: number) => { const i = Math.max(1, PACE.findIndex((p) => p[0] >= x)), [a, b] = [PACE[i - 1]!, PACE[i]!]; return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]); };
+/** A computer that draws 3D without a graphics card would crawl through the film, so it gets the pictures straight away. */
+function plain() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info'), name = gl && String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !name || (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) && !('__draw' in window));
+  } catch { return true; }
+}
 const part = (u: number, a: number, b: number) => Math.min(1, Math.max(0, (u - a) / (b - a)));
 
 export function Landing({ go }: { go: (p: string) => void }) {
   const user = useStore((s) => s.user);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<Ball | null>(null);
+  const [fast, setFast] = useState<{ game: number; at: number; speed: number } | null>(null);
   const [list, setList] = useState(false);
   const [away, setAway] = useState(false);
   const [mode, setMode] = useState<'wait' | 'film' | 'stills'>('wait');
@@ -54,6 +62,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => {
     let dead = false;
     const off: (() => void)[] = [];
+    if (plain()) { setMode('stills'); return; }
     void (async () => {
       try {
         const [{ Ground }, { Film }] = await Promise.all([import('./scene'), import('./film/film')]);
@@ -79,11 +88,15 @@ export function Landing({ go }: { go: (p: string) => void }) {
     return () => { dead = true; off.forEach((f) => f()); ground.current = film.current = null; };
   }, []);
 
-  // The boards in the stadium carry the live score, and the word in flight is how fast the newest ball really was.
+  // The boards in the stadium carry the live score, and the word in flight is the speed of its fastest ball so far.
   const demo = rows?.find((m) => m.id === 'demo'), s = demo?.score, bat = demo?.battingTeam;
   useEffect(() => {
     if (!demo?.lastSeq) return;
-    void api<{ balls: Ball[] }>(`/matches/demo/balls?since=${demo.lastSeq - 1}`).then((r) => { const b = r.balls.at(-1); if (b) setLast(b); }).catch(() => {});
+    const known = fast?.game === demo.game ? fast : null;
+    void api<{ balls: Ball[] }>(`/matches/demo/balls?since=${known?.at ?? Math.max(0, demo.lastSeq - 300)}`).then((r) => {
+      const mine = r.balls.filter((b) => b.game === demo.game);
+      if (mine.length) setFast({ game: demo.game, at: mine.at(-1)!.seq, speed: Math.max(known?.speed ?? 0, ...mine.map((b) => b.speed)) });
+    }).catch(() => {});
   }, [demo?.lastSeq]);
   useEffect(() => {
     if (!ready || !s || !bat || !demo?.teams) return;
@@ -91,7 +104,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
     ground.current?.setTeams({ batting: day(bat), bowling: day(other), home: day(bat), away: day(other), battingName: TEAMS[bat].name, bowlingName: TEAMS[other].name });
   }, [ready, bat]);
   useEffect(() => { if (ready && s && bat) { ground.current?.setScore(tally(s), TEAMS[bat].name, TEAMS[bat].day); if (!moving) repaint.current(); } }, [ready, s?.runs, s?.wickets, bat]);
-  useEffect(() => { if (ready && last?.speed) film.current?.speed(`${Math.round(last.speed)} km/h`); }, [ready, last]);
+  useEffect(() => { if (ready && fast) film.current?.speed(`${Math.round(fast.speed)} km/h`); }, [ready, fast?.speed]);
 
   // The scroll is the clock. The words follow the film, not the finger, so the two never drift apart.
   useEffect(() => {
@@ -149,7 +162,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
               <h2 aria-label="Too live for your screen.">{['Too live for', 'your screen.'].map((w, i) => <span key={w} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{w}</span>)}</h2>
               <div>
                 <p>Watch every ball in 3D. Call the next over, ask the match anything, and talk to the crowd.</p>
-                {live && <a className="now-on printed" data-team={live.t} href="/m/demo" onClick={open('demo')}><Crest code={live.t} size={38} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? `${live.s.need} needed from ${live.s.ballsLeft} ball${live.s.ballsLeft === 1 ? '' : 's'}` : `${oversPhrase(live.s.legalBalls)} bowled`}</small></span>{!demo!.result && <i><i className="pulse live" />Live</i>}</a>}
+                {live && <a className="now-on printed" data-team={live.t} href="/m/demo" onClick={open('demo')}><Crest code={live.t} size={38} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? <>{live.s.need} needed from {live.s.ballsLeft}<span> ball{live.s.ballsLeft === 1 ? '' : 's'}</span></> : <>{oversPhrase(live.s.legalBalls)}<span> bowled</span></>}</small></span>{!demo!.result && <i><i className="pulse live" />Live</i>}</a>}
                 <div className="ways">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
                   {!user && <button className="btn ghost" onClick={() => openSheet({ kind: 'login', mode: 'signup' })}>Join free</button>}
