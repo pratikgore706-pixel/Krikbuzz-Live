@@ -1,7 +1,7 @@
 /**
  * One-time tidy of the live site: removes two accounts made while testing, with their predictions.
- * Each one is named by its exact id. An account is left alone if its name does not match, if another
- * account shares the name, or if it has written in the chat.
+ * Each one is named by its exact id. An account is left alone if its name does not match or if another
+ * account shares the name. If it has written in the chat, those messages and the empty account stay.
  */
 import type { Db } from './db.ts';
 
@@ -16,10 +16,9 @@ export async function removeTestAccounts(db: Db, accounts = TEST_ACCOUNTS): Prom
     await db.tx(async (q) => {
       const found = await q.query<{ id: string; role: string }>('SELECT id, role FROM users WHERE name = $1 FOR UPDATE', [name]);
       if (found.length !== 1 || found[0]!.id !== id || found[0]!.role !== 'fan') return;
-      if ((await q.query('SELECT 1 FROM chat WHERE user_id = $1 LIMIT 1', [id])).length) return;
-      await q.query('DELETE FROM predictions WHERE user_id = $1', [id]);
-      await q.query('DELETE FROM users WHERE id = $1', [id]);
-      gone.push(name);
+      const picks = await q.query('DELETE FROM predictions WHERE user_id = $1 RETURNING id', [id]);
+      const left = await q.query('DELETE FROM users u WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM chat WHERE user_id = u.id) RETURNING id', [id]);
+      if (picks.length || left.length) gone.push(name);
     });
   }
   return gone;

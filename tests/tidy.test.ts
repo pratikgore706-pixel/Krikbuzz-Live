@@ -12,10 +12,9 @@ it('removes only the exact test accounts, and leaves everyone else and their poi
   }
   await db.query("INSERT INTO chat (match_id, user_id, name, text) VALUES ('demo', 'e', 'Talker', 'hi')");
   const list: [string, string][] = [['a', 'Test fan'], ['c', 'Twin'], ['e', 'Talker'], ['zzz', 'Other id']];
-  expect(await removeTestAccounts(db, list)).toEqual(['Test fan']);
+  expect(await removeTestAccounts(db, list)).toEqual(['Test fan', 'Talker']);
   expect(await removeTestAccounts(db, list)).toEqual([]); // running it again does nothing
-  const left = ['b', 'c', 'd', 'e', 'f'];
-  expect((await db.query<{ id: string }>('SELECT id FROM users ORDER BY id')).map((r) => r.id)).toEqual(left);
-  expect((await db.query<{ user_id: string }>('SELECT user_id FROM predictions ORDER BY id')).map((r) => r.user_id)).toEqual(left);
+  expect((await db.query<{ id: string }>('SELECT id FROM users ORDER BY id')).map((r) => r.id)).toEqual(['b', 'c', 'd', 'e', 'f']);
+  expect((await db.query<{ user_id: string }>('SELECT user_id FROM predictions ORDER BY id')).map((r) => r.user_id)).toEqual(['b', 'c', 'd', 'f']);
   await db.close();
 });
