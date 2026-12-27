@@ -138,7 +138,8 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     for (const name of ['Insights', 'Scorecard', 'Predict']) { await tab(page, name); await page.locator('.waiting').first().waitFor(); }
     data.open();
     await page.locator('.bucket').first().waitFor();
-    expect(await page.locator('.waiting, .sk-board').count()).toBe(0);
+    // The leaderboard comes from its own request, so its grey shape may leave a moment after the others. None may stay.
+    await page.waitForFunction(() => !document.querySelector('.waiting, .sk-board'));
     await page.context().close();
   });
 
