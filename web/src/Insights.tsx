@@ -6,7 +6,7 @@ import { impact, insights, turningPoints, type Insight } from '@shared/insights'
 import type { Ball } from '@shared/types';
 import { askNow, isWide, openSheet, remember, set, useShown, useStore } from './store';
 import { useInsights } from './TopInsight';
-import { BallMark, Icon, Face, ballWords, teamVar } from './bits';
+import { BallMark, Icon, Photo, ballWords, teamVar } from './bits';
 import { Facts } from './LiveTab';
 import { RunsChart } from './Scorecard';
 
@@ -25,7 +25,7 @@ function Plain() {
 function Card({ x, team }: { x: Insight; team?: TeamCode }) {
   const simple = useStore((s) => s.simple);
   return (
-    <li className={`insight ${team ? 'top' : ''}`} data-team={team}><h3>{x.title}</h3><p>{simple ? x.simple : x.text}</p>
+    <li className={`insight ${team ? 'printed' : ''}`} data-team={team}><h3>{x.title}</h3><p>{simple ? x.simple : x.text}</p>
       <div><button className="chip" onClick={() => openSheet({ kind: 'proof', title: x.title, how: x.text, seqs: x.seqs })}>See the ball{x.seqs.length > 1 ? 's' : ''}</button>
         <button className="chip" onClick={() => askNow(x.ask)}><Icon name="ask" size={17} />{x.ask}</button></div></li>
   );
@@ -55,7 +55,7 @@ function Changers({ balls }: { balls: Ball[] }) {
       <p className="hint">Points each player added to their own team's chance of winning, counted on every ball they faced or bowled.</p>
       <ol>{list.map((p) => (
         <li key={p.name}><button onClick={() => openSheet({ kind: 'player', name: p.name })}>
-          <Face name={p.name} team={p.team} size={38} />
+          <Photo name={p.name} team={p.team} size={38} />
           <span><b>{surname(p.name)}</b><small>{TEAMS[p.team].city}, {p.bat > 0 && p.bowl > 0 ? 'with bat and ball' : p.bat > p.bowl ? 'with the bat' : 'with the ball'}</small><i style={{ width: `${(p.points / top) * 100}%`, background: teamVar(p.team) }} /></span>
           <strong>+{p.points}</strong>
         </button></li>

@@ -63,11 +63,11 @@ export default function MatchPage({ id }: { id: string }) {
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
   const tabs = TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat'));
-  // A slim floating pill in a strip of its own on a computer, and a bar under the thumb on a phone. It never lies over the match.
+  // A floating pill in a strip of its own: down the right edge on a computer, under the thumb on a phone. It never lies over the match.
   const sections = (
     <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
       <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
-        <Icon name={t.id} size={20} /><span>{t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
+        <Icon name={t.id} size={22} /><span>{t.id === 'live' && wide ? 'Commentary' : t.label}</span>{t.id === 'chat' && unread > 0 && <em aria-label={`${unread} new messages`}>{Math.min(99, unread)}</em>}
       </button>
     ))}</nav>
   );

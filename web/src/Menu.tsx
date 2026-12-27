@@ -7,7 +7,7 @@ import { api } from './api';
 import { askNow, get, go, inLive, inMatch, isGuest, isWide, openSheet, remember, rename, set, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
 import { startTurn, useCanBat } from './Turn';
 import { cheer, enterTunnel, relang } from './live';
-import { Avatar, Dialog, Icon, Picks, ballKind } from './bits';
+import { Avatar, Dialog, Icon, Mascot, Picks, ballKind } from './bits';
 import { hasVoice, hush, speak } from './voice';
 import { setSound } from './sound';
 import { alertsOn, turnAlerts } from './alerts';
@@ -144,8 +144,8 @@ export function Guide({ close }: P) {
     { icon: 'live', name: 'Check that it is really live', say: 'See how fast each ball reaches you, and that none has been lost.', act: 'Test it', run: () => openSheet({ kind: 'test' }) },
     { icon: 'tunnel', name: 'Lose your network', say: 'Cut your own connection, wait, then come back. Nothing is missed, and you get the story of what happened.', act: 'Cut my network', run: watch(enterTunnel), off: conn !== 'live' },
     { icon: 'insights', name: 'See what matters', say: 'What is happening, which balls turned the match and who changed it. You can have it explained as if you were new to cricket.', act: 'Open insights', run: tab('insights') },
-    { icon: 'clap', name: 'Cheer with everyone', say: 'One press, and hands go up in the stands on the screen of everyone who is watching. It is under More, on the ground.', act: 'Cheer', run: watch(cheer), off: conn !== 'live' },
-    { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The cameras are under More, on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },
+    { icon: 'clap', name: 'Cheer with everyone', say: 'One press, and hands go up in the stands on the screen of everyone who is watching. The yellow Cheer button is on the ground.', act: 'Cheer', run: watch(cheer), off: conn !== 'live' },
+    { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The camera buttons are on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },
     { icon: 'ask', name: 'Ask a question', say: 'Type or say any question about this match. Tap a number in the answer to see the balls behind it.', act: 'Ask something', run: () => { close(); askNow(); } },
     { icon: 'predict', name: 'Predict the next over', say: 'Pick how many runs will come. 10 points if you are right, 3 if you are close.', act: 'Make a prediction', run: tab('predict') },
     { icon: 'bell', name: 'Get an alert when a wicket falls', say: alerts == null ? 'This browser cannot show alerts here. On an iPhone, add this page to your home screen first.' : 'Your phone or computer tells you, even with the app closed. You can switch it off under your picture, top right.', act: alerts ? 'Alerts are on' : 'Turn on alerts', run: () => void alertMe(), off: alerts !== false },
@@ -154,7 +154,7 @@ export function Guide({ close }: P) {
   ];
   return (
     <Dialog title="What you can do here" onClose={close} side>
-      <button className="as-guest" onClick={() => { close(); set({ tour: 0 }); }}><Icon name="route" size={22} /><span><b>Show me around</b><small>A short tour of this screen.</small></span></button>
+      <button className="as-guest" onClick={() => { close(); set({ tour: 0 }); }}><Mascot size={46} /><span><b>Show me around</b><small>A short tour of this screen.</small></span></button>
       <ul className="guide">{items.filter((x) => conn !== 'over' || !LIVE_ONLY.includes(x.icon)).map((x) => <li key={x.name}><Icon name={x.icon} size={24} /><div><h3>{x.name}</h3><p>{x.say}</p><button className="link" disabled={x.off} onClick={x.run}>{x.act}</button></div></li>)}</ul>
     </Dialog>
   );

@@ -4,12 +4,13 @@ import { isLeftHanded, scoreOf, oversText, oversPhrase, tally } from '@shared/en
 import type { Ball } from '@shared/types';
 import type { Ground } from './scene';
 import { get, isWide, onBall, onCheer, onReplay, openSheet, playReplay, remember, set, useShown, useStore, type Cam } from './store';
+import { Star } from './Player';
 import { cheer, leaveTunnel } from './live';
 import { cheerSound } from './sound';
 import { startRewind } from './Rewind';
 import { TurnOverlay, startTurn, useCanBat } from './Turn';
 import { BoardSkeleton, BoutSkeleton, GroundSkeleton } from './skeleton';
-import { BallMark, Crest, GroundMap, Icon, Face, ballWords, clock } from './bits';
+import { BallMark, Crest, GroundMap, Icon, Photo, ballWords, clock } from './bits';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -98,18 +99,18 @@ export function Stage() {
 
       {word && !turn && <div className={`moment ${moment!.ball.wicket ? 'out' : moment!.ball.runsBat === 6 ? 'six' : 'four'}`} key={moment!.n} aria-hidden="true"><span>{word}</span><MomentDetail b={moment!.ball} /></div>}
 
-      {conn !== 'over' && <Hands hear={(n) => ground.current?.cheer(n)} />}
+      {conn === 'live' && at == null && !shots && !turn && <Cheer hear={(n) => ground.current?.cheer(n)} />}
       {!turn && conn === 'over' && <p className="onair"><b>{at != null ? 'Rewound' : 'Finished match'}</b></p>}
       {!turn && conn !== 'over' && <button className="onair" onClick={() => openSheet({ kind: 'test' })} title="See for yourself that it is live"><i className={`pulse ${at != null ? '' : conn}`} />{at != null ? <b>Rewound</b> : conn === 'live' ? <><b>Live</b>{viewers > 0 && <span className="w">{viewers.toLocaleString('en-IN')} watching</span>}{delay != null && <span className="ms" title="How long a ball takes to travel from our server to this screen">{delay} ms delay</span>}</> : <b>{conn === 'tunnel' ? 'No network' : conn === 'lost' ? 'Reconnecting' : 'Connecting'}</b>}</button>}
       {last && mode === '3d' && !turn && <div className="stage-tools">
-        {shots ? <button className="glass" onClick={() => set({ shots: null })}><Icon name="back" size={16} />Back to play</button> : <>
-          <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={16} />Replay</button>
-          {at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={16} />Rewind</button>}
-          <More canBat={canBat && !calm.matches} />
-        </>}
-        <button className="glass" aria-expanded={big} onClick={resize}><Icon name={big ? 'shrink' : 'expand'} size={16} />{big ? 'Smaller' : 'Bigger'}</button>
+        {!shots && <button className="glass" onClick={() => playReplay([last])}><Icon name="replay" size={18} />Replay</button>}
+        {!shots && at == null && balls.length > 6 && <button className="glass" onClick={startRewind}><Icon name="rewind" size={18} />Rewind</button>}
+        {(big || shots) && <button className={`glass ${shots ? 'on' : ''}`} aria-pressed={!!shots} onClick={() => set({ shots: shots ? null : { seqs: null, label: 'Every scoring shot this innings' } })}><Icon name={shots ? 'back' : 'shots'} size={18} />{shots ? 'Back to play' : 'All shots'}</button>}
+        {!shots && canBat && !calm.matches && <button className="glass hide-narrow" onClick={startTurn}><Icon name="bat" size={18} />You bat</button>}
+        <button className="glass" aria-expanded={big} onClick={resize}><Icon name={big ? 'shrink' : 'expand'} size={18} />{big ? 'Smaller' : 'Bigger'}</button>
       </div>}
       {turn && mode === '3d' && <TurnOverlay ground={ground} />}
+      {big && !shots && !turn && mode === '3d' && conn !== 'tunnel' && <div className="cams" role="group" aria-label="Camera">{(Object.keys(CAMS) as Cam[]).map((c) => <button key={c} aria-pressed={cam === c} onClick={() => set({ cam: c })}>{CAMS[c]}</button>)}</div>}
       {shots && <div className="key"><p>{shots.label}</p><span className="k-run">Runs</span><span className="k-four">Four</span><span className="k-six">Six</span><span className="k-out">Wicket</span></div>}
 
       {conn === 'tunnel' && <Tunnel since={lostAt!} />}
@@ -120,51 +121,30 @@ export function Stage() {
   );
 }
 
-/** What a fan needs now and then: other cameras, every shot, a turn with the bat, and cheering. */
-function More({ canBat }: { canBat: boolean }) {
-  const { cam, conn, at } = useStore(), [open, setOpen] = useState(false), [rest, setRest] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false); };
-    addEventListener('pointerdown', away);
-    addEventListener('keydown', away);
-    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', away); };
-  }, [open]);
-  const run = (f: () => void) => () => { setOpen(false); f(); };
-  const shout = () => { cheer(); navigator.vibrate?.(10); setRest(true); setTimeout(() => setRest(false), 950); };
-  return (
-    <div className="more-tools" ref={box}>
-      <button className="glass" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}><Icon name="more" size={16} />More</button>
-      {open && <div className="tool-menu">
-        <p id="cam-name">Camera</p>
-        <div className="seg" role="group" aria-labelledby="cam-name">{(Object.keys(CAMS) as Cam[]).map((c) => <button key={c} aria-pressed={cam === c} onClick={() => set({ cam: c, big: true })}>{CAMS[c]}</button>)}</div>
-        <button onClick={run(() => set({ big: true, shots: { seqs: null, label: 'Every scoring shot this innings' } }))}><Icon name="shots" size={18} />All shots this innings</button>
-        {canBat && <button onClick={run(startTurn)}><Icon name="bat" size={18} />Bat this over yourself</button>}
-        {conn === 'live' && at == null && <button disabled={rest} onClick={shout}><Icon name="clap" size={18} />Cheer with everyone</button>}
-      </div>}
-    </div>
-  );
-}
-
-/** Cheers from everyone who is watching: the stands stand up, and hands rise over the ground. */
-function Hands({ hear }: { hear: (n: number) => void }) {
-  const [hands, setHands] = useState<{ id: number; x: number; n: number }[]>([]);
+/** One tap gets the stands on their feet, on the screen of everyone who is watching. */
+function Cheer({ hear }: { hear: (n: number) => void }) {
+  const [hands, setHands] = useState<{ id: number; x: number; n: number }[]>([]), [rest, setRest] = useState(false);
   const tell = useRef(hear);
   tell.current = hear;
   useEffect(() => onCheer((n) => {
     tell.current(n);
     cheerSound(n);
-    const id = performance.now(), up = Array.from({ length: Math.min(5, n + 1) }, (_, i) => ({ id: id + i, x: 6 + ((id / 7 + i * 37) % 86), n: i ? 0 : n }));
+    const id = performance.now(), up = Array.from({ length: Math.min(7, n + 2) }, (_, i) => ({ id: id + i, x: 6 + ((id / 7 + i * 37) % 86), n: i ? 0 : n }));
     setHands((h) => [...h.slice(-14), ...up]);
     setTimeout(() => setHands((h) => h.filter((x) => x.id < id || x.id > id + 10)), 2200);
   }), []);
-  return <div className="hands" aria-hidden="true">{hands.map((h) => <span key={h.id} style={{ left: `${h.x}%`, animationDelay: `${(h.id % 7) * 50}ms` }}>{h.n > 1 ? <b>{h.n} cheering</b> : <Icon name="clap" size={18} />}</span>)}</div>;
+  return (
+    <>
+      <div className="hands" aria-hidden="true">{hands.map((h) => <span key={h.id} style={{ left: `${h.x}%`, animationDelay: `${(h.id % 7) * 50}ms` }}>{h.n > 1 ? <b>{h.n} cheering</b> : <Icon name="clap" size={26} />}</span>)}</div>
+      <button className="cheer" disabled={rest} onClick={() => { cheer(); navigator.vibrate?.(10); setRest(true); setTimeout(() => setRest(false), 950); }}><Icon name="clap" size={20} />Cheer</button>
+    </>
+  );
 }
 
 /** Who did it, beside the big word. */
 function MomentDetail({ b }: { b: Ball }) {
   const { game } = useStore(), who = b.wicket?.player ?? b.striker, line = game?.innings[b.innings - 1]?.batters.find((x) => x.name === who);
-  return <p><b>{surname(who)}</b><small>{b.wicket ? (line ? `out for ${line.runs} off ${line.balls}` : 'is out') : `${b.runsBat === 6 && b.shot ? `${b.shot.distance} metres. ` : ''}${line ? `Now on ${line.runs}` : ''}`}</small></p>;
+  return <p><Photo name={who} team={b.battingTeam} size={56} /><b>{surname(who)}</b><small>{b.wicket ? (line ? `out for ${line.runs} off ${line.balls}` : 'is out') : `${b.runsBat === 6 && b.shot ? `${b.shot.distance} metres. ` : ''}${line ? `Now on ${line.runs}` : ''}`}</small></p>;
 }
 
 function Tunnel({ since }: { since: number }) {
@@ -182,29 +162,51 @@ function Tunnel({ since }: { since: number }) {
   );
 }
 
-/** The two batters and the bowler, the way a scorecard lists them. Press a name to see how their match has gone. */
+/** The batter and the bowler, large, either side of the score. Tap one to see how their match has gone. */
+function Duel() {
+  const { game } = useShown();
+  if (!game) return null;
+  // At the break nobody has walked out yet, so the last pair stays.
+  const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
+  const on = inn.batters.find((b) => b.name === inn.striker), arm = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
+  const see = (name: string) => openSheet({ kind: 'player', name });
+  return (
+    <>
+      {on && <div className="duel bat">
+        <Star name={on.name} team={inn.batting} part="bat" />
+        <button onClick={() => see(on.name)}><small>Batting</small><strong>{surname(on.name)}</strong><span><b>{on.runs}</b> off {on.balls}<em> ball{on.balls === 1 ? '' : 's'}</em></span></button>
+      </div>}
+      {arm && <div className="duel bowl" data-team={inn.bowling}>
+        <Star name={arm.name} team={inn.bowling} part="bowl" />
+        <button onClick={() => see(arm.name)}><small>Bowling</small><strong>{surname(arm.name)}</strong><span><b>{arm.wickets}/{arm.runs}</b></span></button>
+      </div>}
+    </>
+  );
+}
+
+/** The two batters and the last two bowlers, the way a scorecard lists them. Press a name to see how their match has gone. */
 function Players() {
   const { game } = useShown();
   if (!game) return null;
   // At the break nobody has walked out yet, so the last pair stays.
   const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
-  const pair = inn.batters.filter((b) => b.name === inn.striker || b.name === inn.nonStriker), arm = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
-  const name = (n: string, on?: boolean) => <th scope="row"><button onClick={() => openSheet({ kind: 'player', name: n })}>{surname(n)}</button>{on && <i title="Facing the next ball"><span className="sr"> facing</span></i>}</th>;
+  const pair = inn.batters.filter((b) => b.name === inn.striker || b.name === inn.nonStriker), arms = [...new Set([inn.overs.at(-1)?.bowler, inn.overs.at(-2)?.bowler])].flatMap((n) => inn.bowlers.find((b) => b.name === n) ?? []);
+  const name = (n: string, on?: boolean, say = 'Facing the next ball', short = 'facing') => <th scope="row"><button onClick={() => openSheet({ kind: 'player', name: n })}>{surname(n)}</button>{on && <i title={say}><span className="sr"> {short}</span></i>}</th>;
   return (
     <div className="players">
       <table>
         <thead><tr><th scope="col">Batting</th><th scope="col">Runs</th><th scope="col">Balls</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col"><abbr title="Strike rate: runs for every 100 balls">SR</abbr></th></tr></thead>
         <tbody>{pair.map((b) => <tr key={b.name}>{name(b.name, b.name === inn.striker && !game.result)}<td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{b.balls ? Math.round((b.runs / b.balls) * 100) : 0}</td></tr>)}</tbody>
       </table>
-      {arm && <table>
+      {arms.length > 0 && <table>
         <thead><tr><th scope="col">Bowling</th><th scope="col">Wkts</th><th scope="col">Runs</th><th scope="col">Overs</th><th scope="col">Dots</th><th scope="col"><abbr title="Runs given for every over">Econ</abbr></th></tr></thead>
-        <tbody><tr>{name(arm.name)}<td><b>{arm.wickets}</b></td><td>{arm.runs}</td><td>{oversText(arm.legal)}</td><td>{arm.dots}</td><td>{arm.legal ? ((arm.runs / arm.legal) * 6).toFixed(1) : '0.0'}</td></tr></tbody>
+        <tbody>{arms.map((arm, i) => <tr key={arm.name}>{name(arm.name, i === 0 && !game.result, 'Bowling now', 'bowling')}<td><b>{arm.wickets}</b></td><td>{arm.runs}</td><td>{oversText(arm.legal)}</td><td>{arm.dots}</td><td>{arm.legal ? ((arm.runs / arm.legal) * 6).toFixed(1) : '0.0'}</td></tr>)}</tbody>
       </table>}
     </div>
   );
 }
 
-/** Who is playing whom, across the top of the ground, each side with a line of its own colour. */
+/** Who is playing whom, across the top of the ground, each side in its own colours. */
 export function Bout() {
   const { game } = useShown();
   if (!game) return <BoutSkeleton />;
@@ -216,7 +218,7 @@ export function Bout() {
   };
   return (
     <header className="bout">
-      <h1>{game.meta.teams.map((t, i) => <Fragment key={t}>{i > 0 && <i>v</i>}<span data-team={t}><Crest code={t} size={24} /><b>{TEAMS[t].name}<small>{doing(t)}</small></b></span></Fragment>)}</h1>
+      <h1>{game.meta.teams.map((t, i) => <Fragment key={t}>{i > 0 && <i>v</i>}<span className="printed" data-team={t}><Crest code={t} size={34} /><b>{TEAMS[t].name}<small>{doing(t)}</small></b></span></Fragment>)}</h1>
     </header>
   );
 }
@@ -236,9 +238,9 @@ export function Scoreboard() {
     ? [['Run rate', at], ['Needed rate', sc.requiredRate.toFixed(2)], ['Partnership', `${inn.partnership.runs}`, pair]]
     : [['Run rate', at], ['Partnership', `${inn.partnership.runs}`, pair], ['At this rate', inn.legal ? `${Math.round((inn.runs / inn.legal) * game.meta.overs * 6)}` : '0']];
   return (
-    <section className={`scoreboard ${sc.target ? 'chase' : ''}`} data-team={inn.batting} aria-label="Score">
+    <section className={`scoreboard printed ${sc.target ? 'chase' : ''}`} data-team={inn.batting} aria-label="Score">
       <div className="side">
-        <p className="team"><Crest code={inn.batting} size={20} /><strong>{TEAMS[inn.batting].name}</strong><span>{sc.wickets === 10 ? `all out in ${oversPhrase(inn.legal)}` : oversPhrase(inn.legal)}</span></p>
+        <p className="team"><Crest code={inn.batting} size={26} /><strong>{TEAMS[inn.batting].name}</strong><span>{sc.wickets === 10 ? `all out in ${oversPhrase(inn.legal)}` : oversPhrase(inn.legal)}</span></p>
         <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span>{sc.wickets < 10 && <><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span></>}</p>
         <div className="state">
           <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Run rate <b>{sc.runRate.toFixed(2)}</b></>}</p>
@@ -248,7 +250,7 @@ export function Scoreboard() {
         </div>
         <dl className="figures">{figures.map(([k, v, s]) => <div key={k}><dt>{k}</dt><dd><b>{v}</b>{s && <small>{s}</small>}</dd></div>)}</dl>
       </div>
-      <Players />
+      <Duel />
       <div className="over" role="group" aria-label={shown ? `Over ${shown.over}: ${list.map(ballWords).join(', ')}` : 'Waiting for the first ball'}>
         <p>{shown && !left ? `Over ${shown.over}, finished` : `This over`}{shown && <span>{shown.runs} run{shown.runs === 1 ? '' : 's'}</span>}</p>
         <div className="marks">
@@ -256,6 +258,7 @@ export function Scoreboard() {
           {Array.from({ length: left }, (_, i) => <span key={`e${i}`} className="mark empty" aria-hidden="true" />)}
         </div>
       </div>
+      <Players />
     </section>
   );
 }

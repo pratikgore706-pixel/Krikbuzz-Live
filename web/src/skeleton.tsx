@@ -23,23 +23,24 @@ const Insights = () => <>
   <div className="sk-card"><B w={190} h={20} /><B h={190} r={12} /></div>
 </>;
 const Card = () => <><B h={40} r={10} s={{ maxWidth: 460 }} />{times(2, (k) => <div className="sk-card" key={k}><B w={140} h={20} />{times(6, (i) => <div className="sk-line" key={i}><B w={`${[44, 58, 39, 52, 47, 61][i]}%`} /><B w={110} /></div>)}</div>)}</>;
-/** A plain list, as the table will be. */
-export const LeadersSkeleton = () => <Waiting say="Loading the leaderboard" className="sk-card">{times(5, (i) => <div className="sk-row" key={i}><B w={16} h={14} /><B w={32} h={32} r="50%" /><B w={`${[42, 55, 36, 48, 40][i]}%`} s={{ marginRight: 'auto' }} /><B w={32} /></div>)}</Waiting>;
+/** Three steps and a list, as the table will be. */
+export const LeadersSkeleton = () => <Waiting say="Loading the leaderboard" className="sk-leaders"><div className="sk-podium">{[74, 104, 58].map((h) => <div key={h}><B w={52} h={52} r="50%" /><B w={64} h={13} /><B h={h} r="14px 14px 0 0" /></div>)}</div>{times(4, (i) => <div className="sk-line" key={i}><B w={`${[42, 55, 36, 48][i]}%`} h={18} /><B w={40} h={22} /></div>)}</Waiting>;
 const Predict = () => <div className="sk-two"><div className="sk-card"><B w={120} h={15} /><B w="66%" h={26} /><div className="sk-trio">{times(3, (i) => <B key={i} h={84} r={10} />)}</div><B w="72%" /></div><LeadersSkeleton /></div>;
 export const ChatSkeleton = () => <Waiting say="Loading the chat" className="sk-chat">{[[46, 0], [64, 0], [38, 1], [55, 0], [30, 1]].map(([w, me], i) => <div key={i} className={me ? 'me' : ''}>{!me && <B w={24} h={24} r="50%" />}<B w={`${w}%`} h={40} r={10} /></div>)}</Waiting>;
 
 const BODY: Record<Tab, () => ReactNode> = { live: Live, insights: Insights, card: Card, predict: Predict, chat: ChatSkeleton };
 export const TabSkeleton = ({ tab }: { tab: Tab }) => { const T = BODY[tab]; return <Waiting say="Loading the match">{<T />}</Waiting>; };
 
-/** The board under the ground: the score, the people playing, and six balls. */
+/** The board under the ground: the score in the middle, a player on each side, and six balls. */
 export const BoardSkeleton = () => (
   <section className="scoreboard sk-board" aria-hidden="true">
-    <div className="side"><p className="team"><B w={170} h={20} /></p><p className="runs"><B w={150} h={40} /></p><div className="state"><B w="80%" /></div></div>
-    <div className="players">{times(4, (i) => <div className="sk-line" key={i}><B w={`${[38, 44, 30, 40][i]}%`} h={14} /><B w="34%" h={14} /></div>)}</div>
-    <div className="over"><B w={72} h={14} /><div className="marks">{times(6, (i) => <B key={i} w={28} h={28} r="50%" />)}</div></div>
+    <div className="side"><B w={170} h={20} /><B w={190} h={66} r={14} /><B w="70%" /></div>
+    <div className="duel bat"><B w={84} h="86%" r={26} /><div><B w={56} h={13} /><B w={92} h={20} /><B w={70} h={24} /></div></div>
+    <div className="duel bowl"><div><B w={56} h={13} /><B w={92} h={20} /><B w={70} h={24} /></div><B w={84} h="86%" r={26} /></div>
+    <div className="over"><B w={76} h={15} /><div className="marks">{times(6, (i) => <B key={i} w={34} h={34} r="50%" />)}</div></div>
   </section>
 );
-export const BoutSkeleton = () => <header className="bout" aria-hidden="true"><h1><span><B w={120} h={14} /></span><i>v</i><span><B w={120} h={14} /></span></h1></header>;
+export const BoutSkeleton = () => <header className="bout wait"><h1 className="sr">Live match</h1><div aria-hidden="true"><p><B w={30} h={30} r={9} /><B w={118} h={17} r={8} /></p><p><B w={118} h={17} r={8} /><B w={30} h={30} r={9} /></p></div></header>;
 /** The ground before the 3D one is ready: the same place, out of focus. */
 export const GroundSkeleton = () => <div className="sk-ground" aria-hidden="true" />;
 

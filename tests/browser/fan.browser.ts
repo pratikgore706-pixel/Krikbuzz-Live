@@ -62,19 +62,16 @@ async function film(page: Page) {
 }
 const gate = () => { let open = () => {}; return { opened: new Promise<void>((r) => { open = r; }), open: () => open() }; };
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
-/** The buttons over the ground that are not needed all the time are in one small menu. */
-async function more(page: Page, name: string) {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.locator('.tool-menu').getByRole('button', { name }).click();
-}
 /** Predicting asks a visitor to log in, which is how most fans will meet the login. */
 async function predictAsGuest(page: Page) {
   await tab(page, 'Predict');
   await page.locator('.bucket:not([disabled])').first().click();
   await page.getByRole('button', { name: /Play as a guest/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
-  if (!await page.locator('.bucket.mine').count()) await page.locator('.bucket:not([disabled])').first().click();
-  await page.locator('.bucket.mine').first().waitFor();
+  // Overs here last a few seconds. One can end between the login and the pick, and then a fan picks again for the next one.
+  const mine = page.locator('.bucket.mine').first();
+  for (let i = 0; i < 4 && !await mine.waitFor({ timeout: 4000 }).then(() => true, () => false); i++) await page.locator('.bucket:not([disabled])').first().click({ timeout: 4000 }).catch(() => {});
+  await mine.waitFor();
 }
 
 describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 1440, 900]] as const)('on a %s', (_name, width, height) => {
@@ -168,22 +165,23 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.addInitScript(() => { if (!sessionStorage.getItem('again')) localStorage.removeItem('kb.toured'); sessionStorage.setItem('again', '1'); });
     await page.goto(`${BASE}/m/demo`);
     // Nobody has to look for it: the first visit opens it.
-    await card.getByRole('heading', { name: 'This is the live match' }).waitFor();
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    await card.getByRole('heading', { name: 'The ground' }).waitFor();
     // The page under the tour can be used, and the tour notices.
-    await page.locator('.stage-tools').getByRole('button', { name: 'Replay' }).click();
-    await card.getByText('Done.').waitFor();
+    await page.getByRole('button', { name: width < 960 ? 'Bigger' : 'Stumps', exact: true }).click();
+    await card.getByText('That is it.').waitFor();
     const seen = new Set<string>();
-    while (!await card.getByRole('button', { name: 'Done' }).count()) {
+    while (!await card.getByRole('button', { name: 'Start watching' }).count()) {
       const title = await card.locator('h2').innerText();
       seen.add(title);
-      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('Done.').waitFor(); }
+      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('That is it.').waitFor(); }
       const box = (await card.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, title).toBe(true);
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
-    expect(seen.size).toBeGreaterThanOrEqual(4);
-    await card.getByRole('button', { name: 'Done' }).click();
+    expect(seen.size).toBeGreaterThanOrEqual(7);
+    await card.getByRole('button', { name: 'Start watching' }).click();
     await page.goto(`${BASE}/m/demo`);
     await page.locator('.row').first().waitFor();
     await page.waitForTimeout(2800);
@@ -298,7 +296,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await box.fill(team.split(' ')[0]!.toLowerCase());
     await rows.filter({ hasText: team }).first().getByRole('link').click();
     await page.locator('.tcard').getByRole('heading', { name: 'This match is over' }).waitFor();
-    await page.locator('.tcard').getByRole('button', { name: 'Skip' }).click();
+    await page.locator('.tcard').getByRole('button', { name: 'Not now' }).click();
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
     expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(3);
     await page.getByRole('button', { name: 'Play from the first ball' }).click();
@@ -325,10 +323,25 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.context().close();
   });
 
+  it('switches between the live match and the list of matches in one tap, and shows where the teams stand', async () => {
+    const page = await open(width, height), flip = page.locator('.flip');
+    await flip.getByRole('link', { name: 'Matches' }).click();
+    const rows = page.locator('.points tbody tr');
+    await rows.first().waitFor();
+    const points = (await rows.locator('td:last-child').allInnerTexts()).map(Number);
+    expect(points).toEqual([...points].sort((a, b) => b - a));
+    expect(await flip.getByRole('link', { name: 'Matches' }).getAttribute('aria-current')).toBe('page');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await flip.getByRole('link', { name: 'Live' }).click();
+    await page.locator('.scoreboard .star').first().waitFor({ state: 'attached' });
+    expect(await page.locator('.players tbody tr').count()).toBeGreaterThanOrEqual(3);
+    await page.context().close();
+  });
+
   it('hears another fan cheer, and shows how live it is', async () => {
     const one = await open(width, height), two = await open(width, height);
     const heard = two.locator('.hands span').first().waitFor({ state: 'attached' });
-    await more(one, 'Cheer with everyone');
+    await one.getByRole('button', { name: 'Cheer' }).click();
     await heard;
     await two.locator('.onair').click();
     await two.getByRole('dialog').getByText('balls missing').waitFor();
@@ -338,8 +351,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('lets the fan bat the last over, and keeps the live score going', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
-    while (await page.locator('.row').count() < 8) await page.waitForTimeout(400);
-    await more(page, 'Bat this over yourself');
+    await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
     // Time passes on the ground without drawing it, or a slow test machine would take minutes over one ball.
     await page.evaluate(() => void setInterval(() => (window as any).__ground.step(0.05), 50));
     const before = await score.innerText();

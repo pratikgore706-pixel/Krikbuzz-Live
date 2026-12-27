@@ -6,7 +6,7 @@ import { lineFor } from '@shared/commentary';
 import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
 import { get, isWide, keepGuest, openSheet, playReplay, set, signIn, toast, useShown, useStore, type CatchUp } from './store';
-import { BallMark, ballsOf, Dialog, GroundMap, Icon, Face, teamVar } from './bits';
+import { BallMark, ballsOf, Dialog, GroundMap, Icon, Photo, teamVar } from './bits';
 import { speak, hush } from './voice';
 import { enterTunnel } from './live';
 import { Guide, Language, Listen, Menu, Profile } from './Menu';
@@ -162,7 +162,7 @@ function Player({ name, close }: { name: string; close: () => void }) {
   const role = { bat: 'Batter', keep: 'Wicketkeeper', all: 'All-rounder', pace: 'Fast bowler', spin: 'Spin bowler' }[p.role];
   return (
     <Dialog title={name} onClose={close}>
-      <div className="pl"><Face name={name} team={team} size={64} /><p>{role}, {p.hand === 'L' ? 'left' : 'right'}-handed<br />{TEAMS[team].name}</p></div>
+      <div className="pl"><Photo name={name} team={team} size={64} /><p>{role}, {p.hand === 'L' ? 'left' : 'right'}-handed<br />{TEAMS[team].name}</p></div>
       {bat && <>
         <p className="big"><b>{bat.runs}</b> off {bat.balls}<small>{bat.fours} four{bat.fours === 1 ? '' : 's'}, {bat.sixes} six{bat.sixes === 1 ? '' : 'es'}</small></p>
         <GroundMap balls={faced} label={`Where ${name} scored`} />

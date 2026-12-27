@@ -1,13 +1,14 @@
-/** Every match on one page: the one being played, the ones just finished, and any still to come, with a search by team. */
+/** Every match on one page: the one being played, the ones just finished, and any still to come, with a search by team. Beside them, where the teams and the fans stand. */
 import { Suspense, useEffect, useState } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
+import { pointsTable } from '@shared/table';
 import type { GameMeta, Score } from '@shared/types';
 import { api } from './api';
 import { Sheets, fetchRest } from './lazy';
-import { Crest, Icon, Toast } from './bits';
+import { Avatar, Crest, Icon, Toast } from './bits';
 import { Header } from './Header';
 import { SheetSkeleton, MatchesSkeleton } from './skeleton';
-import { go, useStore } from './store';
+import { go, isWide, useStore, type Leader } from './store';
 import { ready } from './boot';
 import './matches.css';
 
@@ -32,10 +33,50 @@ const Sides = ({ teams, scores, bat, winner }: { teams: TeamCode[]; scores: Side
   ); })}</div>
 );
 
+const RESULT = { W: 'Won', L: 'Lost', T: 'Tied' } as const;
+/** Where each side stands, counted from the finished matches on this page. */
+function Points({ games }: { games: Old[] }) {
+  const rows = pointsTable(games.map((g) => ({ overs: g.meta.overs, winner: g.result?.winner, scores: g.scores })));
+  if (!rows.length) return null;
+  return (
+    <section className="points" aria-label="Points table">
+      <h2>Points table</h2>
+      <div className="board-card">
+        <table>
+          <thead><tr><th scope="col">Team</th><th scope="col"><abbr title="Played">P</abbr></th><th scope="col"><abbr title="Won">W</abbr></th><th scope="col"><abbr title="Lost">L</abbr></th><th scope="col"><abbr title="Net run rate: runs scored an over, less runs given away an over">NRR</abbr></th><th scope="col">Points</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.team} data-team={r.team}>
+              <th scope="row"><Crest code={r.team} size={28} /><span>{TEAMS[r.team].name}<span className="last5" role="img" aria-label={`Last results: ${r.form.map((f) => RESULT[f]).join(', ')}`}>{r.form.map((f, i) => <i key={i} className={f}>{f}</i>)}</span></span></th>
+              <td>{r.played}</td><td>{r.won}</td><td>{r.lost}</td><td>{r.nrr >= 0 ? '+' : ''}{r.nrr.toFixed(2)}</td><td><b>{r.points}</b></td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <small>From the {games.length} finished match{games.length === 1 ? '' : 'es'} kept here. 2 points for a win. The newest result is on the right.</small>
+      </div>
+    </section>
+  );
+}
+
+/** The fans who read the match best. */
+function Fans({ again }: { again: string }) {
+  const [top, setTop] = useState<Leader[] | null>(null), me = useStore((s) => s.user);
+  useEffect(() => { void api<{ leaderboard: Leader[] }>('/matches/demo/leaderboard').then((r) => setTop(r.leaderboard.slice(0, 5)), () => {}); }, [again]);
+  if (!top) return null;
+  return (
+    <section className="fans" aria-label="Top fans">
+      <h2>Best at calling overs</h2>
+      <div className="board-card">
+        {top.length ? <ol>{top.map((l) => <li key={l.userId} className={`${l.userId === me?.id ? 'me' : ''} ${l.rank === 1 && l.points > 0 ? 'first' : ''}`}><span className="r">{l.rank}</span><Avatar id={l.userId} name={l.name} size={32} /><span className="nm">{l.name}{l.userId === me?.id && ' (you)'}<small>{l.predictions ? `${l.correct} of ${l.predictions} right` : 'First call is still waiting'}</small></span><b>{l.points}</b></li>)}</ol> : <p>Nobody has called an over yet. Be the first on the table.</p>}
+        <button className="primary" onClick={() => { go('/m/demo#predict'); scrollTo(0, 0); }}>Call the next over</button>
+      </div>
+    </section>
+  );
+}
+
 export default function Matches() {
   const sheet = useStore((s) => s.sheet);
   const [now, setNow] = useState<Now[] | null>(null), [old, setOld] = useState<Old[] | null>(null), [error, setError] = useState(false), [again, setAgain] = useState(0);
-  const [show, setShow] = useState<Show>('all'), [words, setWords] = useState(''), [count, setCount] = useState(12);
+  const [show, setShow] = useState<Show>('all'), [words, setWords] = useState(''), few = isWide() ? 12 : 5, [count, setCount] = useState(few);
   useEffect(() => { document.title = 'Matches | Krikbuzz Live'; ready(); fetchRest(); }, []);
   const over = now?.map((m) => !!m.result).join();
   useEffect(() => {
@@ -56,22 +97,23 @@ export default function Matches() {
     <div className="matches">
       <Header />
       <main>
+        <div className="lists">
         <h1>Matches</h1>
         <div className="find">
-          <label className="search"><Icon name="search" size={18} /><input type="search" value={words} onChange={(e) => { setWords(e.target.value); setCount(12); }} placeholder="Search by team or ground" aria-label="Search matches by team or ground" /></label>
+          <label className="search"><Icon name="search" size={18} /><input type="search" value={words} onChange={(e) => { setWords(e.target.value); setCount(few); }} placeholder="Search by team or ground" aria-label="Search matches by team or ground" /></label>
           <div className="seg" role="group" aria-label="Show">{(Object.keys(SHOW) as Show[]).map((k) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{SHOW[k]}</button>)}</div>
         </div>
         {error && !now ? <p className="empty">The matches could not load. <button className="link" onClick={() => setAgain(again + 1)}>Try again</button></p> : !now || !old ? <MatchesSkeleton /> : none ? (
           <p className="empty">{q ? <>No match fits “{q}”. <button className="link" onClick={() => { setWords(''); setShow('all'); }}>Show all matches</button></> : 'Nothing here right now.'}</p>
         ) : <>
-          {see('live') && live.length > 0 && <section aria-label="Live"><h2>Live</h2><ul>{live.map((m) => (
-            <li key={m.id}><a href={`/m/${m.id}`} onClick={open(m.id)}>
+          {see('live') && live.length > 0 && <section aria-label="Live"><h2>Live</h2><ul className="on-now">{live.map((m) => (
+            <li key={m.id} className="printed" data-team={m.battingTeam ?? m.teams![0]}><a href={`/m/${m.id}`} onClick={open(m.id)}>
               <Sides teams={m.teams!} scores={m.scores} bat={m.result ? null : m.battingTeam} winner={m.result?.winner} />
               <div className="about-it">{m.result ? <b>{m.result.text}</b> : <b className="live-now"><i className="pulse live" />{m.score?.need != null ? `${m.score.need} needed from ${m.score.ballsLeft} balls` : 'First innings'}</b>}<small>{m.venue}</small></div><span className="act">Watch live</span>
             </a></li>
           ))}</ul></section>}
           {see('recent') && recent.length > 0 && <section aria-label="Recent"><h2>Recent</h2><ul>{recent.slice(0, count).map((g) => (
-            <li key={g.id}><a href={`/m/${g.id}`} onClick={open(g.id)}>
+            <li key={g.id} data-team={g.result?.winner ?? undefined}><a href={`/m/${g.id}`} onClick={open(g.id)}>
               <Sides teams={g.meta.teams} scores={g.scores} winner={g.result?.winner} />
               <div className="about-it"><b>{g.result?.text}</b><small>{when(g.at)}, {g.meta.venue}</small></div><span className="act">Watch again</span>
             </a></li>
@@ -80,6 +122,8 @@ export default function Matches() {
             <li key={m.id}><a href={`/m/${m.id}`} onClick={open(m.id)}><div className="sides"><p><strong>Exhibition match</strong></p></div><div className="about-it"><b>Not started</b><small>It begins when the match admin starts it.</small></div><span className="act">Open</span></a></li>
           ))}</ul></section>}
         </>}
+        </div>
+        {!!old?.length && <aside><Points games={old} /><Fans again={over ?? ''} /></aside>}
         <p className="fine">The teams and players are made up. A cricket simulator bowls day and night, so there is always a live match. Finished matches stay here for about a day.</p>
       </main>
       <Toast />

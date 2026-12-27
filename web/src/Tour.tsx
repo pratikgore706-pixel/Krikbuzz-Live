@@ -1,40 +1,46 @@
 /**
- * The guided tour. It points at one part of the screen at a time and says what it is for.
+ * The guided tour. The ball from the logo points at one part of the screen at a time and says what it is for.
  * The page underneath is never blocked: the match goes on, and what it points at can really be pressed.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { get, isPast, isWide, markToured, onReplay, set, useStore } from './store';
-import { Icon } from './bits';
+import { get, isPast, isWide, markToured, set, useStore } from './store';
+import { Icon, Mascot } from './bits';
 import './tour.css';
 
 type S = ReturnType<typeof get>;
-interface Step { at: string; title: string; text: string; /** Something to press, and how to tell that it was pressed. */ go?: { say: string; done: (now: S, replays: number) => boolean } }
+interface Step { at: string; title: string; text: string; /** Something to press, and how to tell that it was pressed. */ go?: { say: () => string; done: (now: S, before: S) => boolean } }
 const LIVE: Step[] = [
-  { at: '.stage', title: 'This is the live match', text: 'Every ball is played out here from its real line, speed and distance. Five short stops show you the rest, and you can leave at any time.', go: { say: 'Press Replay to see the last ball again.', done: (_, replays) => replays > 0 } },
-  { at: '.scoreboard', title: 'The score', text: 'Who is batting, who is bowling, and every ball of this over. Press a name to see how that player is doing.' },
-  { at: '.quick-call', title: 'Call the next over', text: 'Guess how many runs it brings: 10 points if you are right, 3 if you are close. You can play as a guest.' },
-  { at: '.sections', title: 'The rest of the match', text: 'Insights, the scorecard, predictions and the fan chat are always one press away.', go: { say: 'Press Insights to see what matters right now.', done: (s) => s.tab === 'insights' } },
-  { at: '.ask-fab', title: 'Ask AI', text: 'Ask anything about this match. Every number is counted from the balls, and you can see which ones. Guide, at the top or in settings, shows you this again.' },
+  { at: '', title: "Hi, I'm your guide", text: 'A minute with me and you will know your way around. The match carries on behind me, and you can leave whenever you like.' },
+  { at: '.stage', title: 'The ground', text: 'Every ball is played out here as it is bowled. Its line stays on the grass: yellow for a four, pink for a six, red for a wicket.',
+    go: { say: () => (get().big ? 'Press Stumps to stand behind the wicket.' : 'Press Bigger to open the ground up.'), done: (s, b) => s.cam !== b.cam || s.big !== b.big } },
+  { at: '.onair', title: 'Really live', text: 'This is how many fans are watching and how long a ball takes to reach you. Lose your network and you still get every ball you missed. Press it any time to test that.' },
+  { at: '.scoreboard', title: 'The score', text: 'Runs and wickets in the middle, the batter on the left, the bowler on the right, and every ball of this over below. Press a player to see how they are doing.' },
+  { at: '.quick-call', title: 'Call the next over', text: 'Guess how many runs the next over brings. 10 points if you are right, 3 if you are close, and a place on the leaderboard. You can play as a guest.' },
+  { at: '.sections', title: 'The rest of the match', text: 'This pill is always within reach. It opens the insights, the scorecard, the predictions and the fan chat.',
+    go: { say: () => 'Press Insights to see what matters right now.', done: (s) => s.tab === 'insights' } },
+  { at: '.feed', title: 'Every ball opens', text: 'Watch it again, go back to that moment, or change it: what if that wicket had been a six?',
+    go: { say: () => 'Press any ball in the list.', done: () => !!document.querySelector('.row.open') } },
+  { at: '.ask-fab', title: 'Ask me anything', text: 'Type or speak a question about this match. I count every number from the balls, and I will show you which ones. If the match cannot answer it, I say so.' },
+  { at: '.topbar nav', title: 'Your corner', text: 'The dark switch, your profile and points, the language, sound and wicket alerts. The whole list of what you can do is here too, and so am I, whenever you want me back.' },
 ];
 /** A finished match has nothing to predict or chat about, but it can be played again. */
 const PAST: Step[] = [
   { at: '.lookback', title: 'This match is over', text: 'You can still watch all of it. Play it from the first ball, with the result hidden until you get there, or see only the sixes and wickets.' },
-  { at: '.sections', title: 'How it was won', text: 'The scorecard has every player. Insights has the balls that turned the match.', go: { say: 'Press Scorecard.', done: (s) => s.tab === 'card' } },
+  { at: '.sections', title: 'How it was won', text: 'The scorecard has every player. Insights has the balls that turned the match.', go: { say: () => 'Press Scorecard.', done: (s) => s.tab === 'card' } },
   { at: '.ask-fab', title: 'Ask about it', text: 'Who top scored? Which over cost the most? Answers are counted from the balls of this match.' },
 ];
 
 export default function Tour() {
   const step = useStore((s) => s.tour), state = useStore();
   const [box, setBox] = useState<DOMRect | null>(null), [tried, setTried] = useState(-1);
-  const STEPS = isPast(state.matchId) ? PAST : LIVE, card = useRef<HTMLDivElement>(null), replays = useRef(0), way = useRef(1), s = step == null ? null : STEPS[step];
-  useEffect(() => onReplay(() => { replays.current++; }), []);
+  const STEPS = isPast(state.matchId) ? PAST : LIVE, card = useRef<HTMLDivElement>(null), before = useRef(get()), way = useRef(1), s = step == null ? null : STEPS[step];
   const move = (by: number) => { way.current = by; set({ tour: step! + by }); };
   const end = () => { markToured(); set({ tour: null }); if (!isWide()) scrollTo({ top: 0 }); };
   useLayoutEffect(() => {
     if (location.hash === '#tour') history.replaceState(null, '', location.pathname);
     if (!s) return;
     if (get().tab !== 'live' || get().asking || get().sheet) set({ tab: 'live', asking: false, sheet: null });
-    replays.current = 0;
+    before.current = get();
     if (!s.at) { setBox(null); card.current?.querySelector<HTMLElement>('.primary')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions); return; }
     const el = () => document.querySelector(s.at);
     // The tab may have only just changed, so look again once it has been drawn.
@@ -60,12 +66,12 @@ export default function Tour() {
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [step]);
-  const watch = () => { if (step != null && s?.go && tried !== step && s.go.done(get(), replays.current)) setTried(step); };
-  useEffect(watch, [state.tab, step]);
+  const watch = () => { if (step != null && s?.go && tried !== step && s.go.done(get(), before.current)) setTried(step); };
+  useEffect(watch, [state.cam, state.big, state.tab, step]);
   useEffect(() => { if (!s?.go) return; const t = setInterval(watch, 250); return () => clearInterval(t); });
   if (!s || step == null) return null;
 
-  const pad = 6, W = innerWidth, H = innerHeight, cw = Math.min(340, W - 24), need = card.current?.offsetHeight || 180;
+  const pad = 6, W = innerWidth, H = innerHeight, cw = Math.min(380, W - 24), need = card.current?.offsetHeight || 240;
   const b = box && { top: Math.max(4, box.top - pad), left: Math.max(4, box.left - pad), right: Math.min(W - 4, box.right + pad), bottom: Math.min(H - 4, box.bottom + pad) };
   // Beside the thing if there is room, else under it, else over it. Never on top of it unless there is nowhere else.
   let place: { left: number; top: number };
@@ -79,17 +85,20 @@ export default function Tour() {
     else place = { left: across, top: H - need - 12 };
   }
   const last = step === STEPS.length - 1, did = tried === step;
+  // The ball looks at what it is talking about.
+  const dx = b ? (b.left + b.right) / 2 - place.left - 30 : 0, dy = b ? (b.top + b.bottom) / 2 - place.top - 30 : 0, far = Math.hypot(dx, dy) || 1;
   return (
     <div className="tour" role="dialog" aria-label="A guide to the match page">
       {b ? <i className="hole" style={{ top: b.top, left: b.left, width: b.right - b.left, height: b.bottom - b.top }} /> : <i className="veil" />}
       <div className={`tcard ${b ? '' : 'hello'}`} ref={card} style={{ width: cw, ...place }}>
+        <span className="face" style={b ? { ['--look' as any]: `translate(${((dx / far) * 3 - 1.4).toFixed(1)}px, ${((dy / far) * 3).toFixed(1)}px)` } : undefined}><Mascot size={b ? 58 : 96} /></span>
         <div className="say" aria-live="polite" key={step}><h2>{s.title}</h2><p>{s.text}</p></div>
-        {s.go && <p className={`try ${did ? 'did' : ''}`} role="status"><Icon name={did ? 'tick' : 'touch'} size={16} />{did ? 'Done.' : s.go.say}</p>}
+        {s.go && <p className={`try ${did ? 'did' : ''}`} role="status"><Icon name={did ? 'tick' : 'touch'} size={20} />{did ? 'That is it.' : s.go.say()}</p>}
+        <div className="dots" role="img" aria-label={`Stop ${step + 1} of ${STEPS.length}`}>{STEPS.map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
         <div className="ways-on">
-          <small>{step + 1} of {STEPS.length}</small>
-          {!last && <button className="quiet" onClick={end}>Skip</button>}
-          {step > 0 && <button className="quiet" onClick={() => move(-1)}>Back</button>}
-          <button className="primary" onClick={() => (last ? end() : move(1))}>{last ? 'Done' : 'Next'}</button>
+          {step > 0 ? <button className="quiet" onClick={() => move(-1)}>Back</button> : <button className="quiet" onClick={end}>Not now</button>}
+          {step > 0 && !last && <button className="quiet" onClick={end}>Leave the tour</button>}
+          <button className="primary" onClick={() => (last ? end() : move(1))}>{last ? 'Start watching' : step ? 'Next' : 'Show me around'}</button>
         </div>
       </div>
     </div>

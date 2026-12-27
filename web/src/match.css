@@ -1,34 +1,62 @@
-/* ---------- who is playing whom ---------- */
-.bout { flex: none; position: relative; z-index: 3; background: var(--page); border-bottom: 1px solid var(--line); }
-.bout h1 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; line-height: 1.2; }
-.bout h1 > span { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; text-align: right; } .bout h1 > span:last-child { flex-direction: row-reverse; text-align: left; }
-.bout b { min-width: 0; font-weight: inherit; } .bout small { font-size: 12px; font-weight: 450; margin-left: 6px; white-space: nowrap; } .bout svg { flex: none; } .bout h1 i { font-style: normal; font-weight: 450; color: var(--ink2); }
-@media (max-width: 959px) { .bout h1 { padding: 0 12px; gap: 8px; } .bout small { display: block; margin: 0; } .match:not(.tab-live) .bout { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 374px) { .bout svg { display: none; } }
+/* ---------- the guide ball ---------- */
+.mascot { flex: none; overflow: visible; } .mascot .pupils { transform: var(--look, none); transition: transform .18s ease-out; }
+.mascot .eyes { transform-origin: 50% 58%; } .mascot.alive .eyes { animation: blink 5.6s 2s infinite; } .tug .mascot .eyes { animation: none; }
+@keyframes blink { 0%, 93%, 100% { transform: none; } 95.5% { transform: scaleY(.08); } }
 
-/* ---------- the sections ----------
-   A slim pill in a strip of its own at the right edge of a computer, and a plain bar along the foot of a phone. It never lies over the match.
-   A short line marks the one that is open. */
-.sections { display: grid; background: var(--surface); color: var(--ink2); }
-.sections button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; font-size: 12px; font-weight: 450; line-height: 1.2; transition: color .15s; } .sections button:hover, .sections [aria-current] { color: var(--ink); } .sections [aria-current] { font-weight: 600; } .sections :focus-visible { outline-offset: -3px; }
-.sections > i { position: absolute; border-radius: 2px; background: var(--accent); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
-.sections em { position: absolute; top: 4px; left: calc(50% + 6px); font-style: normal; background: var(--out-fill); color: #fff; font-size: 12px; font-weight: 600; min-width: 17px; height: 17px; line-height: 18px; border-radius: 9px; text-align: center; padding: 0 4px; }
-.dock { position: fixed; z-index: 10; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
-.dock button { height: 56px; } .dock > i { top: -1px; left: 0; height: 2px; width: calc(100% / var(--of)); transform: translateX(calc(var(--on) * 100%)) scaleX(.44); }
+/* ---------- who is playing whom ---------- */
+.bout { container: bout / inline-size; flex: none; position: relative; z-index: 3; background: var(--page); } .bout h1 { display: grid; grid-template-columns: 1fr 1fr; position: relative; font-size: clamp(15.500px, 4.1cqw, 19px); font-weight: 740; letter-spacing: -.012em; line-height: 1.1; }
+.bout .printed { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 26px 0 12px; min-width: 0; background: color-mix(in srgb, var(--team) 72%, #000); clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%); margin-right: -6px; }
+.bout .printed:last-child { flex-direction: row-reverse; text-align: right; padding: 0 12px 0 26px; margin: 0 0 0 -6px; clip-path: polygon(15px 0, 100% 0, 100% 100%, 0 100%); }
+[data-theme='night'] .bout .printed { background: color-mix(in srgb, var(--team) 46%, #0b0b0b); } [data-theme='night'] .bout .printed::before { background: rgba(255, 255, 255, .12); } [data-theme='night'] .bout .printed::after { display: none; }
+.bout b { min-width: 0; font-weight: inherit; } .bout small { display: block; font-size: 13px; font-weight: 520; letter-spacing: 0; color: rgba(255, 255, 255, .92); margin-top: 1px; } .bout svg { flex: none; }
+.bout h1 i { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--page); color: var(--ink); font-style: normal; font-size: 17px; font-weight: 780; line-height: 1; padding-bottom: .06em; }
+@container bout (min-width: 600px) { .bout h1 { font-size: 21px; } .bout .printed { height: clamp(50px, 6.4vh, 58px); padding: 0 40px 0 18px; gap: 12px; } .bout .printed:last-child { padding: 0 18px 0 40px; } .bout small { font-size: 14px; } .bout h1 i { width: 38px; height: 38px; font-size: 20px; } }
+@media (max-width: 959px) { .match:not(.tab-live) .bout { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .bout svg { width: 28px; height: 28px; } }
+@media (max-width: 374px) { .bout svg { display: none; } .bout .printed { padding-left: 11px; padding-right: 22px; } .bout .printed:last-child { padding-right: 11px; padding-left: 22px; } }
+
+/* ---------- the floating pill ----------
+   It has a strip of its own and never lies over the match: down the right edge on a computer, along the bottom on a phone.
+   One button is always lit, and the light slides to the next. */
+.sections { --pill: #fff; --pill-ink: #41506a; background: var(--pill); color: var(--pill-ink); box-shadow: 0 0 0 1px rgba(20, 30, 50, .1), 0 12px 34px rgba(10, 20, 40, .2); display: grid; padding: 6px; }
+[data-theme='night'] .sections { --pill: #1b1b1b; --pill-ink: #cfcfcf; box-shadow: 0 0 0 1px rgba(255, 255, 255, .15), 0 14px 38px rgba(0, 0, 0, .6); }
+.sections button { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; font-weight: 600; line-height: 1.15; border-radius: 20px; transition: color .2s, background .2s; } .sections button:not([aria-current]):hover { color: var(--ink); background: var(--raised); } .sections [aria-current], .sections [aria-current]:hover { color: #2b1a00; font-weight: 700; }
+.sections button svg { transition: transform .3s cubic-bezier(.2, 1.6, .4, 1); } .sections button:active svg { transform: scale(.8); } .sections [aria-current] svg { transform: translateY(-1px); }
+.sections > i { position: absolute; border-radius: 20px; background: #ffc23d; transition: transform .38s cubic-bezier(.3, 1.25, .4, 1); }
+.sections em { position: absolute; top: 4px; left: calc(50% + 7px); font-style: normal; background: var(--leather); color: #fff; font-size: 12px; font-weight: 700; min-width: 19px; height: 19px; line-height: 20px; border-radius: 10px; text-align: center; padding: 0 5px; }
+.dock { position: fixed; z-index: 10; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: auto; max-width: 480px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 26px; }
+.dock button { height: 50px; font-size: clamp(11.5px, 3.2vw, 13px); } .dock > i { left: 6px; top: 6px; height: 50px; width: calc((100% - 12px) / var(--of)); transform: translateX(calc(var(--on) * 100%)); }
+
+/* What scrolls under the pill fades out first. */
+@media (max-width: 959px) { .match::after { content: ''; position: fixed; z-index: 9; inset: auto 0 0; height: calc(104px + env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(transparent, var(--page) 62%); } }
 
 .arena { position: relative; }
 .sides-size { display: grid; } .divider { position: relative; z-index: 4; width: 1px; background: var(--line); cursor: col-resize; touch-action: none; } .divider::before { content: ''; position: absolute; inset: 0 -5px; } .divider::after { content: ''; position: absolute; top: 50%; left: -1px; width: 3px; height: 36px; margin-top: -18px; border-radius: 2px; background: var(--ink2); opacity: .55; transition: opacity .15s, background .15s; } .divider:hover::after, .divider:active::after, .divider:focus-visible::after { opacity: 1; background: var(--ink); }
 @media (min-width: 960px) {
-  .match { padding-right: 88px; } .match > .topbar { margin-right: -88px; } .match:not(:has(.rail)) { padding-right: 0; } .match:not(:has(.rail)) > .topbar { margin-right: 0; } .match > .full { margin: 0; }
-  .match.big { grid-template-columns: minmax(0, 1fr) 1px var(--panel, clamp(400px, 35vw, 720px)); } .big .panel { border-left: 0; } .panel { border-right: 1px solid var(--line); }
-  .arena { flex: 1 0 clamp(190px, 29vh, 290px); max-height: 46vh; } .big .arena { max-height: none; } .big .arena { flex: 1 0 clamp(200px, 32vh, 330px); min-height: 0; } .big .stage { min-height: 0; }
-  .rail { position: fixed; z-index: 5; right: 8px; width: 72px; top: calc(50% - 8px); translate: 0 -50%; border-radius: 12px; padding: 6px 0; box-shadow: 0 0 0 1px var(--line); --h: clamp(48px, 7.4vh, 60px); } .rail button { height: var(--h); }
-  .rail > i { left: 0; top: 6px; width: 2px; height: var(--h); transform: translateY(calc(var(--on) * 100%)) scaleY(.5); }
+  .match { --strip: 102px; padding-right: var(--strip); } .match > .topbar, .match > .full { margin-right: calc(var(--strip) * -1); } .match:not(:has(.rail)) { padding-right: 0; } .match:not(:has(.rail)) > * { margin-right: 0; }
+  .match.big { grid-template-columns: minmax(0, 1fr) 1px var(--panel, clamp(400px, min(37vw, 100vw - 828px), 780px)); } .big .panel { border-left: 0; } .panel { border-right: 1px solid var(--line); }
+  .arena { flex: none; } .big .arena { flex: 1 0 clamp(236px, 34vh, 330px); }
+  .rail { position: fixed; z-index: 5; right: 9px; width: 84px; top: calc(50% - 6px); translate: 0 -50%; border-radius: 24px; padding: 5px; --h: clamp(48px, 7.8vh, 66px); } .rail button { height: var(--h); font-size: 12.5px; letter-spacing: -.02em; border-radius: 19px; } .rail button svg { width: 21px; height: 21px; }
+  .rail > i { left: 5px; right: 5px; top: 5px; height: var(--h); border-radius: 19px; transform: translateY(calc(var(--on) * 100%)); }
+  .cheer { bottom: 60px; }
+  /* Ask AI sits at the foot of the same strip. */
+  .match .ask-fab, .match .ask-fab.on-chat { right: 9px; bottom: 16px; width: 84px; height: 68px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border-radius: 22px; font-size: 14px; line-height: 1; } .match .ask-fab svg { width: 30px; height: 30px; }
 }
-@media (min-width: 960px) and (max-width: 1159px) { .match.big { grid-template-columns: minmax(0, 1fr) 1px var(--panel, 37vw); } }
-/* A low window: the ground gives up height so the win chance under the board always shows whole. */
-@media (min-width: 960px) and (max-height: 800px) { .big .arena { flex-basis: 170px; } .watch .scoreboard { gap: 10px 32px; padding-block: 12px; } .watch .runs { font-size: 48px; } .watch .win { padding-block: 6px 10px; } }
-@media (max-width: 959px) and (max-height: 770px) { .tab-live:not(.big) .stage { height: 200px; min-height: 0; } }
-@media (max-width: 959px) and (max-height: 655px) { .tab-live:not(.big) .stage { height: 150px; } .tab-live .chase .other { display: none; } }
-/* The Ask AI button floats over this corner on a phone, so nothing that is read there runs under it. */
-@media (max-width: 959px) { .latest .told-by, .latest .how { padding-right: 36px; } } @media (max-width: 959px) and (max-height: 790px) { .scoreboard .over { padding-right: 52px; } }
+@media (min-width: 960px) and (max-width: 1159px) { .match { --strip: 90px; } .match.big { grid-template-columns: minmax(0, 1fr) 1px var(--panel, 38vw); } .rail, .match .ask-fab, .match .ask-fab.on-chat { right: 6px; width: 78px; } .rail button { font-size: 12px; } .big .stage-tools { right: 10px !important; transform: none !important; } }
+.latest .top b { white-space: nowrap; }
+/* A small laptop: narrower players and tighter rows, so names stay whole and everything fits without scrolling. */
+@container watch (min-width: 700px) and (max-width: 800px) { .duel.bat { padding-left: 122px; } .duel.bowl { padding-right: 124px; } .star { width: 164px; } .star.bowl { right: -37px; } .duel strong { font-size: 18px; } }
+@media (min-width: 960px) and (max-height: 760px) { .scoreboard:not(.chase) .other { display: none; } .watch .win { padding-block: 7px 9px; } }
+/* A low window: the ground gives up height so the whole board shows, and the pill tightens. */
+@media (min-width: 960px) and (max-height: 800px) {
+  .big .arena { flex-basis: clamp(160px, 100vh - 508px, 380px); } .big:has(.chase) .arena { flex-basis: clamp(160px, 100vh - 536px, 380px); } .big .stage { min-height: 0; }
+  .rail { --h: clamp(44px, 8vh, 60px); top: calc(50% - 12px); } .match .ask-fab, .match .ask-fab.on-chat { bottom: 10px; height: 62px; }
+  .side { padding: 8px 8px 5px; } .runs { font-size: clamp(60px, 8.4cqw, 82px); margin: 6px 0 3px; } .duel { min-height: 150px; } .over { padding-bottom: 8px; } .watch .win { padding-block: 4px 6px; }
+}
+@media (min-width: 960px) and (max-width: 1229px) and (max-height: 800px) { .big .arena, .big:has(.chase) .arena { flex-basis: clamp(150px, 100vh - 620px, 380px); } }
+/* On a short phone the last ball of the over stays clear of the Ask AI button. */
+@media (max-width: 959px) and (max-height: 790px) { .over { padding-right: 78px; } }
+@media (max-width: 959px) and (max-height: 770px) { .tab-live:not(.big):has(.chase) .stage { height: 154px; min-height: 0; } .tab-live .chase .other { display: none; } }
+/* On the shortest phones the ground gives up a little height, so this over is always above the buttons. */
+@media (max-width: 959px) and (max-height: 655px) { .tab-live:not(.big) .stage { height: 150px; min-height: 0; } }
+/* The Ask AI button floats over this corner on a phone, so the numbers end before it. */
+@media (max-width: 959px) { .players { padding-right: 76px; } .rewind small { padding-right: 62px; } }

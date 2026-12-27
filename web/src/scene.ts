@@ -755,7 +755,10 @@ export class Ground {
       if (!b.shot || (!b.runsBat && !b.wicket)) continue;
       const p = this.pathOf(b), big = b.boundary && b.runsBat >= 4;
       const colour = b.wicket ? 0xff3b4e : b.runsBat === 6 ? 0xff5fa8 : b.runsBat === 4 ? 0xffbf1f : 0xffffff;
-      group.add(new THREE.Mesh(new THREE.TubeGeometry(p, 26, big ? 0.42 : 0.24, 5), new THREE.MeshBasicMaterial({ color: colour, toneMapped: false, transparent: true, opacity: (big || b.wicket ? 0.95 : 0.6) * strength, depthWrite: false })));
+      const paint = new THREE.MeshBasicMaterial({ color: colour, toneMapped: false, transparent: true, opacity: (big || b.wicket ? 0.95 : 0.6) * strength, depthWrite: false });
+      // A shot hit back over the camera would lie across the whole picture, so a line thins out as it comes close.
+      paint.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= smoothstep(16.0, 60.0, 1.0 / gl_FragCoord.w);'); };
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(p, 26, big ? 0.42 : 0.24, 5), paint));
     }
   }
 
