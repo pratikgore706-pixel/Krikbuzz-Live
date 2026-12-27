@@ -1,7 +1,4 @@
-/**
- * The rules of cricket as pure functions. The server uses them to run the match,
- * the browser uses the same file to draw the scorecard, so they can never disagree.
- */
+/** The rules of cricket as pure functions. */
 import { TEAMS, playerInfo, type TeamCode } from './teams.ts';
 import type { Ball, Bucket, Delivery, GameMeta, GameResult, Score } from './types.ts';
 
@@ -37,7 +34,6 @@ export interface GameState {
 }
 
 export const oversText = (legal: number) => (legal % 6 ? `${Math.floor(legal / 6)}.${legal % 6}` : `${legal / 6}`);
-/** "1 over", "3.2 overs". */
 export const oversPhrase = (legal: number) => `${oversText(legal)} over${legal === 6 ? '' : 's'}`;
 export const rate = (runs: number, balls: number) => (balls ? Math.round((runs * 600) / balls) / 100 : 0);
 export const bucketOf = (runs: number): Bucket => (runs <= 5 ? '0-5' : runs <= 10 ? '6-10' : '11+');
@@ -69,10 +65,7 @@ export function newGame(meta: GameMeta): GameState {
 
 export const isLegal = (d: Pick<Delivery, 'extraType'>) => d.extraType !== 'wide' && d.extraType !== 'noball';
 
-/** 1-based number of the over in progress, or about to start. */
 export const currentOver = (inn: Innings) => Math.floor(inn.legal / 6) + 1;
-/** Has a ball of that over already been bowled? Counts wides, so an over that opens with one is locked. */
-export const overStarted = (inn: Innings, over: number) => inn.overs.some((o) => o.over >= over);
 
 export function scoreOf(inn: Innings, maxOvers: number): Score {
   const ballsLeft = maxOvers * 6 - inn.legal;
@@ -84,7 +77,6 @@ export function scoreOf(inn: Innings, maxOvers: number): Score {
   };
 }
 
-/** Applies one delivery to the state, in place, and returns what ended with it. */
 export function applyDelivery(g: GameState, d: Delivery, seq: number) {
   const inn = g.current;
   if (inn.done) throw new Error('innings is over');
@@ -112,7 +104,6 @@ export function applyDelivery(g: GameState, d: Delivery, seq: number) {
     inn.extras[d.extraType] += d.extras;
     inn.extras.total += d.extras;
   }
-  // Byes and leg-byes are not the bowler's fault.
   const conceded = d.runsBat + (legal ? 0 : d.extras);
   bowler.runs += conceded;
   over.conceded += conceded;
@@ -120,7 +111,6 @@ export function applyDelivery(g: GameState, d: Delivery, seq: number) {
   else {
     batter.balls++;
     batter.runs += d.runsBat;
-    // Byes and leg-byes can reach the rope too, but the batter gets no four for them.
     if (d.boundary === 4 && d.runsBat === 4) batter.fours++;
     if (d.boundary === 6) batter.sixes++;
     inn.partnership.balls++;
@@ -133,7 +123,6 @@ export function applyDelivery(g: GameState, d: Delivery, seq: number) {
     if (conceded === 0) bowler.dots++;
   }
 
-  // Runs actually run between the wickets decide who faces next.
   const ran = d.extraType === 'wide' ? d.extras - 1 : d.extraType === 'noball' ? d.runsBat : d.runsBat + d.extras;
   if (!d.boundary && ran % 2 === 1) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
 
@@ -190,7 +179,6 @@ export function resultOf(g: GameState): GameResult {
   return { winner: a.batting, text: `${TEAMS[a.batting].name} won by ${r} run${r === 1 ? '' : 's'}` };
 }
 
-/** Rebuilds a whole game from its stored balls. */
 export function replay(meta: GameMeta, balls: Ball[]): GameState {
   const g = newGame(meta);
   for (const b of balls) applyDelivery(g, b, b.seq);
@@ -209,5 +197,4 @@ export const dismissal = (b: BatterLine) => {
 export const keeperOf = (team: TeamCode) => TEAMS[team].players.find((x) => x.role === 'keep')!.name;
 export const isLeftHanded = (name: string) => playerInfo(name)?.hand === 'L';
 
-/** A score the way fans write it: "142/6", or "115 all out" when the last wicket falls. */
 export const tally = (x: { runs: number; wickets: number }) => (x.wickets >= 10 ? `${x.runs} all out` : `${x.runs}/${x.wickets}`);

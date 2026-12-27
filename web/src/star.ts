@@ -1,19 +1,12 @@
-/**
- * The players close up. The people on the ground are drawn to be seen from the stand; these have faces, elbows and knees.
- * A pose says where the hands, feet, hips and chest are, and the joints between them are worked out.
- * One small WebGL picture is shared by every portrait on the page and copied into ordinary canvases.
- */
+/** The players close up. */
 import * as THREE from 'three';
 import { playerInfo } from '@shared/teams';
 
 export type Part = 'bat' | 'bowl';
-/** What the player is doing. `rest` is the pose between balls. */
 export type Act = 'rest' | 'play' | 'joy' | 'out';
-/** `street` is a child from the lane: a T-shirt and shorts, no pads and no helmet. `skin` and `hair` pick from the lists. */
 export interface Look { name: string; part: Part; colour: string; word: string; street?: { shorts: string; skin: number; hair: number } }
 
 type P3 = [number, number, number];
-/** `a` is the hand and foot on the left of the picture, `b` on the right. Angles are in radians. */
 interface Pose { hip: P3; chest: P3; twist: number; yaw: number; nod: number; ha: P3; hb: P3; fa: P3; fb: P3; bat: number; tilt: number; hop: number }
 
 const V = (p: P3) => new THREE.Vector3(...p);
@@ -41,7 +34,6 @@ const SLUMP: Pose = { ...READY, twist: 0, yaw: -0.2, nod: 0.5, ha: [-0.62, 1.4, 
 
 const mix3 = (a: P3, b: P3, k: number): P3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const mix = (a: Pose, b: Pose, k: number): Pose => Object.fromEntries(Object.entries(a).map(([n, v]) => { const w = b[n as keyof Pose]; return [n, Array.isArray(v) ? mix3(v as P3, w as P3, k) : lerp(v as number, w as number, k)]; })) as unknown as Pose;
-/** Steps through poses, each reached at its own second. */
 function through(keys: [number, Pose][], t: number) {
   const i = keys.findIndex(([at]) => at > t);
   if (i < 0) return keys.at(-1)![1];
@@ -49,9 +41,7 @@ function through(keys: [number, Pose][], t: number) {
   const [a, from] = keys[i - 1]!, [b, to] = keys[i]!;
   return mix(from, to, smooth(clamp((t - a) / (b - a), 0, 1)));
 }
-/** Seconds each action takes before the player is at rest again. */
 export const LASTS: Record<Act, number> = { rest: 0, play: 1.7, joy: 2.6, out: 3 };
-/** The ball leaves the bowler's hand at 0.24 and reaches the bat at 0.62, in step with the ground. */
 export function poseAt(part: Part, act: Act, t: number): Pose {
   const settle = part === 'bat' ? { ...STANCE, bat: STANCE.bat + Math.PI * 2 } : READY;
   if (part === 'bat') {
@@ -72,13 +62,11 @@ const hop = (p: Pose, y: number): Pose => ({ ...p, hop: y });
 const SKIN = ['#a86d49', '#c48a61', '#8a5638', '#d8a47d'];
 const seedOf = (name: string) => [...name].reduce((x, c) => x + c.charCodeAt(0), 0);
 
-/** The shirt: the team's colour, dark sides, a white slash and the city across the chest. */
 function shirt(colour: string, word: string) {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 512;
   const x = c.getContext('2d')!, deep = `#${new THREE.Color(colour).multiplyScalar(0.36).getHexString()}`;
   x.fillStyle = colour; x.fillRect(0, 0, 1024, 512);
-  // The front of the chest is in the middle of the sheet, the sides are a quarter of the way round.
   x.fillStyle = deep;
   for (const at of [256, 768]) { x.beginPath(); x.moveTo(at - 34, 512); x.lineTo(at + 34, 512); x.lineTo(at + 62, 120); x.lineTo(at - 62, 120); x.fill(); }
   x.fillStyle = 'rgba(255,255,255,.95)';
@@ -103,7 +91,6 @@ export class Star {
     const rod = (a: number, b: number) => new THREE.CylinderGeometry(a, b, 1, 20, 1);
     const knob = (r: number) => new THREE.SphereGeometry(r, 20, 14);
 
-    // Body: a rounded barrel, wider at the shoulders.
     const line = [[0.02, -0.12], [0.4, -0.1], [0.47, 0.05], [0.47, 0.3], [0.56, 0.62], [0.62, 0.86], [0.56, 1.05], [0.38, 1.18], [0.2, 1.24], [0.02, 1.25]].map(([r, y]) => new THREE.Vector2(r!, y!));
     const barrel = new THREE.LatheGeometry(new THREE.SplineCurve(line).getPoints(28), 40);
     const uv = barrel.getAttribute('uv') as THREE.BufferAttribute, at = barrel.getAttribute('position');
@@ -129,7 +116,6 @@ export class Star {
       }
     }
 
-    // The head, a little too big, which is what makes a small figure readable.
     const head = new THREE.Group();
     this.root.add(head);
     this.parts.head = head;
@@ -193,7 +179,6 @@ export class Star {
     o.quaternion.setFromUnitVectors(UP, len ? d.multiplyScalar(1 / len) : UP);
     o.scale.y = len || 0.001;
   }
-  /** The joint between two bones of these lengths, bent towards `out`. Moves `end` closer if it is out of reach. */
   private joint(from: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, out: THREE.Vector3) {
     const d = end.clone().sub(from), len = clamp(d.length(), 0.05, (l1 + l2) * 0.998);
     d.normalize();
@@ -262,7 +247,6 @@ class Studio {
     if (!s) {
       s = new Star(look);
       this.cast.set(id, s);
-      // Two batters and a bowler are on at any time. Older ones make room.
       if (this.cast.size > 5) { const [old, x] = this.cast.entries().next().value!; x.dispose(); this.cast.delete(old); }
     }
     return s;
@@ -279,7 +263,6 @@ class Studio {
     this.scene.remove(star.root);
     return [0, MAX - ph, pw, ph] as const;
   }
-  /** Draws one player, whole, into an ordinary canvas. */
   draw(out: HTMLCanvasElement, look: Look, act: Act, t: number) {
     const s = this.star(look), x = out.getContext('2d')!;
     s.pose(poseAt(look.part, act, t), act !== 'rest' && t > 0.25 && t < LASTS[act] - 0.3);
@@ -290,7 +273,6 @@ class Studio {
     x.clearRect(0, 0, out.width, out.height);
     x.drawImage(this.renderer.domElement, ...from, 0, 0, out.width, out.height);
   }
-  /** Head and shoulders, for lists and cards. */
   bust(look: Look) {
     const s = new Star(look), out = document.createElement('canvas');
     out.width = out.height = 144;

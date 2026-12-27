@@ -6,7 +6,6 @@ import { isGrounded } from './grounding.ts';
 
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 
-/** The headline, the three highlights and their proof are computed. The AI may only reword the highlights, and each line is checked. */
 export async function summarise(llm: Llm, inn: Innings, game: number, balls: Ball[]): Promise<Summary> {
   const base = inningsHighlights(inn, balls);
   const out: Summary = { innings: inn.no, game, ...base, source: 'template' };
@@ -23,7 +22,6 @@ export async function summarise(llm: Llm, inn: Innings, game: number, balls: Bal
   return out;
 }
 
-/** "Catch me up": the computed story, plus one AI-told paragraph when it passes the fact check. */
 export async function tellStory(llm: Llm, balls: Ball[], lang: Lang) {
   const story = storyOf(balls, lang);
   if (!llm.enabled || !balls.length) return { ...story, told: null, source: 'template' as const };

@@ -5,7 +5,6 @@ const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'No
 const bytes = (b64: string) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const worker = async () => (await navigator.serviceWorker.getRegistration()) ?? null;
 
-/** null means this browser cannot do it. */
 export async function alertsOn(): Promise<boolean | null> {
   if (!can()) return null;
   const w = await worker();

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { TEAMS, surname } from '@shared/teams';
 import { dismissal, oversText, oversPhrase, rate, type Innings, tally } from '@shared/engine';
-import type { Ball } from '@shared/types';
 import { openSheet, useShown } from './store';
 import { Crest, Photo, teamVar } from './bits';
 import { SummaryCard } from './LiveTab';
@@ -59,10 +58,8 @@ export default function CardTab() {
   );
 }
 
-// ---------- charts ----------
 const W = 340, H = 168, L = 28, R = 58, T = 10, B = 22;
 
-/** Runs as they built up, ball by ball, one line for each side. */
 export function RunsChart() {
   const { game, balls } = useShown();
   const [at, setAt] = useState<number | null>(null);
@@ -77,7 +74,6 @@ export function RunsChart() {
   const top = Math.max(60, ...lines.map((l) => l.inn.runs), (game.current.target ?? 0)), step = top > 160 ? 50 : top > 80 ? 40 : 20, ceil = Math.ceil(top / step) * step;
   const X = (v: number) => L + (v / max) * (W - L - R), Y = (v: number) => H - B - (v / ceil) * (H - T - B);
   const ends = lines.map((l) => ({ l, y: Y(l.inn.runs) }));
-  // Two end labels closer than a line of text are nudged apart.
   if (ends.length === 2 && Math.abs(ends[0]!.y - ends[1]!.y) < 13) { const hi = ends[0]!.y < ends[1]!.y ? 0 : 1, mid = (ends[0]!.y + ends[1]!.y) / 2; ends[hi]!.y = mid - 7; ends[1 - hi]!.y = mid + 7; }
   const read = (inn: Innings, ball: number) => { const p = lines.find((l) => l.inn === inn)!.pts.filter((q) => q.x <= ball).at(-1)!; const done = ball <= inn.legal; return done ? p.y : null; };
   const move = (clientX: number, el: SVGSVGElement) => { const r = el.getBoundingClientRect(); setAt(Math.round(Math.min(max, Math.max(0, (((clientX - r.left) / r.width) * W - L) / (W - L - R) * max)))); };
@@ -107,5 +103,4 @@ export function RunsChart() {
     </>
   );
 }
-
 

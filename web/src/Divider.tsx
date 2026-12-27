@@ -1,8 +1,7 @@
-/** The line between the match and the panel on a computer. Drag it to give either side more room, and press it twice to put it back. */
+/** The line between the match and the panel on a computer. */
 import { useEffect, useRef, useState } from 'react';
 
 const KEY = 'kb.panel', LEAST = 360, MATCH = 480;
-/** Neither side may get too narrow to read, whatever the window does. */
 const fit = (w: number) => Math.round(Math.max(LEAST, Math.min(w, innerWidth - 92 - MATCH)));
 
 export function Divider() {

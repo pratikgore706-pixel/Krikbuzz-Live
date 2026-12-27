@@ -1,15 +1,10 @@
-/**
- * Things worth noticing in a match, worked out from its balls: who changed it, which balls
- * turned it, and what is quietly happening now. Used by the Insights screen and by "Ask the match".
- * Every finding carries the balls it came from, so a fan can check it.
- */
+/** Things worth noticing in a match, worked out from its balls: who changed it, which balls turned it, and what is quietly happening now. */
 import { TEAMS, surname, type TeamCode } from './teams.ts';
 import { oversPhrase, rate, scoreOf, tally, type GameState, type Innings } from './engine.ts';
 import type { Ball } from './types.ts';
 
-export interface Swing { ball: Ball; /** Points the batting side's chance of winning moved. */ by: number; before: number; after: number }
+export interface Swing { ball: Ball; by: number; before: number; after: number }
 
-/** How far each ball moved the match, for the side that was batting. The first ball has nothing to compare with. */
 export function swings(balls: Ball[]): Swing[] {
   return balls.map((ball, i) => {
     const after = ball.winChance[ball.battingTeam] ?? 50, last = balls[i - 1], before = last?.winChance[ball.battingTeam] ?? after;
@@ -17,16 +12,11 @@ export function swings(balls: Ball[]): Swing[] {
   });
 }
 
-/** The balls that moved the match most, in the order they happened. */
 export const turningPoints = (balls: Ball[], n = 3) =>
   swings(balls).filter((s) => Math.abs(s.by) >= 4 && !s.ball.ends.game).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).slice(0, n).sort((a, b) => a.ball.seq - b.ball.seq);
 
 export interface Impact { name: string; team: TeamCode; points: number; bat: number; bowl: number; seqs: number[] }
 
-/**
- * How many points each player moved their own side's chance of winning. A ball that helps the
- * batting side counts for the batter and against the bowler. Extras are the bowler's alone.
- */
 export function impact(balls: Ball[]): Impact[] {
   const all = new Map<string, Impact>();
   const add = (name: string, team: TeamCode, k: 'bat' | 'bowl', by: number, seq: number) => {
@@ -41,7 +31,6 @@ export function impact(balls: Ball[]): Impact[] {
   return [...all.values()].map((p) => ({ ...p, points: Math.round(p.points), bat: Math.round(p.bat), bowl: Math.round(p.bowl) })).sort((a, b) => b.points - a.points);
 }
 
-/** The score at the same stage of the other innings. */
 export function sameStage(inn: Innings, first: Innings, balls: Ball[]) {
   const then = balls.filter((b) => b.innings === first.no && b.score.legalBalls <= inn.legal);
   const s = then.at(-1)?.score;
@@ -51,12 +40,9 @@ export function sameStage(inn: Innings, first: Innings, balls: Ball[]) {
 export interface Insight {
   id: string;
   title: string;
-  /** For someone who follows cricket. */
   text: string;
-  /** For someone who does not. Says what the thing means. */
   simple: string;
   seqs: number[];
-  /** A question "Ask the match" can answer, to dig further. */
   ask: string;
   weight: number;
 }

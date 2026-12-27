@@ -1,25 +1,14 @@
-/**
- * One small client for every AI service. Groq and OpenRouter speak the OpenAI chat format. Gemini is asked in
- * its own format, because Google's newer keys (they start with "AQ.") are not reliable in the other one.
- * It never throws: null means "no AI answer", and the caller falls back.
- */
+/** One small client for every AI service. */
 export interface Provider { name: string; url: string; key: string; model: string; extra?: Record<string, unknown>; google?: boolean;
-  /** Kept for fans, who are waiting. Background work uses it only if there is nothing else. */ fans?: boolean;
-  /** Gives good lines but takes its time, so it only does background work. */ slow?: boolean;
-  /** Kept for fans, but may help with background work this many times a day, while at least half of its own day is left. */ lends?: number }
+  fans?: boolean;
+  slow?: boolean;
+  lends?: number }
 export type Job = 'quick' | 'borrow' | 'slow';
 export interface LlmRequest { system: string; user: string; maxTokens?: number; timeoutMs?: number; json?: boolean; temperature?: number;
-  /** Work nobody is waiting for. It has its own models. "slow" may take half a minute. "borrow" is a fixed share of the fans' models. */
   background?: Job;
-  /** What to answer when the service itself refuses to read the text. Only a moderator can make sense of that. */
   refused?: string }
 
 const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
-/**
- * Free Gemini limits are counted per model, so one key gives several. Fans are answered from the top of this list down,
- * and commentary is written from the bottom up. Gemma has by far the most free calls but can take many seconds, so it
- * steps in when the quick commentary model is busy or has used up its day.
- */
 const GEMMA = { google: true, slow: true, extra: { thinkingConfig: { thinkingLevel: 'minimal' } } };
 const KNOWN: Omit<Provider, 'key'>[] = [
   { name: 'gemini', url: GOOGLE, model: 'gemini-3.5-flash-lite', google: true, fans: true, lends: 200 },
@@ -30,14 +19,12 @@ const KNOWN: Omit<Provider, 'key'>[] = [
   { name: 'gemini', url: GOOGLE, model: 'gemini-3.1-flash-lite', google: true },
 ];
 
-/** Keys are pasted by hand, so stray spaces and quotes are forgiven. */
 const clean = (v?: string) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim();
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider[] {
   const list: Provider[] = [], named = new Set<string>();
   for (const k of KNOWN) {
     const up = k.name.toUpperCase(), key = clean(env[`${up}_API_KEY`]);
     if (!key) continue;
-    // A model chosen by hand takes the place of the first one of that service.
     const model = (!named.has(k.name) && clean(env[`${up}_MODEL`])) || k.model;
     named.add(k.name);
     if (!list.some((p) => p.name === k.name && p.model === model)) list.push({ ...k, key, model });
@@ -47,7 +34,6 @@ export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider
   return list;
 }
 
-/** Lending is spread out, so a fan's question never finds the minute's calls used up. */
 const LEND_EVERY = 18_000;
 const idOf = (p: Provider) => `${p.name}:${p.model}`;
 class Refused extends Error {}
@@ -62,7 +48,6 @@ function askOpenAi(p: Provider, r: LlmRequest) {
 function askGoogle(p: Provider, r: LlmRequest) {
   return { url: `${p.url}/models/${p.model}:generateContent`, headers: { 'x-goog-api-key': p.key }, body: {
     systemInstruction: { parts: [{ text: r.system }] }, contents: [{ role: 'user', parts: [{ text: r.user }] }],
-    // Gemma has no JSON switch. It is asked for JSON in words, and the answer is checked like any other.
     generationConfig: { temperature: r.temperature ?? 0.4, maxOutputTokens: r.maxTokens ?? 500, ...(r.json && !p.model.startsWith('gemma') ? { responseMimeType: 'application/json' } : {}), ...p.extra },
   } };
 }
@@ -82,7 +67,6 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
   async function call(p: Provider, r: LlmRequest): Promise<string> {
     const q = p.google ? askGoogle(p, r) : askOpenAi(p, r);
     const res = await fetcher(q.url, { method: 'POST', headers: { 'content-type': 'application/json', ...q.headers }, signal: AbortSignal.timeout(p.slow ? 25_000 : r.timeoutMs ?? 5000), body: JSON.stringify(q.body) });
-    // Groq says how many of the day's calls are left. Google does not.
     const left = Number(res.headers.get('x-ratelimit-remaining-requests') ?? NaN), of = Number(res.headers.get('x-ratelimit-limit-requests') ?? NaN);
     if (of > 0 && left >= 0) share.set(idOf(p), { left, of });
     if (!res.ok) throw Object.assign(new Error(`${idOf(p)} answered ${res.status}: ${(await res.text()).slice(0, 200)}`), { status: res.status, retry: Number(res.headers.get('retry-after')) });
@@ -91,10 +75,8 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
     return text.trim();
   }
 
-  /** True while more than half of the day's calls are left, as far as the service has told us. */
   const half = (p: Provider) => { const s = share.get(idOf(p)); return !s || s.left > s.of / 2; };
   const awake = (p: Provider) => (rest.get(idOf(p))?.until ?? 0) <= Date.now();
-  /** Who to try, in order. Background work goes from the bottom up. */
   function line(job?: Job) {
     if (job === 'borrow') return providers.filter((p) => {
       const l = lent.get(idOf(p));
@@ -108,11 +90,8 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
   return {
     enabled: providers.length > 0,
     providers: providers.map(idOf),
-    /** How each model is doing: shown at /api/status, so anyone can see which AI is really answering. */
     report: () => providers.map((p) => ({ model: idOf(p), ...count.get(idOf(p))!, resting: !awake(p), ...(p.lends ? { lent: lent.get(idOf(p))?.times ?? 0 } : {}), ...(share.has(idOf(p)) ? { leftToday: `${share.get(idOf(p))!.left} of ${share.get(idOf(p))!.of}` } : {}) })),
-    /** True when at least one provider is ready to take this kind of request right now. */
     ready: (job?: Job) => used < dailyLimit && line(job).length > 0,
-    /** How long until the quick commentary model may be asked again, in milliseconds. */
     wakesIn: () => {
       const own = providers.filter((p) => !p.slow && !p.fans), all = own.length ? own : providers.filter((p) => !p.slow);
       return Math.max(0, Math.min(...all.map((p) => (rest.get(idOf(p))?.until ?? 0) - Date.now())));
@@ -121,7 +100,6 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
       const today = new Date().toISOString().slice(0, 10), began = Date.now();
       if (today !== day) { day = today; used = 0; lent.clear(); share.clear(); }
       for (const p of line(r.background)) {
-        // A fan is waiting. After one slow failure, our own answer now beats an AI answer later.
         if (used >= dailyLimit || (!r.background && Date.now() - began > (r.timeoutMs ?? 5000))) return null;
         const id = idOf(p), seen = count.get(id)!, before = rest.get(id);
         used++;
@@ -136,11 +114,8 @@ export function makeLlm(providers: Provider[], dailyLimit: number, log: (m: stri
           if (e instanceof Refused) return r.refused ?? null;
           seen.failed++;
           seen.last = e.status ?? e.name;
-          // A commentary line that went wrong is no reason to send the fans elsewhere. Only a full stop from the service is.
           if (r.background === 'borrow' && e.status !== 429) continue;
-          // Rate limited or broken: leave this model alone for a while, longer each time. A single timeout is shrugged off.
           const step = (before?.step ?? 0) + 1;
-          // An overloaded commentary model is asked again soon: nobody is waiting, and it is usually well within seconds.
           const wait = e.status >= 500 && !p.fans && !p.slow ? Math.min(15_000, 4000 * step) : e.status ? Math.min(600_000, Math.max((e.retry || 0) * 1000, 4000 * 2 ** step)) : step > 2 ? 15_000 : 0;
           rest.set(id, { until: Date.now() + wait, step, limited: e.status === 429 });
         }

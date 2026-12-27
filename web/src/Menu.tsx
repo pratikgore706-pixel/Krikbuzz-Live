@@ -1,6 +1,5 @@
 /** Everything behind the profile icon, one plain list, each row opening one small page. */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
@@ -126,9 +125,7 @@ export function Listen({ close }: P) {
   );
 }
 
-/** Things that make no sense in a match that is over. */
 const LIVE_ONLY = ['live', 'tunnel', 'predict', 'bat', 'bell', 'clap'];
-/** One place that names every feature, says what it is for, and starts it. */
 export function Guide({ close }: P) {
   const { balls, conn } = useStore(), canBat = useCanBat();
   const [alerts, setAlerts] = useState<boolean | null>(null);

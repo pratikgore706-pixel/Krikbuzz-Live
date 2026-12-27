@@ -4,7 +4,6 @@ import * as THREE from 'three';
 export const lamps = {
   uLampDir: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 1, 0)) },
   uLamp: { value: [0, 0, 0, 0] },
-  /** What little light there is before the floodlights: a cold edge from behind. */
   uRimDir: { value: new THREE.Vector3(-0.6, 0.35, -0.7).normalize() },
   uRim: { value: 1 },
   uLampTint: { value: new THREE.Color(1, 0.97, 0.92) },
@@ -23,7 +22,6 @@ float fbm(vec3 p){ return noise3(p) * .64 + noise3(p * 2.7 + 7.) * .36; }
 float fbm(vec3 p){ return noise3(p) * .5 + noise3(p * 2.03 + 7.) * .27 + noise3(p * 4.1 + 3.) * .15 + noise3(p * 8.3) * .08; }
 #endif
 
-// A bank of lamps as seen in a shiny surface: a panel of small round lights.
 float bank(vec3 R, vec3 L, float blur, vec2 size){
   float d = dot(R, L); if (d < .2) return 0.;
   vec3 T = normalize(cross(vec3(0., 1., 0.), L)), B = cross(L, T);
@@ -33,7 +31,6 @@ float bank(vec3 R, vec3 L, float blur, vec2 size){
   return box * mix(smoothstep(.46, .16, length(f)) * 1.9, .62, clamp(blur * 2.2, 0., 1.));
 }
 float ggx(float nh, float a){ float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.1416 * d * d); }
-// alb: colour, rough: 0..1, coat: how much lacquer or water lies on top, cr: how rough that is.
 vec3 lit(vec3 N, vec3 V, vec3 alb, vec3 f0, float rough, float coat, float cr, float ao, float shade[4]){
   vec3 sum = vec3(0.); float nv = max(dot(N, V), 1e-3), a = rough * rough + .03, power = 0.;
   vec3 R = reflect(-V, N);
@@ -48,11 +45,9 @@ vec3 lit(vec3 N, vec3 V, vec3 alb, vec3 f0, float rough, float coat, float cr, f
     sum += c * nl * k * shade[i] * 5.2;
     sum += fc * bank(R, L, cr, vec2(.3, .19)) * k * 26. * smoothstep(-.05, .1, dot(N, L)) * mix(1., shade[i], .7);
   }
-  // The edge light, from low behind.
   { vec3 L = uRimDir, H = normalize(L + V); float nl = max(dot(N, L), 0.), nh = max(dot(N, H), 0.);
     sum += (alb * .3183 + f0 * ggx(nh, a) * .6) * nl * uRim * vec3(.72, .84, 1.) * 5.;
     sum += fc * bank(R, L, cr + .25, vec2(.5, .16)) * uRim * 11. * vec3(.72, .84, 1.); }
-  // The stands glow once the lights are on, and the grass sends a little green back up.
   float up = N.y * .5 + .5;
   sum += alb * ao * (mix(vec3(.035, .05, .022), vec3(.05, .058, .075), up) * (power * 1.5 + .04) * 2.2);
   float band = exp(-abs(R.y - .1) * 9.) * (.55 + .45 * sin(atan(R.x, R.z) * 34.));
@@ -61,7 +56,6 @@ vec3 lit(vec3 N, vec3 V, vec3 alb, vec3 f0, float rough, float coat, float cr, f
 }
 `;
 
-/** Runs a shader once over a square and keeps the result as a picture that tiles. */
 export function bake(renderer: THREE.WebGLRenderer, size: number, fragment: string) {
   const rt = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false });
   rt.texture.anisotropy = 8;
@@ -83,7 +77,6 @@ float vn(vec2 p, float n){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2.
   return mix(mix(h1(mod(i, n)), h1(mod(i + vec2(1, 0), n)), f.x), mix(h1(mod(i + vec2(0, 1), n)), h1(mod(i + 1., n)), f.x), f.y); }
 `;
 
-/** Leather: small raised pebbles with creases between them, and pores. rg is the slope, b the height. */
 export const LEATHER = /* glsl */ `${CELLS}
 float height(vec2 uv){
   uv += (vec2(vn(uv * 9., 9.), vn(uv * 9. + 4., 9.)) - .5) * .035;
@@ -95,7 +88,6 @@ float height(vec2 uv){
 }
 void main(){ float e = 1. / 1024., h = height(vUv); vec2 d = vec2(height(vUv + vec2(e, 0.)) - h, height(vUv + vec2(0., e)) - h); gl_FragColor = vec4(clamp(-d * 3.2 * .5 + .5, 0., 1.), h, 1.); }`;
 
-/** Dew: beads of water of every size. rg is the slope, b how much of a bead is there. */
 export const DEW = /* glsl */ `${CELLS}
 vec3 beads(vec2 uv, float N, float few, float seed){
   vec2 p = uv * N, i = floor(p), f = fract(p); vec3 best = vec3(0.);

@@ -18,13 +18,10 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <!-- The loading screen is written into the page itself, so it is there before the app, its styles or its font have arrived.
-         Its words use the font the phone already has: fetching ours this early would hold up the app itself. The name is a drawing. -->
     <style>
       #splash { --p: .06; position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; padding: 24px 24px 8vh; color: #fff; text-align: center; font: 400 14px/1.5 system-ui, sans-serif; background: #0a0a0a; -webkit-font-smoothing: antialiased; }
       #splash .ball { width: 40px; } #splash .name { width: 156px; display: block; margin-top: 18px; }
       #splash p { margin: 10px 0 0; max-width: 24em; color: #9b9b9b; text-wrap: balance; }
-      /* The line moves only when something has really arrived. */
       #splash .line { width: 156px; height: 2px; margin-top: 28px; border-radius: 1px; background: #2a2a2a; overflow: hidden; } #splash .line i { display: block; height: 100%; background: #fff; transform: scaleX(var(--p)); transform-origin: left; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
       #splash .late { min-height: 42px; margin-top: 14px; opacity: 0; transition: opacity .3s; } #splash.slow .late, #splash.failed .late { opacity: 1; }
       #splash button { display: none; justify-self: center; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; color: #111; background: #f2f2f2; cursor: pointer; } #splash.failed button { display: block; } #splash.failed .line { visibility: hidden; }
@@ -55,7 +52,6 @@
       })();
     </script>
     <script>
-      // The match itself is asked for now, while the app that will show it is still on its way.
       (() => { const m = /^\/m\/([\w-]+)/.exec(location.pathname); if (m) { const reply = fetch('/api/matches/' + m[1]).then((r) => (r.ok ? r.json() : Promise.reject())); reply.catch(() => {}); window.__first = { id: m[1], reply }; } })();
     </script>
     <div id="root"></div>

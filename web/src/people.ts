@@ -1,8 +1,7 @@
-/** The people on the ground and in the stands, built from simple shapes. Colours are set by part, so one shape can wear any team's kit. */
+/** The people on the ground and in the stands, built from simple shapes. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/** Which colour a piece takes: the shirt, the trousers, skin, white (pads, gloves, shoes) or black. */
 const PART = { kit: 0, dark: 1, skin: 2, white: 3, black: 4 } as const;
 type Part = keyof typeof PART;
 export interface Kit { main: { value: THREE.Color }; dark: { value: THREE.Color } }
@@ -20,7 +19,6 @@ const join = (...p: THREE.BufferGeometry[]) => mergeGeometries(p)!;
 const capsule = (r: number, h: number, sides = 10) => new THREE.CapsuleGeometry(r, h, 4, sides);
 const ball = (r: number, sides = 14) => new THREE.SphereGeometry(r, sides, Math.ceil(sides * 0.7));
 
-/** Shapes are shared by everyone in the same role. */
 const shapes = new Map<Role, { body: THREE.BufferGeometry; leg: THREE.BufferGeometry; arm: THREE.BufferGeometry }>();
 function shapesFor(role: Role) {
   const had = shapes.get(role);
@@ -42,7 +40,6 @@ function shapesFor(role: Role) {
 }
 
 const SKIN = [0x8d5a3b, 0xa86f4a, 0x70452c, 0xc08a5f];
-/** One material a person: plain light, their own colours, and a thin bright edge so they stand out from the grass. */
 function cloth(kit: Kit, skin: number, rim: { value: number }) {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = (s) => {
@@ -71,19 +68,16 @@ export function person(role: Role, kit: Kit, rim: { value: number }): Figure {
   return { root, legs, arms, home: zero(), at: zero(), goal: null, speed: 8, run: 0, cheer: 0 };
 }
 
-/** Handle, shoulders and blade. */
 export function cricketBat() {
   const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0xf2dcae }), grip = new THREE.MeshLambertMaterial({ color: 0x1b2433 });
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.55, 0.16), wood), toe = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12).rotateX(Math.PI / 2), wood), handle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 8), grip);
   blade.position.y = -1.3; toe.position.y = -2.07; handle.position.y = -0.2;
   blade.castShadow = true;
   g.add(blade, toe, handle);
-  // The flat face looks down the pitch, across the side-on batter.
   g.children.forEach((c) => { c.rotation.y = Math.PI / 2; });
   return g;
 }
 
-/** Someone in the crowd: shoulders and a head, few enough triangles to seat thousands. `head` marks the vertices that take skin colour. */
 export function spectator() {
   const mark = (g: THREE.BufferGeometry, v: number) => { const f = g.index ? g.toNonIndexed() : g; f.deleteAttribute('uv'); f.setAttribute('head', new THREE.BufferAttribute(new Float32Array(f.getAttribute('position').count).fill(v), 1)); return f; };
   const body = new THREE.CylinderGeometry(0.3, 0.52, 1.15, 6, 1, false).scale(1, 1, 0.75).translate(0, -0.2, 0);

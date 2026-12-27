@@ -1,4 +1,3 @@
-/* The front page: one tall page with one screen in it that stays put. The scroll moves the film, and the page ends where the film does. */
 html:has(.front) { background: #050506; }
 .front { color: #fff; background: #050506; }
 .tale { position: relative; height: 760vh; height: 760lvh; }
@@ -6,7 +5,6 @@ html:has(.front) { background: #050506; }
 .screen canvas, .shots, .shots img { position: absolute; inset: 0; width: 100%; height: 100vh; height: 100lvh; } .shots img { object-fit: cover; will-change: opacity; }
 .screen canvas { opacity: 0; transition: opacity .5s; touch-action: pan-y; } .screen.film canvas { opacity: 1; }
 .front .dark-switch:hover { background: rgba(255, 255, 255, .14); } .front .dark-switch i { background: rgba(255, 255, 255, .45); } .front .dark-switch i::after { background: #050506; } .front .dark-switch[aria-checked='true'] i { background: #fff; }
-/* No bar, only what is on it: the words float on the picture with a little shade behind them. */
 .front .topbar { position: fixed; inset: 0 0 auto; background: none; border: 0; color: #fff; padding-inline: clamp(12px, 3vw, 40px); text-shadow: 0 1px 12px rgba(0, 0, 0, .75); }
 .front .topbar::before { content: ''; position: absolute; inset: 0 0 -40px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(5, 5, 6, .66), rgba(5, 5, 6, .28) 52%, transparent); }
 .front .btn:not(.login):hover { background: rgba(255, 255, 255, .16); }
@@ -18,13 +16,10 @@ html:has(.front) { background: #050506; }
 .hero { justify-content: center; opacity: calc(1 - var(--gone, 0)); transform: translateY(calc(var(--gone, 0) * -9vh)); } .hero[inert] { visibility: hidden; }
 .hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(5, 5, 6, .55), rgba(5, 5, 6, .34) 45%, transparent 62%); }
 .hero h1 { font-size: clamp(76px, 13.4vw, 270px); margin-left: -.05em; } .hero p { font-size: clamp(18px, 1.55vw, 25px); line-height: 1.36; max-width: 27em; margin: 1.5em 0 1.4em; max-width: min(27em, 25vw); }
-/* The page opens out of focus with one word on it, and comes into focus by itself or as soon as anybody scrolls. */
 .focus-pull { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 14px; pointer-events: none; background: rgba(5, 5, 6, .34); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: opacity .65s ease; } .focus-pull b { font-size: 20px; font-weight: 450; letter-spacing: .01em; } .focus-pull.off { opacity: 0; } .focus-pull.on > * { animation: word .4s backwards; } .focus-pull.wait > * { opacity: 0; } @keyframes word { from { opacity: 0; transform: translateY(6px); } }
 .focus-pull i, .cue i { display: block; width: 1px; height: 36px; background: linear-gradient(#fff, #fff) 0 0 / 100% 40% no-repeat rgba(255, 255, 255, .26); animation: fall 1.4s cubic-bezier(.5, 0, .3, 1) infinite; } @keyframes fall { from { background-position: 0 -70%; } to { background-position: 0 170%; } }
-/* The same word, small, for someone who has stopped. */
 .cue { position: absolute; z-index: 2; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; display: grid; justify-items: center; gap: 8px; padding: 8px 16px 0; color: #fff; text-decoration: none; font-size: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); opacity: 0; pointer-events: none; transition: opacity .4s; } .cue.on { opacity: .85; pointer-events: auto; } .cue i { height: 24px; }
 
-/* The last words are pulled in out of the depth of the picture, one line after another, as the last bit of the page scrolls by. */
 .end { justify-content: flex-end; visibility: hidden; } [data-end] .end, .calm .end { visibility: visible; }
 .end::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--end, 0); background: linear-gradient(90deg, rgba(5, 5, 6, .84), rgba(5, 5, 6, .5) 38%, transparent 62%); }
 .front .end h2 { font-size: clamp(56px, 7.7vw, 158px); perspective: 900px; margin: 0 0 .3em -.04em; } .end h2 span { display: block; white-space: nowrap; transform-origin: 0 60%; --k: clamp(0, (var(--end, 0) - .3 - var(--i) * .09) * 2.4, 1); opacity: var(--k); transform: translateZ(calc((1 - var(--k)) * (1 - var(--k)) * -2600px)); }

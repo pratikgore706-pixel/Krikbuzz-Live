@@ -15,7 +15,6 @@ import { inningsHeadline } from '@shared/story';
 export function LiveTab({ wide }: { wide: boolean }) {
   const { game, summaries, at, conn } = useShown();
   if (!game) return null;
-  // The innings story matters at the break and at the end. After that it waits in the scorecard.
   const story = game.result ? summaries : game.current.no === 2 && game.current.legal < 6 ? summaries.filter((s) => s.innings === 1) : [];
   return (
     <div className="live">
@@ -27,13 +26,11 @@ export function LiveTab({ wide }: { wide: boolean }) {
       </div>
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
       <Feed brief={!wide && conn !== 'over'} />
-      {/* On a phone the balls come first, a few at a time, and the wider picture follows them. */}
       {!wide && <div className="lead-in"><WinBar /><TopInsight /><TurnCard /></div>}
     </div>
   );
 }
 
-/** At the top of a finished match: two ways to see it again, and the way back to the live one. */
 function LookBack() {
   const { balls, game, at } = useStore();
   const best = useMemo(() => balls.filter((b) => b.wicket || b.runsBat === 6).slice(-12), [balls]);
@@ -50,7 +47,6 @@ function LookBack() {
   );
 }
 
-/** Who is likely to win, as a tug of war. The ball on the join rolls towards the side that is losing ground. */
 export function WinBar() {
   const { balls, game } = useShown();
   const chance = balls.at(-1)?.winChance;
@@ -68,10 +64,8 @@ export function WinBar() {
   );
 }
 
-/** The four numbers a fan looks for next. Each one opens the balls it was counted from. */
 export function Facts({ inn }: { inn: Innings }) {
   const { balls, game } = useShown();
-  // Played out on this device, once an over, so the number does not twitch on every ball.
   const likely = useMemo(() => {
     if (!game || game.current.no === 2 || inn.done || inn.legal < 6) return null;
     const t = forecast({ innings: 1, batting: inn.batting, bowling: inn.bowling, target: null, lite: liteOf(inn), maxBalls: game.meta.overs * 6 }, 800).totals;
@@ -110,7 +104,6 @@ export function SummaryCard({ s }: { s: Summary }) {
   );
 }
 
-/** The ball everyone is talking about: what happened, in the AI's words, and where it went. */
 function LatestBall() {
   const { balls, lang, conn } = useShown(), b = balls.at(-1);
   if (!b || conn === 'over') return null;
@@ -126,7 +119,6 @@ function LatestBall() {
     </section>
   );
 }
-/** A ball that was not hit anywhere: the strip, and how far up it the ball landed. */
 const LENGTHS: Record<string, number> = { yorker: 86, full: 74, flighted: 65, good: 56, back: 42, short: 28, bouncer: 20 };
 function Pitch({ b }: { b: Ball }) {
   const y = LENGTHS[Object.keys(LENGTHS).find((k) => b.length.toLowerCase().includes(k)) ?? 'good']!;
@@ -145,7 +137,6 @@ export function Feed({ brief = false }: { brief?: boolean }) {
   const [count, setCount] = useState(brief ? 9 : 40);
   const fit = useMemo(() => (key ? balls.filter(SHOW[show].of) : balls), [balls, show]), list = fit.slice(-count).reverse().slice(show === 'all' && conn !== 'over' ? 1 : 0), total = fit.length;
   const newest = balls.at(-1)?.seq;
-  /** The one fact worth having beside a six or a wicket. */
   const sub = (b: Ball) => {
     if (b.wicket) { const x = game?.innings[b.innings - 1]?.batters.find((p) => p.name === b.wicket!.player); return x ? `${surname(x.name)} ${x.runs} off ${x.balls}` : ''; }
     return b.runsBat === 6 && b.shot ? `${b.shot.distance} metres` : '';

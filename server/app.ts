@@ -24,7 +24,6 @@ import { summarise, tellStory, type Summary } from './summary.ts';
 import { leaderboard, myPredictions, myRecord, poll, predict } from './predictions.ts';
 import { ask } from './ask.ts';
 
-// A name is shown to every fan, so it meets the same rules as a chat message.
 const Name = z.string().trim().min(1, 'Enter your name.').max(40, 'Keep the name under 40 characters.')
   .refine((n) => !listVerdict(n).blocked, 'Pick a different name. This one would not be allowed in the chat.');
 const Signup = z.object({
@@ -40,7 +39,6 @@ const Prediction = z.object({
 const Text = z.object({ text: z.string().trim().min(1, 'Write something first.').max(300, 'Keep it under 300 characters.') });
 const Question = z.object({ question: z.string().trim().min(2, 'Type a question first.').max(300, 'Keep the question under 300 characters.'), lang: z.enum(LANGS as [Lang, ...Lang[]]).optional(), at: z.number().int().min(0).optional() });
 const Simulate = z.object({ action: z.enum(['ball', 'queue', 'start']).default('ball'), event: z.enum(['wicket', 'six', 'four', 'dot', 'wide']).optional() });
-/** A new match starts every few minutes, so yesterday's talk is kept but no longer shown. */
 const CHAT_SHOWN_MS = 12 * 3_600_000;
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
 const Sub = z.object({
@@ -62,7 +60,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   const log = (m: string) => app.log.info(m);
   const serverId = randomUUID().slice(0, 8);
   const db = await openDb(config.databaseUrl, config.dataDir);
-  // Servers that share a database share a channel. Two deployments on one Redis stay apart.
   const cluster = await setting(db, 'cluster', () => randomUUID());
   const bus = await openBus(config.redisUrl, cluster, (e) => app.log.warn(`redis: ${e.message}`));
   const auth = await makeAuth(db, config.jwtSecret);
@@ -90,7 +87,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     },
   });
 
-  // Extras that hang off the live feed. They run on one server and never hold up a ball.
   hub.onEvent(({ matchId, msg }) => {
     if (msg.type !== 'ball' || !sim.isLeader()) return;
     const b = msg as unknown as Ball;
@@ -110,12 +106,10 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   });
 
   await app.register(compress, { threshold: 1024 });
-  // The browser runs only our own files and the few lines written into the page, each known by its fingerprint.
   const web = resolve('dist/web'), page = existsSync(`${web}/index.html`) ? readFileSync(`${web}/index.html`, 'utf8') : '';
   const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`);
   const policy = ["default-src 'self'", `script-src 'self' ${inline.join(' ')}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
     "connect-src 'self' ws: wss:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"].join('; ');
-  // Postgres cannot store the empty character, so it is refused at the door instead of breaking something inside.
   app.addHook('preValidation', async (req) => {
     if (/%00/.test(req.url) || (req.body && JSON.stringify(req.body).includes('\\u0000'))) throw new HttpError(400, 'invalid', 'That text has a character we cannot read.');
   });
@@ -141,7 +135,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     return m;
   };
   const past = makePast(db, matches);
-  /** For reading only: a match, or one of its finished games. */
   const anyMatch = async (req: { params: unknown }) => matches.get((req.params as { id: string }).id) ?? (await past.open((req.params as { id: string }).id)) ?? matchOf(req);
   const slow = async (key: string, max: number, ms: number, what: string) => {
     const wait = await limit(key, max, ms);
@@ -153,7 +146,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
       id: m.id, title: m.row.title, status: m.row.status, lastSeq: m.lastSeq, game: m.row.game, viewers: hub.viewers(m.id),
       teams: g?.meta.teams ?? null, venue: g?.meta.venue ?? null, innings: last?.innings ?? 1, over: last?.over ?? 0,
       battingTeam: last?.battingTeam ?? null, score: last?.score ?? null, winChance: last?.winChance ?? null, result: last?.ends.game ? g?.result ?? null : null,
-      // A ball being bowled is counted before it is stored. Until then, the last stored ball speaks for its innings.
       scores: last ? g?.innings.slice(0, last.innings).map((i) => (i.no === last.innings ? { team: last.battingTeam, runs: last.score.runs, wickets: last.score.wickets, overs: last.score.overs }
         : { team: i.batting, runs: i.runs, wickets: i.wickets, overs: oversText(i.legal) })) ?? [] : [],
     };
@@ -170,7 +162,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
     return reply.code(201).send(await auth.signup(b.email, b.password, b.name));
   });
-  // One tap, no form: a new, ordinary fan each time, so two visitors never share points or a name.
   app.post('/api/auth/guest', async (req, reply) => {
     await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
     const id = randomUUID();
@@ -225,7 +216,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.post('/api/matches/:id/predictions', async (req, reply) => {
     const user = await auth.require(req);
     const m = matchOf(req);
-    // Each try takes the same lock as a ball, so nobody may hold up the match by hammering this.
     await slow(`predict:${user.id}`, 60, 60_000, 'That is a lot of predictions.');
     const p = await predict(db, user, m.id, parse(Prediction, req.body) as any);
     reply.code(201).send({ ...p, prediction: p });
@@ -247,7 +237,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
 
   app.get('/api/matches/:id/chat', async (req) => {
     const m = matchOf(req);
-    // The newest messages first, and the ones before them a page at a time, as a fan scrolls up.
     const q = parse(z.object({ before: z.coerce.number().int().positive().max(2 ** 31 - 1).default(2 ** 31 - 1), limit: z.coerce.number().int().min(1).max(100).default(40) }), req.query);
     const rows = await db.query('SELECT id, user_id AS "userId", name, text, created_at AS ts FROM chat WHERE match_id = $1 AND created_at > $2 AND id < $3 ORDER BY id DESC LIMIT $4', [m.id, new Date(Date.now() - CHAT_SHOWN_MS), q.before, q.limit + 1]);
     return { messages: rows.slice(0, q.limit).reverse().map((r) => ({ ...r, ts: new Date(r.ts).getTime() })), more: rows.length > q.limit };
@@ -272,10 +261,8 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     const user: User | null = await auth.fromRequest(req);
     await slow(`ask:${user?.id ?? req.ip}`, 20, 60_000, 'That is a lot of questions.');
     if (!m.state) return { answer: 'This match has not started yet, so there is nothing to answer from.', answered: false, source: 'computed', how: null, proof: [] };
-    // A fan who has rewound asks about the match as it stood then, so later balls must not leak into the answer.
     const then = at == null || at >= m.lastSeq ? [] : m.balls.filter((b) => b.seq <= at);
     if (then.length) return ask(question, replay(m.state.meta, then), then, llm, lang);
-    // Work on a snapshot, so a ball bowled mid-answer cannot mix two scores.
     return ask(question, structuredClone(m.state), [...m.balls], llm, lang);
   });
 
@@ -305,8 +292,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
       root: web, cacheControl: false,
       setHeaders: (res, path) => { res.header('cache-control', path.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache'); },
     });
-    // Every page of the app is one file. An address it does not know still gets it, to say so nicely, with the honest status.
-    // A missing file is just missing: sending the page in its place would break an old tab that asks for a part of the last version.
     app.setNotFoundHandler((req, reply) => {
       const path = req.url.split('?')[0]!;
       if (/^\/(assets|film)\/|\.\w{2,5}$/.test(path)) return reply.code(404).type('text/plain').send('Not found');

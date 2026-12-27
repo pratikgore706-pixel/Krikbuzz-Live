@@ -1,9 +1,4 @@
-/**
- * The front page is one ball in very slow motion, and the scroll is the clock: a leather ball in the dark, the floodlights, the bounce,
- * the bat, and then the ball comes straight through your screen. Time stops with the glass in the air, and the page ends there.
- * The film itself is in ./film. A phone too slow for it gets the same shots as still pictures, and someone who asked their
- * phone for less movement gets only the last one.
- */
+/** The front page is one ball in very slow motion, and the scroll is the clock: a leather ball in the dark, the floodlights, the bounce, the bat, and then the ball comes straight through your screen. */
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
 import { oversPhrase, tally } from '@shared/engine';
@@ -22,13 +17,10 @@ import './landing.css';
 interface Row { id: string; status: string; lastSeq: number; game: number; teams: [TeamCode, TeamCode] | null; battingTeam: TeamCode | null; score: Score | null; venue: string | null; viewers: number; result: { text: string } | null }
 type Open = (id: string) => (e: React.MouseEvent) => void;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)').matches;
-/** The moments kept as pictures, for the first look and for slow phones. */
 export const SHOTS = [0, 0.1, 0.2, 0.3, 0.39, 0.45, 0.535, 0.58, 0.68, 0.75, 0.806, 0.83, 1];
 const still = (i: number, tall: boolean) => `/film/${tall ? 'tall' : 'wide'}-${String(i).padStart(2, '0')}.webp`;
-/** How far the film is for a share of the page scrolled. It hurries through the air and takes its time over the breaking glass. */
 const PACE = [[0, 0], [0.1, 0.11], [0.3, 0.34], [0.5, 0.56], [0.6, 0.72], [0.67, 0.787], [0.8, 0.835], [0.9, 0.9], [1, 1]] as const;
 const reel = (x: number) => { const i = Math.max(1, PACE.findIndex((p) => p[0] >= x)), [a, b] = [PACE[i - 1]!, PACE[i]!]; return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]); };
-/** A computer that draws 3D without a graphics card would crawl through the film, so it gets the pictures straight away. */
 function plain() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info'), name = gl && String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
@@ -45,7 +37,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
   const [away, setAway] = useState(false), [idle, setIdle] = useState(false), [seen, setSeen] = useState(false);
   const [mode, setMode] = useState<'wait' | 'film' | 'stills'>('wait');
   const [ready, setReady] = useState(false);
-  // The page opens out of focus with one word on it, comes into focus by itself, and does so at once for anyone who already scrolls.
   const [hint, setHint] = useState<'wait' | 'on' | 'off' | 'gone'>('wait'), [waited, setWaited] = useState(false);
   const [tall, setTall] = useState(innerWidth / innerHeight < 1.05);
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), tale = useRef<HTMLDivElement>(null), ground = useRef<Ground | null>(null), film = useRef<Film | null>(null), repaint = useRef(() => {});
@@ -59,7 +50,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
     return () => clearInterval(t);
   }, []);
 
-  // The loading screen stays until the first picture is up and the film can run, but a slow phone is not kept waiting for the film.
   useEffect(() => { if (seen && mode !== 'wait') { show(); fetchRest(); } }, [seen, mode]);
   useEffect(() => { const t = setTimeout(() => { show(); fetchRest(); }, 5000); return () => clearTimeout(t); }, []);
 
@@ -73,7 +63,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
     return () => { clearTimeout(t); signs.forEach((k) => removeEventListener(k, now)); };
   }, [hint]);
 
-  // The film is fetched after the words are on the page. Until it is ready there is a picture of its first moment.
   useEffect(() => {
     let dead = false;
     const off: (() => void)[] = [];
@@ -104,7 +93,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
     return () => { dead = true; off.forEach((f) => f()); ground.current = film.current = null; };
   }, []);
 
-  // The boards in the stadium carry the live score, and the word in flight is the speed of its fastest ball so far.
   const demo = rows?.find((m) => m.id === 'demo'), s = demo?.score, bat = demo?.battingTeam;
   useEffect(() => {
     if (!demo?.lastSeq) return;
@@ -122,7 +110,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => { if (ready && s && bat) { ground.current?.setScore(tally(s), TEAMS[bat].name, TEAMS[bat].day); if (!moving) repaint.current(); } }, [ready, s?.runs, s?.wickets, bat]);
   useEffect(() => { if (ready && fast) film.current?.speed(`${Math.round(fast.speed)} km/h`); }, [ready, fast?.speed]);
 
-  // The scroll is the clock. The words follow the film, not the finger, so the two never drift apart.
   useEffect(() => {
     let raf = 0, first = true, pause = 0;
     const words = (u: number) => {
@@ -142,7 +129,6 @@ export default function Landing({ go }: { go: (p: string) => void }) {
       if (film.current) { film.current.want = u; if (first) film.current.u = u; film.current.onFrame = words; }
       if (!film.current || mode !== 'film') words(u);
       if (film.current) first = false;
-      // Someone who stops half way is told that there is more.
       root.current?.style.setProperty('--told', String(u));
       clearTimeout(pause);
       setIdle(false);

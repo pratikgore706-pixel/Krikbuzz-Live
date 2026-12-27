@@ -1,7 +1,4 @@
-/**
- * The match simulator: picks a bowler, rolls the next ball, and can play the rest
- * of a match thousands of times to work out who is likely to win.
- */
+/** The match simulator: picks a bowler, rolls the next ball, and can play the rest of a match thousands of times to work out who is likely to win. */
 import { TEAMS, playerInfo, type TeamCode } from './teams.ts';
 import { currentOver, isLeftHanded, keeperOf, type GameState, type Innings } from './engine.ts';
 import type { Delivery, Shot, WicketKind } from './types.ts';
@@ -23,13 +20,8 @@ export type Forced = 'wicket' | 'six' | 'four' | 'dot' | 'wide';
 
 interface Ctx { legal: number; wickets: number; runs: number; target: number | null; maxBalls: number; bat: number; bowl: number }
 
-/**
- * Rolls one ball. This runs about half a million times for every real ball (see `forecast`),
- * so it adds up plain numbers and allocates nothing.
- */
 function draw(c: Ctx, rnd: Rng): Outcome {
   const over = c.legal / 6;
-  // How hard the batters are going: field limits early, consolidation, then the slog.
   let push = over < 6 ? 1.12 : over < 15 ? 0.92 : 1.12 + (over - 15) * 0.09;
   if (c.target != null) {
     const left = c.maxBalls - c.legal;
@@ -63,7 +55,6 @@ function draw(c: Ctx, rnd: Rng): Outcome {
 
 const pick = <T,>(list: readonly T[], rnd: Rng): T => list[Math.floor(rnd() * list.length)]!;
 
-/** Nobody bowls two in a row or more than a fifth of the innings, and we never paint ourselves into a corner. */
 export function pickBowler(inn: Innings, maxOvers: number, rnd: Rng): string {
   const over = inn.overs.at(-1);
   if (over && over.legal < 6) return over.bowler;
@@ -87,7 +78,6 @@ export function pickBowler(inn: Innings, maxOvers: number, rnd: Rng): string {
   return pool.map((s) => [fit(s), s.name] as const).sort((a, b) => b[0] - a[0])[0]![1];
 }
 
-/** name, angle for a right-hander, spread, aerial */
 type ShotSpec = [string, number, number, boolean];
 const SHOTS: Record<string, ShotSpec[]> = {
   '0': [['forward defence', 12, 20, false], ['back-foot block', -8, 25, false], ['push to cover', 58, 16, false], ['drive to mid-off', 24, 8, false]],
@@ -108,7 +98,6 @@ function shotFor(key: string, rnd: Rng, left: boolean): Shot {
   return { name, angle: Math.round(((angle + 540) % 360) - 180), distance: Math.round(lo + rnd() * (hi - lo)), aerial };
 }
 
-/** Fielder nearest to where a catch goes. Kept in the data so commentary can name them. */
 function fielderFor(shot: Shot, team: TeamCode, bowler: string, rnd: Rng) {
   if (shot.name === 'outside edge' && rnd() < 0.6) return keeperOf(team);
   if (Math.abs(shot.angle) < 6 && shot.distance < 25) return bowler;
@@ -169,7 +158,6 @@ export function nextDelivery(g: GameState, rnd: Rng = Math.random, forced?: Forc
   return d;
 }
 
-/** Just enough state to play an innings out quickly. */
 export interface Lite { runs: number; wickets: number; legal: number; a: number; b: number; next: number; freeHit: boolean }
 
 export function liteOf(inn: Innings): Lite {
@@ -207,17 +195,12 @@ function playOut(s: Lite, batting: TeamCode, bowling: TeamCode, target: number |
 
 export const FRESH: Lite = { runs: 0, wickets: 0, legal: 0, a: 0, b: 1, next: 2, freeHit: false };
 
-/** Plays on until `until` legal balls have been bowled, and says what the runs would be each time. */
 export function runsBy(pos: { batting: TeamCode; bowling: TeamCode; target: number | null; lite: Lite; maxBalls: number }, until: number, runs: number, rnd: Rng = Math.random): Lite[] {
   return Array.from({ length: runs }, () => playOut(pos.lite, pos.batting, pos.bowling, pos.target, pos.maxBalls, rnd, until));
 }
 
-export interface Forecast { /** percent for the side batting now */ batting: number; tie: number; totals: number[]; runs: number }
+export interface Forecast { batting: number; tie: number; totals: number[]; runs: number }
 
-/**
- * Plays the rest of the match `runs` times from this position. `luck` gives each of those matches its own dice:
- * two positions played with the same dice differ only by what was changed, not by chance.
- */
 export function forecast(
   pos: { innings: 1 | 2; batting: TeamCode; bowling: TeamCode; target: number | null; lite: Lite; maxBalls: number },
   runs: number, rnd: Rng = Math.random, luck?: (i: number) => Rng,
@@ -239,7 +222,6 @@ export function forecast(
   return { batting: (100 * (won + tied / 2)) / runs, tie: (100 * tied) / runs, totals, runs };
 }
 
-/** What each side's chance would be shown as. Nothing is certain until it is over. */
 function shown(g: GameState, batting: number): Partial<Record<TeamCode, number>> {
   const inn = g.current, bat = Math.min(99, Math.max(1, Math.round(batting)));
   return { [inn.batting]: bat, [inn.bowling]: 100 - bat };
@@ -256,11 +238,6 @@ const play = (g: GameState, runs: number, rnd?: Rng) => {
 
 export const forecastGame = (g: GameState, runs: number, rnd?: Rng) => settled(g) ?? shown(g, play(g, runs, rnd).batting);
 
-/**
- * The same, in small slices with a breath between them, so fans waiting for a message are never held up.
- * It takes this many matches for the number to be steady: with 240 it wandered by 3 points on luck alone,
- * which made ordinary balls look like turning points. With 3,000 it stays within one.
- */
 export async function forecastSteady(g: GameState, breathe: () => Promise<void>, runs = 3000, slice = 500) {
   const end = settled(g);
   if (end) return end;

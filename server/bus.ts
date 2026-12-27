@@ -1,4 +1,4 @@
-/** Carries events between servers. In one process it is a function call; with REDIS_URL it is Redis pub/sub. */
+/** Carries events between servers. */
 import { Redis } from 'ioredis';
 
 export interface BusEvent { matchId: string; msg: { type: string; [k: string]: any } }
@@ -9,7 +9,6 @@ export interface Bus {
   redis: Redis | null;
   close(): Promise<void>;
 }
-
 
 export async function openBus(url: string, cluster: string, onError: (e: Error) => void): Promise<Bus> {
   const handlers: Handler[] = [];
@@ -26,7 +25,6 @@ export async function openBus(url: string, cluster: string, onError: (e: Error) 
   });
   await sub.subscribe(CHANNEL);
   return {
-    // Our own copy also comes back through Redis, so every server, this one included, sees one order.
     publish: (e) => void pub.publish(CHANNEL, JSON.stringify(e)).catch(onError),
     subscribe: (h) => void handlers.push(h),
     redis: pub,

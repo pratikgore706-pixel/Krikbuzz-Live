@@ -5,7 +5,6 @@ import { Icon } from './bits';
 
 export const useInsights = () => { const { game, balls } = useShown(); return useMemo(() => (game ? insights(game, balls) : []), [game, balls]); };
 
-/** The single most interesting thing right now, for the commentary screen. */
 export function TopInsight() {
   const x = useInsights()[0], simple = useStore((s) => s.simple);
   if (!x) return null;

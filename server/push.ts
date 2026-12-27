@@ -3,7 +3,6 @@ import { TEAMS } from '../shared/teams.ts';
 import type { Ball } from '../shared/types.ts';
 import { setting, type Db } from './db.ts';
 
-/** The demo loses a wicket about every 50 seconds. No phone should buzz that often, so each one has its own quiet time. */
 const QUIET_MS = 90_000;
 
 export async function makePush(db: Db, subject: string, log: (m: string) => void, push: typeof webpush.sendNotification = webpush.sendNotification) {
@@ -20,7 +19,6 @@ export async function makePush(db: Db, subject: string, log: (m: string) => void
   }
   return {
     publicKey: keys.publicKey,
-    /** Says hello at once, so the fan knows alerts work, and lets the very next wicket through. */
     async save(matchId: string, sub: { endpoint: string }) {
       await db.query('INSERT INTO push_subs (endpoint, match_id, sub) VALUES ($1,$2,$3) ON CONFLICT (endpoint) DO UPDATE SET match_id = EXCLUDED.match_id, sub = EXCLUDED.sub', [sub.endpoint, matchId, JSON.stringify(sub)]);
       buzzed.delete(sub.endpoint);

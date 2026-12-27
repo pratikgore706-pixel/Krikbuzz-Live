@@ -14,7 +14,6 @@ import { MatchSkeleton } from './skeleton';
 import { Logo } from './bits';
 import { arrived, ready } from './boot';
 
-/** An address that leads nowhere, or a page that broke. Never a blank screen. */
 function Lost({ title, text, act, run }: { title: string; text: string; act: string; run: () => void }) {
   useEffect(ready, []);
   return <main className="full lost"><Logo size={48} /><h1>{title}</h1><p>{text}</p><button className="primary" onClick={run}>{act}</button></main>;
@@ -28,7 +27,6 @@ class Safe extends Component<{ children: ReactNode }, { broke: boolean }> {
     return this.state.broke ? <Lost title="Something broke on this screen" text="The match is still going on. Load the page again and you will get every ball you missed." act="Load again" run={() => location.reload()} /> : this.props.children;
   }
 }
-// After a new version goes live, a page left open may ask for a part that is no longer there. Loading once more gets the new version.
 addEventListener('vite:preloadError', (e) => {
   const last = Number(sessionStorage.getItem('kb.again') ?? 0);
   if (!navigator.onLine || Date.now() - last < 30_000) return;
@@ -49,7 +47,6 @@ function App() {
 arrived(0.35);
 setTheme(get().theme);
 void loadUser();
-// The loading screen is up, so the page is drawn once, when it is here. If it cannot be fetched, drawing it anyway says so.
 const draw = () => { arrived(0.6); createRoot(document.getElementById('root')!).render(<StrictMode><Safe><App /></Safe></StrictMode>); };
 (location.pathname.startsWith('/m/') ? MatchPage : location.pathname.startsWith('/matches') ? Matches : Landing).fetch().then(draw, draw);
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}));

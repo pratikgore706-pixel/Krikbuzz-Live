@@ -1,4 +1,4 @@
-/** Every match on one page: the one being played, the ones just finished, and any still to come, with a search by team. Beside them, where the teams and the fans stand. */
+/** Every match on one page: the one being played, the ones just finished, and any still to come, with a search by team. */
 import { Suspense, useEffect, useState } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
 import { pointsTable } from '@shared/table';
@@ -19,9 +19,7 @@ interface Old { id: string; meta: GameMeta; at: number; result: { text: string; 
 const SHOW = { all: 'All', live: 'Live', recent: 'Recent', upcoming: 'Upcoming' } as const;
 type Show = keyof typeof SHOW;
 const day = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }), hour = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
-/** "Today, 2:15 pm", in the fan's own time. */
 const when = (t: number) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000); return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : day.format(d)}, ${hour.format(d)}`; };
-/** A match fits a search when every word typed is somewhere in its teams, ground or result. */
 const fits = (words: string, teams: TeamCode[], more: (string | null | undefined)[]) => {
   const text = [...teams.map((t) => TEAMS[t].name), ...more].join(' ').toLowerCase();
   return words.toLowerCase().split(/\s+/).every((w) => text.includes(w));
@@ -34,7 +32,6 @@ const Sides = ({ teams, scores, bat, winner }: { teams: TeamCode[]; scores: Side
 );
 
 const RESULT = { W: 'Won', L: 'Lost', T: 'Tied' } as const;
-/** Where each side stands, counted from the finished matches on this page. */
 function Points({ games }: { games: Old[] }) {
   const rows = pointsTable(games.map((g) => ({ overs: g.meta.overs, winner: g.result?.winner, scores: g.scores })));
   if (!rows.length) return null;
@@ -57,7 +54,6 @@ function Points({ games }: { games: Old[] }) {
   );
 }
 
-/** The fans who read the match best. */
 function Fans({ again }: { again: string }) {
   const [top, setTop] = useState<Leader[] | null>(null), me = useStore((s) => s.user);
   useEffect(() => { void api<{ leaderboard: Leader[] }>('/matches/demo/leaderboard').then((r) => setTop(r.leaderboard.slice(0, 5)), () => {}); }, [again]);
@@ -85,7 +81,6 @@ export default function Matches() {
     const t = setInterval(() => { if (!document.hidden) void load(); }, 3000);
     return () => clearInterval(t);
   }, [again]);
-  // A match that has just finished joins the list.
   useEffect(() => { void api<{ games: Old[] }>('/matches/demo/earlier').then((r) => setOld(r.games), () => setOld((o) => o ?? [])); }, [over, again]);
 
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };

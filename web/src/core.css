@@ -1,19 +1,13 @@
-/* The five things fans come for: the score, each ball, predicting, the table and the chat. */
-
-/* ---------- numbers under the score ---------- */
 .figures { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 7px 0 2px; } .figures div { padding: 0 12px; min-width: 0; } .figures div:first-child { padding-left: 0; } .figures div + div { border-left: 1px solid var(--board-line); }
 .figures dt { font-size: 13.5px; color: var(--board-ink2); white-space: nowrap; } .figures dd { margin: 0; line-height: 1.1; white-space: nowrap; } .figures b { font-size: 21px; font-weight: 760; font-stretch: 104%; } .figures small { color: var(--board-ink2); font-size: 14px; margin-left: 5px; }
 .scoreboard:not(.chase) .state .need { display: none; }
-/* Between a phone and a computer the batter's column is narrow, so a word goes before a number is squeezed. */
 @container watch (min-width: 700px) and (max-width: 1000px) { .duel em { display: none; } .duel.bat { padding-right: 8px; } .duel span b { font-size: 31px; } }
 @container watch (min-width: 700px) { .figures { justify-self: stretch; margin: 9px 0 0; } .figures div:first-child { padding-left: 12px; } }
 @media (max-width: 959px) { .tab-live .scoreboard:not(.chase) .state { display: none; } .tab-live .scoreboard:not(.chase) .figures { grid-column: auto; margin: 0; } .scoreboard:not(.chase) .figures div:nth-child(3) { display: none; } .scoreboard:not(.chase) .figures { grid-auto-columns: auto; justify-content: start; } .scoreboard:not(.chase) .figures div { padding: 0 9px; } .scoreboard:not(.chase) .figures div:first-child { padding-left: 0; } .chase .figures { margin-top: 9px; } }
 
 @media (max-width: 959px) { .match:not(.tab-live) .figures { display: none; } .match:not(.tab-live) .scoreboard .state .need { display: block; } }
-/* A new number rolls in, like a scoreboard being changed by hand. */
 .runs .tick { transform-origin: 50% 0; animation: flip .32s cubic-bezier(.3, 1.4, .5, 1); } @keyframes flip { from { transform: translateY(-14%) scaleY(.72); } }
 
-/* ---------- the latest ball ---------- */
 .latest { --edge: var(--line); position: relative; display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 16px; align-items: center; background: var(--surface); border-radius: 22px; padding: 14px; overflow: hidden; }
 .latest.four { --edge: #ffc23d; } .latest.six { --edge: #ff6db0; } .latest.wicket { --edge: #e23b49; }
 .latest::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--edge); pointer-events: none; }
@@ -29,7 +23,6 @@
 @media (max-width: 420px) { .latest { grid-template-columns: 96px minmax(0, 1fr); gap: 13px; padding: 12px; } .by-ai { font-size: 13px; } .told-by { font-size: 18px; } .six .told-by, .wicket .told-by, .four .told-by { font-size: 19.5px; } .latest .mark { width: 30px; height: 30px; font-size: 15px; } }
 @media (max-width: 370px) { .by-ai { font-size: 0; gap: 0; } }
 
-/* ---------- predict ---------- */
 .predict-tab > .col { display: contents; } .predict-tab .leaders { order: 1; } .predict-tab .col > :is(.versus-box, .mine) { order: 2; }
 .predict { position: relative; padding: 18px; overflow: hidden; } .predict.locked { box-shadow: inset 0 0 0 2px #ffc23d; }
 .predict .q { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; } .predict .q p.ov { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; color: var(--ink); font-size: 17px; font-weight: 700; margin: 0; } .ov span { color: var(--ink2); font-weight: 480; font-size: 15px; } .predict h2 { font-size: 25px; font-weight: 770; font-stretch: 104%; letter-spacing: -.015em; margin: 3px 0 5px; }
@@ -41,13 +34,11 @@
 .prizes { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; color: var(--ink2); font-size: 15px; } .prizes b { color: var(--on-four); background: #ffc23d; border-radius: 8px; padding: 2px 7px 0; margin-right: 5px; font-weight: 760; }
 .quick-call { box-shadow: none; } .trio button { border: 2px solid transparent; transition: transform .12s, border-color .12s; } .trio button:not(:disabled):hover { background: var(--raised); border-color: #ffc23d; } .trio button.mine { animation: stamp .42s cubic-bezier(.2, 1.6, .4, 1); }
 
-/* The over ends and the points come in. */
 .verdict-card { position: fixed; z-index: 30; left: 50%; top: calc(74px + env(safe-area-inset-top)); translate: -50% 0; display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 13px 24px 13px 13px; border-radius: 24px; background: var(--ink); color: var(--page); box-shadow: 0 16px 50px rgba(0, 0, 0, .4); line-height: 1.2; animation: drop 6s cubic-bezier(.2, 1.2, .3, 1) both; } @keyframes drop { 0% { transform: translateY(-160%); } 9%, 94% { transform: none; opacity: 1; } 100% { transform: translateY(-40%); opacity: 0; } }
 .verdict-card b { font-size: 21px; font-weight: 760; display: block; } .verdict-card small { color: inherit; font-size: 15px; opacity: .85; } .verdict-card .pts { display: grid; place-items: center; align-content: center; flex: none; width: 74px; height: 74px; border-radius: 17px; background: var(--page); color: var(--ink); } .pts b { font-size: 33px; font-weight: 800; line-height: 1; padding-top: .1em; } .pts small { font-size: 13px; }
 .verdict-card.p10 { background: #ffc23d; color: #2b1a00; } .p10 .pts { background: #2b1a00; color: #ffc23d; } .verdict-card.p3 .pts { background: #ffc23d; color: #2b1a00; }
 .bits { position: absolute; left: 50px; top: 50%; } .bits i { position: absolute; width: 9px; height: 9px; border-radius: 2px; background: #ffc23d; animation: burst 1s .3s cubic-bezier(.1, .8, .3, 1) both; } .bits i:nth-child(3n) { background: #ff6db0; } .bits i:nth-child(3n + 1) { background: #fff; } @keyframes burst { from { transform: rotate(var(--a)) translateX(0) scale(0); opacity: 1; } 60% { opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) rotate(200deg) scale(1); opacity: 0; } }
 
-/* ---------- the table ---------- */
 .leaders .head h2 { font-size: 25px; font-weight: 770; font-stretch: 104%; } .leaders .head { flex-wrap: wrap; }
 .standing { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 11px 18px 11px 12px; border-radius: 18px; background: #ffc23d; color: #2b1a00; line-height: 1.25; } .standing > span { flex: 1; min-width: 0; } .standing span b { display: block; font-size: 18px; } .standing small { color: inherit; font-size: 14.5px; } .leaders .standing > b { font-size: 32px; font-weight: 800; }
 .leaders .podium { margin: 20px 0 18px; gap: 6px; } .podium li { animation: enter .5s both; } .podium .p1 .avatar { box-shadow: 0 0 0 4px var(--page), 0 0 0 7px #ffc23d; margin-bottom: 5px; } .podium .p2 .avatar { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px #b9bec6; } .podium .p3 .avatar { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px #c98046; } .podium .free .avatar { box-shadow: none; }
@@ -55,7 +46,6 @@
 .leaders .table li { grid-template-columns: 30px auto minmax(0, 1fr) 78px auto; gap: 11px; padding: 10px 14px 10px 8px; } .leaders .table .p { min-width: 44px; text-align: right; line-height: 1.05; } .leaders .table .p small { display: block; font-size: 12px; } .hit { display: grid; grid-template-columns: auto 1fr; gap: 0 4px; align-items: baseline; line-height: 1.1; } .leaders .hit b { font-size: 15px; font-weight: 700; } .hit small { font-size: 12px; } .hit i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); margin-top: 4px; } .hit u { display: block; height: 100%; border-radius: 2px; background: #ffc23d; } @media (max-width: 350px) { .leaders .table li { grid-template-columns: 26px auto minmax(0, 1fr) auto; } .hit { display: none; } } .leaders .table .me { box-shadow: inset 0 0 0 2px #ffc23d; }
 .move { display: inline-flex; align-items: center; font-style: normal; font-size: 13px; font-weight: 700; margin-left: 8px; } .move::before { content: ''; border: 5px solid transparent; margin-right: 3px; } .move.up { color: var(--good); } .move.up::before { border-bottom-color: currentColor; margin-top: -5px; } .move.down { color: var(--bad); } .move.down::before { border-top-color: currentColor; margin-top: 5px; }
 
-/* ---------- chat ---------- */
 .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); } .chat-head h2 { font-size: 23px; font-weight: 770; font-stretch: 104%; } .chat-head p { color: var(--ink2); font-size: 15px; display: flex; align-items: center; gap: 7px; margin-top: 2px; } .chat-head .safe { flex: none; font-size: 14px; font-weight: 580; padding: 6px 11px 6px 8px; border-radius: 11px; background: var(--surface); } .chat-head .safe svg { color: var(--good); }
 .msg { animation: say .32s cubic-bezier(.2, 1.2, .4, 1) backwards; } @keyframes say { from { transform: translateY(14px); opacity: 0; } } .msg .tx { padding: 9px 14px; font-size: 16.5px; line-height: 1.36; } .msg.mine .tx { background: #ffc23d; color: #2b1a00; }
 .happened { align-self: center; grid-template-columns: auto minmax(0, auto); gap: 10px; margin-top: 14px; padding: 6px 18px 6px 7px; border-radius: 28px; font-size: 15px; box-shadow: none; background: var(--surface); max-width: 94%; } .happened .mark { width: 34px; height: 34px; } .happened .mark.six { width: 38px; } .happened small { font-size: 13.5px; margin: 0; font-weight: 480; }
@@ -68,21 +58,17 @@
 
 .duel em { font-style: normal; white-space: nowrap; } @media (max-width: 959px) { .duel .mate em, .duel small em { display: none; } }
 
-/* One colour for the main thing to do, all over the match. */
 [data-theme='night'] .match .primary { background: #ffc23d; color: #17130a; }
 
-/* ---------- the way to the table ---------- */
 .rank-line { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; text-align: left; font-size: 15px; } .rank-line svg:first-child { color: #ffc23d; } [data-theme='day'] .rank-line svg:first-child { color: #a86700; } .rank-line span { flex: 1; min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rank-line b { font-weight: 660; } .faces { display: flex; flex: none; } .faces .avatar { box-shadow: 0 0 0 2px var(--surface); } .faces .avatar + .avatar { margin-left: -7px; } .rank-line:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .rank-line.here { background: var(--surface); border-radius: 15px; padding: 0 14px; } .quick-call .rank-line { margin: -6px 0 6px; border-bottom: 1px solid var(--line); }
 .leaders { scroll-margin-top: 130px; }
 .overs-now { display: none; }
 @media (max-width: 959px) {
   .match:not(.tab-live) .overs-now { display: block; color: var(--board-ink2); font-size: 14px; }
-  /* Small enough to leave the page readable, and it still says what it is. */
   .ask-fab:not(.on-chat) { flex-direction: column; justify-content: center; gap: 0; width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; bottom: calc(92px + env(safe-area-inset-bottom)); right: 10px; } .ask-fab:not(.on-chat) svg { width: 24px; height: 24px; }
   .match:not(.tab-chat) .panel > main { padding-bottom: 150px; }
 }
 @container panel (min-width: 860px) { .rank-line.here { grid-column: 1 / -1; } }
-/* The narrowest phones: whole numbers in the boxes, and the leaderboard line keeps its words. */
 @media (max-width: 400px) { .rank-line .faces { display: none; } }
 @media (max-width: 350px) { .predict .buckets { gap: 6px; } .predict .bucket b { font-size: 26px; } .predict { padding: 14px 12px; } .countdown { width: 72px; height: 72px; } .predict h2 { font-size: 22px; } }

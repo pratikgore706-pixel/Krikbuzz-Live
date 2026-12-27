@@ -1,12 +1,4 @@
-/**
- * The judges' realtime test, runnable by anyone:
- *   npm run load -- http://localhost:8080 50 40
- * Connects N fans, times every ball to every fan, then drops them all and checks the replay.
- * With two addresses separated by a comma, fans are split across two servers.
- * A ball that is overdue is also asked for by an ordinary request, the way the app does it. Both times are reported: the live line alone,
- * and what the fan sees.
- * On a long run a phone line can fail by itself. A fan who loses it comes back the way the app does, and that is reported.
- */
+/** Times every ball to many fans at once, then drops them all and checks the replay: npm run load -- http://localhost:8080 50 40 */
 import { WebSocket } from 'ws';
 const [targets = 'http://localhost:8080', count = '50', secs = '40'] = process.argv.slice(2);
 const bases = targets.split(',').map((t) => t.replace(/\/$/, '')), n = Number(count);
@@ -14,7 +6,6 @@ type C = { sock: WebSocket; seqs: number[]; base: string; late?: NodeJS.Timeout 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const gaps = (s: number[]) => s.filter((x, i) => i && x !== s[i - 1]! + 1).length;
 
-/** For each ball: when it was bowled by the server's clock, when each connected fan first had it, and when the live line brought it. */
 const arrivals = new Map<number, Map<number, number>>(), onLine = new Map<number, number[]>(), sent = new Map<number, number>();
 let every = 2400, asked = 0;
 const cuts: string[] = [], began = Date.now();
@@ -79,7 +70,6 @@ console.log(`Connecting ${n} fans to ${bases.join(' and ')} (round trip ${Date.n
 const fans = await Promise.all(Array.from({ length: n }, (_, i) => watch(i)));
 await sleep(Number(secs) * 1000);
 
-// Every fan must have an unbroken run of balls, up to the last one that had time to reach everybody.
 const first = Math.max(...fans.map((f) => f.seqs[0]!)), end = Math.max(...sent.keys()) - 1;
 const missed = fans.reduce((sum, f) => { const got = new Set(f.seqs); let m = 0; for (let s = first; s <= end; s++) if (!got.has(s)) m++; return sum + m; }, 0);
 const twice = fans.reduce((sum, f) => sum + f.seqs.length - new Set(f.seqs).size, 0);

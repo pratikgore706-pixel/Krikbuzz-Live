@@ -1,16 +1,12 @@
-/* ---------- the guided tour ---------- */
 .tour { position: fixed; z-index: 40; inset: 0; pointer-events: none; }
 .hole { position: absolute; border-radius: 20px; box-shadow: 0 0 0 3px #ffc23d, 0 0 0 200vmax rgba(0, 0, 0, .58); transition: top .35s cubic-bezier(.3, .9, .3, 1), left .35s cubic-bezier(.3, .9, .3, 1), width .35s, height .35s; } .hole::after { content: ''; position: absolute; inset: -3px; border-radius: 23px; border: 3px solid #ffc23d; animation: ping 1.7s ease-out infinite; } @keyframes ping { to { inset: -15px; border-radius: 34px; opacity: 0; } }
-/* While it talks about a section, that section can be seen. */
 .hole.soft { box-shadow: 0 0 0 3px #ffc23d, 0 0 0 200vmax rgba(0, 0, 0, .38); }
 .veil { position: absolute; inset: 0; background: rgba(0, 0, 0, .58); }
 .tcard { pointer-events: auto; position: absolute; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 15px; align-items: start; background: var(--surface); color: var(--ink); border-radius: 26px; padding: 18px 18px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .5); transition: top .35s cubic-bezier(.3, .9, .3, 1), left .35s cubic-bezier(.3, .9, .3, 1); animation: tour-in .35s cubic-bezier(.2, 1.2, .4, 1); } @keyframes tour-in { from { transform: translateY(24px) scale(.96); opacity: 0; } }
 .tcard .face { grid-row: 1; line-height: 0; animation: hop 2.4s ease-in-out infinite; } @keyframes hop { 0%, 72%, 100% { transform: none; } 80% { transform: translateY(-7px) rotate(-5deg); } 90% { transform: translateY(0) rotate(2deg); } }
 .tcard .say { animation: enter .25s; } .tcard h2 { font-size: 23px; font-weight: 760; letter-spacing: -.015em; margin-top: 2px; } .tcard .say p { margin-top: 6px; font-size: 16.5px; line-height: 1.42; }
 .tcard .try { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; font-weight: 620; line-height: 1.25; background: var(--raised); } .tcard .try svg { flex: none; color: #ffc23d; } [data-theme='day'] .tcard .try svg { color: #a86700; } .tcard .try.did { background: #ffc23d; color: #2b1a00; } .tcard .try.did svg { color: inherit; }
-/* A smaller way out, for someone who never wants it to open by itself. */
 .tcard .never { grid-column: 1 / -1; justify-self: center; width: auto; min-height: 0; margin-top: -6px; padding: 8px 12px; font-size: 14.5px; }
-/* The same stitched seam as on the loading screen. */
 .dots { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 2px; } .dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); transition: background .3s; } .dots .on { background: #ffc23d; }
 .ways-on { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; } .ways-on .quiet { width: auto; padding: 11px 10px; font-size: 15.5px; } .ways-on .quiet:first-child { margin-left: -8px; } .ways-on .quiet:hover { color: var(--ink); } .ways-on .primary { width: auto; margin-left: auto; padding: 12px 22px; font-size: 16.5px; background: #ffc23d; color: #2b1a00; }
 .tcard.hello { grid-template-columns: 1fr; justify-items: center; text-align: center; padding-top: 24px; } .tcard.hello h2 { font-size: 29px; } .tcard.hello .dots, .tcard.hello .ways-on { width: 100%; }

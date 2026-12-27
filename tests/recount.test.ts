@@ -1,7 +1,4 @@
-/**
- * A second scorer. It knows nothing about our engine: it reads the balls one by one, the way a person with a pencil would,
- * and the engine, the rewind and Ask must all agree with it over many random matches.
- */
+/** A second scorer. */
 import { describe, expect, it } from 'vitest';
 import { applyDelivery, newGame, replay, scoreOf, type Innings } from '../shared/engine.ts';
 import { nextDelivery, seeded } from '../shared/sim.ts';
@@ -22,7 +19,6 @@ function play(seed: number): { meta: GameMeta; balls: Ball[] } {
 
 interface Bat { runs: number; balls: number; fours: number; sixes: number }
 interface Bowl { balls: number; runs: number; wickets: number }
-/** The pencil scorecard of one innings. */
 function pencil(balls: Ball[]) {
   const bat = new Map<string, Bat>(), bowl = new Map<string, Bowl>(), overs = new Map<number, number>();
   let runs = 0, wickets = 0, legal = 0;
@@ -37,7 +33,6 @@ function pencil(balls: Ball[]) {
     if (b.boundary === 4 && b.runsBat === 4) x.fours++;
     if (b.runsBat === 6) x.sixes++;
     if (good) { legal++; w.balls++; }
-    // Byes and leg-byes are not the bowler's fault. Wides and no-balls are.
     w.runs += b.runsBat + (good ? 0 : b.extras);
     if (b.wicket) { wickets++; if (b.wicket.kind !== 'run out') w.wickets++; }
   }
@@ -66,7 +61,6 @@ describe('a second scorer counts 1,000 random matches', () => {
       expect(r.text).toMatch(new RegExp(`by ${by} ${chased ? 'wicket' : 'run'}`));
       seen.add(chased ? 'chased' : 'defended');
     }
-    // The random matches really did end in every way a match can.
     expect([...seen].sort()).toEqual(['chased', 'defended', 'tie']);
   });
 
@@ -81,7 +75,6 @@ describe('a second scorer counts 1,000 random matches', () => {
         if (b.wicket) { expect([b.striker, b.nonStriker]).toContain(b.wicket.player); out.add(b.wicket.player); }
         const next = mine[i + 1];
         if (next && next.over !== b.over) expect(next.bowler).not.toBe(b.bowler);
-        // A no-ball earns a free hit, a wide keeps it, any legal ball uses it up.
         if (next) expect(next.freeHit).toBe(b.extraType === 'noball' || (b.freeHit && b.extraType === 'wide'));
       });
       expect(legal).toBeLessThanOrEqual(120);
@@ -104,7 +97,6 @@ describe('Ask gives the second scorer’s numbers, at 1,500 random moments', () 
       const seen = balls.slice(0, 1 + Math.floor(rnd() * balls.length)), g = replay(meta, seen), i = understand(question, g);
       expect(i, question).not.toBeNull();
       const a = compute(i!, g, seen)!, known = new Set(seen.map((b) => b.seq));
-      // Whatever the answer is, its proof is made only of balls that had been bowled by then.
       for (const f of a.facts) for (const s of f.seqs) expect(known.has(s), question).toBe(true);
       check(a.text, { meta, seen, both: g.innings.map((x) => pencil(seen.filter((b) => b.innings === x.no))) });
     }
@@ -125,7 +117,6 @@ describe('Ask gives the second scorer’s numbers, at 1,500 random moments', () 
   }));
   it('sixes', () => answers('How many sixes in the match?', (t, { seen }) => { const n = seen.filter((b) => b.runsBat === 6).length; expect(t).toMatch(n ? new RegExp(`(^|\\D)${n} six`) : /no six|0 six|not/i); }));
   it('runs off the last 5 overs', () => answers('How many runs in the last 5 overs?', (t, { seen }) => {
-    // Five overs are 30 legal balls. Walk backwards until 30 are found, taking the extras in between.
     const mine = seen.filter((b) => b.innings === seen.at(-1)!.innings);
     let n = 0, legal = 0;
     for (const b of mine.toReversed()) { if (legal === 30) break; n += b.runs; if (b.extraType !== 'wide' && b.extraType !== 'noball') legal++; }

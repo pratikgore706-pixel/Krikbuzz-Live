@@ -2,16 +2,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { oversPhrase, type Innings } from '@shared/engine';
-import { impact, insights, turningPoints, type Insight } from '@shared/insights';
+import { impact, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
-import { askNow, isWide, openSheet, remember, set, useShown, useStore } from './store';
+import { askNow, openSheet, remember, set, useShown, useStore } from './store';
 import { useInsights } from './TopInsight';
 import { BallMark, Icon, Photo, ballWords, teamVar } from './bits';
 import { Facts } from './LiveTab';
 import { RunsChart } from './Scorecard';
 
-
-/** The switch between plain words and cricket words. It is remembered on this device. */
 function Plain() {
   const simple = useStore((s) => s.simple);
   const pick = (v: boolean) => { set({ simple: v }); remember('simple', v ? 'yes' : 'no'); };
@@ -44,7 +42,6 @@ export default function InsightsTab() {
   );
 }
 
-// ---------- who changed the match ----------
 function Changers({ balls }: { balls: Ball[] }) {
   const list = useMemo(() => impact(balls).filter((p) => p.points > 0).slice(0, 5), [balls]);
   if (!list.length) return null;
@@ -64,7 +61,6 @@ function Changers({ balls }: { balls: Ball[] }) {
   );
 }
 
-// ---------- charts ----------
 const VIEWS = { win: 'Win chance', runs: 'Runs', overs: 'Overs', balls: 'Every ball' } as const;
 type ViewId = keyof typeof VIEWS;
 
@@ -82,10 +78,8 @@ function Charts() {
 }
 
 const W = 360, H = 176, L = 30, R = 8, T = 10, B = 22;
-/** Turns a pointer position into chart units. */
 const at = (x: number, el: SVGSVGElement) => { const r = el.getBoundingClientRect(); return ((x - r.left) / r.width) * W; };
 
-/** One line. Above the middle one side is ahead, below it the other. */
 function WinChart() {
   const { balls, game } = useShown();
   const [pick, setPick] = useState<number | null>(null);
@@ -120,7 +114,6 @@ function WinChart() {
   );
 }
 
-/** Which innings the chart is about. */
 function Sides({ pick, onPick }: { pick: Innings; onPick: (n: number) => void }) {
   const { game } = useShown(), list = game!.innings.filter((i) => i.overs.length);
   return list.length < 2 ? <p className="hint">{TEAMS[pick.batting].name}</p> : (
@@ -151,7 +144,6 @@ function OverBars() {
   );
 }
 
-/** Every ball of an innings on one page. Rows are overs. */
 function BallMap(): ReactNode {
   const { balls } = useShown(), [inn, setNo] = useSide();
   const by = useMemo(() => { const m = new Map<number, Ball[]>(); for (const b of balls) if (b.innings === inn.no) m.set(b.over, [...(m.get(b.over) ?? []), b]); return m; }, [balls, inn.no]);

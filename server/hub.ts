@@ -1,9 +1,4 @@
-/**
- * The WebSocket hub. Rules it guarantees to every client:
- *  1. balls arrive in seq order, with no gap and no repeat;
- *  2. missed balls (after `since`) come before any live ball;
- *  3. one slow phone never holds up the others.
- */
+/** The WebSocket hub. */
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -14,9 +9,7 @@ import type { Db } from './db.ts';
 
 interface Client { ws: WebSocket; last: number; syncing: boolean; held: string[]; heldBalls: Ball[]; alive: boolean; lang: Lang; cheered: number; said: number }
 const MAX_BUFFER = 4_000_000;
-/** With a bigger crowd than this, three packets for each ball would cost more than the late one. */
 const NUDGE_UP_TO = 2000;
-/** Between two heartbeats, 25 seconds apart. */
 const SAID_MAX = 500;
 
 export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, Match>, serverId: string, ballMs: number, log: (m: string) => void) {
@@ -29,7 +22,6 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
 
   const send = (c: Client, text: string) => {
     if (c.ws.readyState !== 1) return;
-    // Too far behind: hang up. The app reconnects with its last seq and is replayed what it missed.
     if (c.ws.bufferedAmount > MAX_BUFFER) return c.ws.terminate();
     c.ws.send(text);
   };
@@ -39,12 +31,6 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     send(c, text ?? JSON.stringify(b));
   };
 
-  /**
-   * If the last packet of a ball is lost on the way, nothing follows it, so the sender notices late: 0.7 to 1.2 seconds on the
-   * live link, for 1 delivery in 4,500. Tiny pings right behind the ball make the loss show at once, and it is sent again.
-   * Sometimes the first pings are lost with the ball, or the second copy is lost too, so two more follow a little later.
-   * Browsers answer pings by themselves, and no page or program ever sees them.
-   */
   function nudge(room: Set<Client>) {
     if (room.size > NUDGE_UP_TO) return;
     for (const ms of [40, 120, 300, 600]) setTimeout(() => { for (const c of room) if (c.ws.readyState === 1) c.ws.ping(); }, ms).unref();
@@ -64,7 +50,6 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     }
   }
 
-  /** Redis pub/sub can drop messages. If a seq is skipped, refill from the database before going on. */
   function heal(m: Match) {
     if (reloading.has(m.id)) return;
     const from = m.lastSeq;
@@ -111,18 +96,15 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     const since = raw != null && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
     const lang = LANGS.find((l) => l === url.searchParams.get('lang')) ?? 'en';
     const c: Client = { ws, last: since ?? m.lastSeq, syncing: true, held: [], heldBalls: [], alive: true, lang, cheered: 0, said: 0 };
-    // A seq from the future (say, a wiped test database) would silence the feed for this fan, so start them at now.
     if (c.last > m.lastSeq) c.last = m.lastSeq;
     let room = rooms.get(m.id);
     if (!room) rooms.set(m.id, (room = new Set()));
     room.add(c);
     ws.on('pong', () => { c.alive = true; });
     ws.on('message', (d) => {
-      // The app says something every few seconds. A line that never stops talking is hung up on.
       if (++c.said > SAID_MAX) return ws.close(1008, 'too many messages');
       const said = String(d);
       if (said === '{"type":"ping"}') send(c, '{"type":"pong"}');
-      // One cheer a second each. They are counted here and sent on together, so a loud crowd is still one small message.
       else if (said === '{"type":"cheer"}' && Date.now() - c.cheered > 900) { c.cheered = Date.now(); cheers.set(m.id, (cheers.get(m.id) ?? 0) + 1); }
     });
     ws.on('close', () => room!.delete(c));
@@ -179,7 +161,6 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
 
   return {
     viewers,
-    /** Languages fans are watching in, so AI lines are only written in languages someone reads. */
     langs(id: string): Lang[] {
       const s = new Set<Lang>(['en']);
       rooms.get(id)?.forEach((c) => s.add(c.lang));
@@ -196,4 +177,3 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     },
   };
 }
-export type Hub = ReturnType<typeof makeHub>;

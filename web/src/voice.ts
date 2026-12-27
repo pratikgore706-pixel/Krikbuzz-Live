@@ -16,7 +16,6 @@ export const hasVoice = (lang: Lang) => canSpeak && (speechSynthesis.getVoices()
 
 export function speak(text: string, lang: Lang, excited = false) {
   if (!canSpeak) return;
-  // Never fall behind the match: the newest ball always wins.
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text), v = voiceFor(lang);
   if (v) u.voice = v;

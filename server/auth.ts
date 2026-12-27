@@ -28,11 +28,9 @@ export async function checkPassword(pw: string, stored: string) {
 
 export async function makeAuth(db: Db, secretFromEnv: string) {
   const secret = new TextEncoder().encode(secretFromEnv || (await setting(db, 'jwt_secret', () => randomBytes(48).toString('base64'))));
-  // Checked when an email is unknown, so a wrong email takes as long as a wrong password.
   const decoy = await hashPassword(randomUUID());
   const token = (u: User) => new SignJWT({ role: u.role }).setProtectedHeader({ alg: 'HS256' }).setSubject(u.id).setIssuedAt().setExpirationTime('30d').sign(secret);
 
-  /** Reads the user from the database each time, so a role change or deletion applies at once. */
   async function fromRequest(req: FastifyRequest): Promise<User | null> {
     const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '');
     if (!m) return null;
@@ -60,7 +58,6 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
       if (!rows.length) throw new HttpError(409, 'email_taken', 'This email already has an account. Log in instead.');
       return { token: await token(user), user };
     },
-    /** A guest who wants to stay: the same account, with its points and messages, now has an email and a password. */
     async keep(user: User, email: string, password: string, name: string) {
       if (!isGuest(user)) throw new HttpError(409, 'not_a_guest', 'This account already has an email.');
       try {
@@ -73,7 +70,6 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
     },
     async rename(user: User, name: string) {
       await db.query('UPDATE users SET name = $2 WHERE id = $1', [user.id, name]);
-      // Old messages carry the name they were sent under, so they follow the change too.
       await db.query('UPDATE chat SET name = $2 WHERE user_id = $1', [user.id, name]);
       return { ...user, name };
     },
@@ -92,4 +88,3 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
     },
   };
 }
-export type Auth = Awaited<ReturnType<typeof makeAuth>>;

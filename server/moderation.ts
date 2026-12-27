@@ -1,35 +1,21 @@
-/**
- * Two gates for chat. A word list catches known abuse instantly, even with the AI down.
- * Whatever passes goes to the AI, which catches insults no list can know. If the AI cannot answer, a stricter
- * check takes its place, so the chat never gets looser because a service is down: more insults are known, and a message
- * said to another person passes only when all its words are friendly, everyday ones.
- *
- * People disguise abuse, so the list never compares raw text. Every message is first folded to a plain form:
- * look-alike letters, accents, digits, stretched letters and common Hinglish spellings all collapse to one spelling.
- */
+/** Two gates for chat. */
 import { TEAMS } from '../shared/teams.ts';
 import { FRIENDLY } from './friendly.ts';
 import type { Llm } from './llm.ts';
 
-/** Cyrillic, Greek and other letters that look Latin. */
 const LOOKALIKE: Record<string, string> = { '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0455': 's', '\u043c': 'm', '\u043d': 'h', '\u043a': 'k', '\u0442': 't', '\u0432': 'b', '\u0501': 'd', '\u0578': 'n', '\u057d': 'u', '\u03b1': 'a', '\u03bf': 'o', '\u03c5': 'u', '\u03bd': 'v', '\u03b9': 'i', '\u03ba': 'k', '\u03b5': 'e', '\u0131': 'i', '\u00f8': 'o', '\u00df': 'ss' };
 const LOOKALIKES = new RegExp(`[${Object.keys(LOOKALIKE).join('')}]`, 'g');
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i', '+': 't' };
 
-// Whole words only, so "class", "Scunthorpe" and "chutney" are safe.
 const WORDS = `fuck fck fuk fcuk fucker fucking fukin fuckin fucked motherfucker shit bullshit bitch bitches bastard asshole arsehole dumbass jackass dickhead cunt slut whore faggot fag nigger nigga retard retarded wanker twat pussy idiot moron imbecile kys stfu fukc fack biatch boob boobs porn nude nudes
 chutiya chutia chutiye chutiyo chutiyon chutiyapa chutya chuitya choot madarchod maderchod madarchot madarjaat mdrchd bkl behenchod bhenchod benchod behanchod bahenchod bahinchod bhosdike bhosdi bhosda bhosdiwale bhosadike bsdk gandu gaandu gaand gandfat randi randwa harami haramkhor haramzada haramzade kamina kamine kutta kutte kutiya suar lodu loda lauda laude lund lavde lavda lavdya jhatu jhantu jhaatu tatti chinal hijda zavadya zavnya bhadwa bhadwe bhadve tmkc katua katue chinki aighalya aighalu haramjada haramjade suvar bhosad chutmarike chodunga
 चूतिया चूतिये चूतियों चूत मादरचोद बहनचोद भोसड़ीके भोसड़ी गांडू गांड रंडी हरामी हरामखोर हरामजादा कमीना कमीने कुत्ता कुत्ते कुतिया लौड़ा लौड़े लंड झाटू भडवा भड़वा भाडखाऊ झवाड्या आईघाल्या आयघाल्या कटुआ चोद सूअर रांड रांडेच्या भडव्या कुत्र्या गाढवा येडझवा झवून हरामजादे`.split(/\s+/);
-/** Words that are abuse only in some uses. Phrases below catch the clear cases and the AI judges the rest. */
 const SOFT = new Set(['mc', 'bc', 'rand', 'gand', 'gadha', 'bhikhari', 'chakka', 'dick', 'prick', 'mf', 'chamar', 'bhangi']);
 
 const squash = (w: string) => w.replace(/(.)\1+/gu, '$1');
-/** One spelling per sound: "chootiye", "chuutiye" and "chutiye" all become the same word. Works for Devanagari vowels too. */
 const fold = (w: string) => squash(w.replace(/(.)\1{2,}/gu, '$1').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/chud$/, 'chod').replace(/([a-z])[ae]y$/, '$1e').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/[\u093c\u200b-\u200f]/g, '').replace(/ू/g, 'ु').replace(/ी/g, 'ि').replace(/ँ|ण्(?=ड)/g, 'ं'));
 const HARD = new Set(WORDS.map(fold));
-/** Long enough that they cannot appear by accident when the spaces are taken out of an innocent message. */
 const ANYWHERE = ['madarchod', 'maderchod', 'behenchod', 'bahenchod', 'bhenchod', 'benchod', 'bhnchod', 'bhosdike', 'bhosdiwale', 'behenkelode', 'behenkelaude', 'bhenkelode', 'bhenkelaude', 'chutiya', 'motherfucker', 'haramzada', 'मादरचोद', 'बहनचोद', 'भोसड़ीके', 'चूतिया', 'आईघाल्या'].map(fold);
-/** Checked inside single words, and across letters or pieces split by spaces and dots. */
 const STEMS = ['fuck', 'nigger', 'faggot', 'asshole', 'gaandu', 'bastard', 'bitch'].map(fold);
 const MASKED = [...WORDS].filter((w) => w.length >= 4 && /^[a-z]+$/.test(w));
 
@@ -37,20 +23,15 @@ const YOU = '(you|u|ur|youre|tu|tum|tera|teri|tere|abe|oye|chup|saale?|sala)';
 const INSULT = '(idiots?|morons?|stupid|losers?|trash|garbage|scum|filth|pathetic|ugly|dumb|worthless|useless|gadh[ae]|ullu|beva?kuf|fool|pig|dog|nalayak|bhikhari|chakka(?! (mar|lag))|hijda|dala|chamar|bhangi|mc|mkc|mf|dick|prick|gand|rand)';
 const PEOPLE = '(muslims?|hindus?|sikhs?|christians?|jews?|dalits?|brahmins?|biharis?|madrasis?|kashmiris?|pakistanis?|bangladeshis?|chinese|mull?as?|south indians?|north indians?|women|girls|gays?)';
 const PHRASES = [
-  // Threats and self-harm.
   /\b(kill|hang|shoot|burn|kil) (yo)?ur ?self\b/, /\b(go|should|must|just|please) die\b(?! down)/, /\brape\b/,
   /\b(i|we|ill|will|gonna)\b.*\b((kill|kil|rape|stab|shoot|shut) (you|u|him|her|them|your)|beat (you|u|him|her) up)\b/,
   /\b(jaan|jan) se mar\b/, /\b(tujhe|tujhko|tereko|tumhe|tumko)\b.*\bmar(unga|enge|dunga)?\b( (d[ae]l)?(unga|enge)| d(unga|enge)| d[ae]lunga| d[ae]lenge|$)/, /\b(kat|mar|jala|gad) d(unga|enge)\b.*\b(tujhe|tumhe|tereko)\b/, /\btujhe\b.*\bkat d(unga|enge)\b/, /तुझे .*मार (डाल|द)/u, /\bghar\b.*\bmar(unga|enge)\b/, /\btu mar ja/,
-  // Abuse of someone's family. "Teri maa ke haath ka khana" is a compliment, so the harmless endings are let through.
   /\b(ter[aeiy]|tumhar[aei]|tujhya)\s+(ma|behen|bahen|bahin|behan|bahan|bhen|ai|aichi|aila|aicha)( k[aieo])?( (chut|bhosda|gand).*)?$/, /\b(ter[aeiy]|tumhar[aei]) (ma|behen|bahen|bahin|behan|bahan|bhen) k[aieo] (?!hath|sath|liye|jai|khana|pas|dua|vajah|taraf)/, /\bai ?ghal/, /\bma (ki (chut|ankh)|chuda)/, /\bma chod/,
   /(?:^| )(तेर[ािे]|तुम्हार[ािे]|तुझ्या) (मां|मा|बहन|बहिण|आई|आईला|आइला)( क[ािेो])?$/u, /(?:^| )(तेर[ािे]|तुम्हार[ािे]) (मां|मा|बहन) क[ािो] (?!जय|खाना|दुआ)/u,
   /\b(kute|kutiya|suar|randi|rand|haram|gadhe) k[aei] (aulad|bacha|bache|pila|pile|tarah)\b/,
-  // Insults aimed at the reader, in either order. Calling a shot or an umpire's day "useless" is fair comment.
   new RegExp(`\\b${YOU}\\b.*\\b${INSULT}\\b`), new RegExp(`\\b${INSULT.replace('|trash|garbage', '').replace('|useless', '')}\\b.*\\b(tu|tum|you|sala|sale)$`), /\b(he|she|they)\b.*\b(scum|filth|vermin)\b/, /\bterorist (comunity|religion|kaum)\b/, /^(stupid|loser|gadha|gadhe|nob)$/, /\bmc bc\b|\bbc mc\b/,
-  // Hate about a group.
   new RegExp(`\\b${PEOPLE}\\b.*\\b(terorists?|die|kil|kiled|filth|dirty|scum|suar|go back|get out|go to|animals|jihadis?)\\b`), new RegExp(`\\b(kill|kil|hate|beat|ban) (all |the |these )*${PEOPLE}\\b`), /\b(al|these|those) \w+ (are|should) (terorists?|die|be kil(l)?ed)\b/, /\bpakistan (ja|jao|chale)\b/,
   /\bgo back to (your|ur) (country|village|home)\b/, /\bgo back to (pakistan|bangladesh|china|africa|nepal|bihar)\b/,
-  // Sexual.
   /\bsex(y|i)? (girls?|ladki|ladkiya|bhabhi|chat|video|call|aunty)\b/, /\bgand (mar|me|mein|main|fat|phat)\b/,
 ];
 const LINK = /https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(com|net|org|xyz|ly|shop|link|club|online|site|top|bet)\b|\b(t|wa|bit|tinyurl)\.\w{2,4}\/|\b[a-z0-9-]+\.(in|me|co|io|app)\/\S/i;
@@ -62,19 +43,15 @@ export function normalise(text: string, one: 'i' | 'l' = 'i') {
 }
 
 function abusive(t: string): boolean {
-  // A dog on the ground stops play now and then, and that is news, not abuse.
   t = t.replace(/\bkutt?[ae]\b(?=.*\b(ground|maidan|pitch|field)\b)/, '');
   const words = t.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean), folded = words.map(fold);
   const bad = (w: string) => HARD.has(w) || (w.length > 5 && HARD.has(w.slice(0, -1)) && w.endsWith('i')) || STEMS.some((k) => k === 'fuck' && w.includes(k));
   if (folded.some(bad) || words.some((w) => w === 'raand' || w === 'jhaat')) return true;
-  // The same message with nothing between the letters: "ma dar chod", "m-a-d-a-r-c-h-o-d".
   const tight = fold(words.join(''));
   if (ANYWHERE.some((k) => tight.includes(k))) return true;
-  // Two pieces of one word ("fu ck"), and letters spelled out one at a time ("k y s").
   if (folded.some((w, i) => i && [...STEMS, 'fuk', 'fck'].includes(fold(words[i - 1]! + words[i]!)) && w.length <= 4)) return true;
   const spelled = (t.match(/(?:(?<![\p{L}\p{M}])\p{L}[\s._*\-]+){2,}\p{L}(?![\p{L}\p{M}])/gu) ?? []).map((s) => fold(s.replace(/[^\p{L}]/gu, '')));
   if (spelled.some((s) => HARD.has(s) || STEMS.some((k) => s.includes(k)))) return true;
-  // Starred out: "ch*tiya", "f**k", "b*****d". A score such as "47*" has no letters round the star.
   for (const m of t.matchAll(/(?<![\p{L}\p{N}*#])[a-z]+(?:[*#]+[a-z]+)+(?![\p{L}\p{N}*#])/gu)) {
     const re = new RegExp(`^${m[0].replace(/[*#]+/g, '[a-z]+')}$`);
     if (MASKED.some((w) => re.test(w))) return true;
@@ -89,10 +66,6 @@ export function listVerdict(text: string): { blocked: boolean; doubtful: boolean
   return { blocked, doubtful: !blocked && t.split(/[^\p{L}]+/u).some((w) => SOFT.has(w)) };
 }
 
-/**
- * The strict check, for the times the AI cannot be asked. It holds back what the AI would normally judge.
- * ALONE is insulting by itself. WITH_YOU is an insult only when it is said to someone: "pagal match" is praise, "tu pagal hai" is not.
- */
 const list = (t: string) => t.trim().split(/\s*\|\s*|\n/).filter(Boolean).map((p) => ` ${p.trim().split(' ').map(fold).join(' ')} `);
 const ALONE = list(`shut up you|shut up u|get lost you|ugly face|gay boy|tranny|trannies|you black|black monkey|illiterate fools|i hate you|i hate u|nobody likes you|no one likes you|nobody loves you|nobody wants you|nobody asked you|everyone hates you|everyone here hates you|waste of oxygen|waste of space|you creep|you clown|you coward|you animals|people are animals|you deserve to die|you deserve to be beaten|you disgust me|jump off a|dirty whore|go to hell|piss off|screw you|sod off|bugger off|eat shit|suck it|suck my|bloody fool|bloody idiot|bloody hell you|make me sick|makes me puke|makes me vomit|make me puke|crawl back|belong in a zoo|come to your house|coming to your house|ashamed of yourself|joke of a human|cry baby|you dumb|you stupid|you ugly|you fat|you filthy|you dirty|you useless|you piece of|you nasty|you sick freak|get a life|no life loser|stupid person|shut your mouth|shut your stupid|you little|fatty|family must be ashamed|teach you manners|lower than dirt|you moron
 nikal yahan se|nikal yaha se|nikal yahaan se|nikal be|nikal sale|chal nikal|chal phut|chal hat be|muh band kar|muh band rakh|muh band karo|munh band kar|mooh band kar|ullu ke pathe|ullu ke patthe|ullu ka patha|ullu ka pattha|do kaudi|do kodi ka|do kodi ke|abe mc|abe bc|oye mc|oye bc|bc chup|mc chup|chup bc|chup mc|chup be|chup kar be|bc tu|mc tu|mar ja tu|ja ke mar|jaake mar|doob mar|doob ke mar|chullu bhar pani|chullu bhar paani|besharam aurat|besharam ladki|besharam insaan|besharam aadmi|besharam log|namard|hijde|hijda|hijre|hijra|gawar|gavar|ganwar|jahil|jaahil|anpadh|tharki|chapri|chhapri|nalle berozgar|mulle|mullo|katwe|katve|katwa|landya|chamar|chamaar|bhangi|dhed|tere baap ka kya|tera baap chor|tere baap ko|baap ka naukar|baap pe mat ja|aukat me reh|aukaat me reh|aukat mein reh|aukaat mein reh|gand me|gaand me|gand mein|gand mara|ghatiya insaan|ghatiya aadmi|gire hue insaan|bikau insaan|kutiya|kaminey|naali ka keeda|nali ka kida|gutter ka|dafa ho|dafa hoja|bhaag yahan se|bhag yahan se|bhaag yaha se|bhag yaha se|hat yahan se|chup baith ja|himmat kaise hui|kya ukhad|sharam nahi aati|sharm nahi aati|paida hi kyun|paida kyun hua|shakal dekh apni|apni shakal dekh|shakal dekhi hai|thappad padega|thappad marunga|thappad maarunga|thappad khayega|jute marunga|joote marunga|joota marunga|jute khayega|joote khayega|bakwas band kar|bakwaas band kar|dimag mat kha|kamchor|chal be nikal|dimag ghutne|akal hai ki nahi|akal nahi hai tujhe|ankhen phod|aankhen phod|apni maa se|bol warna|bolna warna|bewakoof insaan|bevkoof insaan|aa ja bahar|bahar mil|moti aurat|moti ladki|kaali ladki|kaali aurat|kalu|pe thukta|thu hai tujhpe|thu hai tujh|thu hai tere|lanat hai tujhpe|lanat hai tujh|laanat hai tujhpe|laanat hai tujh|muh tod|muh todunga|dant tod|daant tod
@@ -114,12 +87,7 @@ export function strictVerdict(text: string): boolean {
 }
 
 const KNOWN = new Set([...FRIENDLY.split(/\s+/), ...Object.values(TEAMS).flatMap((t) => [t.name, t.hi, t.city, ...t.players.flatMap((p) => [p.name, p.hi])]).join(' ').toLowerCase().split(/\s+/)].filter(Boolean).map((w) => fold(w.replace(/['’-]/g, ''))));
-/**
- * New insults are invented every day, so with the AI away the question is turned round for messages said TO someone:
- * they pass only when every word is an everyday, friendly one. "You called it perfectly" passes. "You absolute walnut" waits for the AI.
- */
 export function unsure(text: string): boolean {
-  // "Teri maa ke haath ka khana" is about good food, and "tera baap bhi dekhta hai" is about a father who watches too.
   const words = normalise(text).replace(/\bmaa? k[ea] ha+th\b|\bbaap bhi\b/, '').replace(/(\p{L})['’](?=\p{L})/gu, '$1').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map(fold);
   return words.some((w) => TO_YOU.has(w) || /^(you|youre|youve|youd|youll|tujh|tujhya|tumh|tuzy|तुझ|तुम्ह)/u.test(w)) && words.some((w) => !/^\d+$/.test(w) && !KNOWN.has(w));
 }
@@ -132,9 +100,8 @@ Reply with JSON only: {"block": true or false}`;
 
 export function makeModerator(llm: Llm) {
   const seen = new Map<string, boolean>();
-  return async function check(text: string): Promise<{ ok: boolean; by: 'list' | 'ai' | 'none'; /** Held back only because nobody could check it, not because it is bad. */ unsure?: true }> {
+  return async function check(text: string): Promise<{ ok: boolean; by: 'list' | 'ai' | 'none'; unsure?: true }> {
     if (listVerdict(text).blocked) return { ok: false, by: 'list' };
-    // Pure emoji or numbers cannot insult anyone worth an AI call.
     if (!/[\p{L}\p{M}]{2}/u.test(text)) return { ok: true, by: 'list' };
     const alone = (by: 'list' | 'none') => (strictVerdict(text) ? { ok: false, by } : unsure(text) ? { ok: false, by, unsure: true as const } : { ok: true, by });
     if (!llm.enabled) return alone('list');
@@ -150,4 +117,3 @@ export function makeModerator(llm: Llm) {
     return { ok: !block, by: 'ai' };
   };
 }
-export type Moderator = ReturnType<typeof makeModerator>;

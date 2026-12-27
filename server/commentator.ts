@@ -1,8 +1,4 @@
-/**
- * AI commentary, off to the side of the live feed. The ball has already gone out with an
- * instant line. This worker writes a better one and sends it as an upgrade. If the AI is slow,
- * down, out of quota or caught inventing something, the instant line simply stays.
- */
+/** AI commentary, off to the side of the live feed. */
 import { zoneOf, ZONES } from '../shared/commentary.ts';
 import { playerInfo } from '../shared/teams.ts';
 import type { Ball, Commentary, Lang } from '../shared/types.ts';
@@ -11,14 +7,10 @@ import { isGrounded, matchesBall } from './grounding.ts';
 
 const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish (Hindi in Latin letters, the way friends text)', hi: 'Hindi in Devanagari', mr: 'Marathi in Devanagari' };
 const MAX_BATCH = 12;
-/** Calls that may be on their way at once, so one slow answer does not hold up the balls after it. */
 const MAX_FLIGHTS = 2;
 const MAX_TRIES = 4;
-/** A rest shorter than this is worth waiting for. A longer one means the day's calls are gone, and the slow models take over. */
 const WORTH_WAITING_MS = 40_000;
-/** Balls bowled to an empty ground, kept so the first fan to arrive finds real commentary on the recent ones too. */
 const CATCH_UP = 8;
-/** The first fan to arrive gets quick lines. After this long, balls are gathered four times longer, so a long watch does not use up the day's free calls. */
 const QUICK_MS = 120_000;
 const SLOWER = 4;
 
@@ -55,7 +47,6 @@ export function makeCommentator(llm: Llm, o: {
   const flying = new Set<Promise<void>>();
   let busy = false, crowd = 0, arrived = 0, late = 0;
 
-  /** Returns the balls that still have no line, because no answer came or because the line was not true to the ball. */
   async function write(batch: Item[], job: Job): Promise<Item[]> {
     if (!batch.length || !llm.ready(job)) return batch;
     const langs = o.langs(batch[0]!.ball.matchId);
@@ -65,7 +56,6 @@ export function makeCommentator(llm: Llm, o: {
     if (!Array.isArray(r?.lines)) { stats.unanswered++; return batch; }
     const left: Item[] = [];
     for (const [i, item] of batch.entries()) {
-      // Balls are numbered 1, 2, 3 for the AI. The long number a ball has in the match is easily copied wrong.
       const { ball, facts } = item, line = r.lines.find((x) => Number(x?.n) === i + 1);
       const good = (t: unknown): t is string => typeof t === 'string' && t.length > 4 && t.length < 220 && matchesBall(t, ball) && isGrounded(t, JSON.stringify(facts)).ok;
       if (!line || !good(line.en)) {
@@ -83,7 +73,6 @@ export function makeCommentator(llm: Llm, o: {
     return left;
   }
 
-  /** The quick model first, then a little help from the fans' second model, then another try along with the next balls, and the slow models last. */
   async function handle(batch: Item[]) {
     let left = await write(batch, 'quick');
     if (left.length > 1) left = await write(left, 'borrow');
@@ -93,7 +82,6 @@ export function makeCommentator(llm: Llm, o: {
     lastly(left.filter((x) => !more || x.tries! >= MAX_TRIES));
   }
 
-  /** Not waited for: a slow model must not take the place of a quick call. */
   function lastly(batch: Item[]) {
     if (!batch.length || late >= 2) return;
     late++;
@@ -108,10 +96,9 @@ export function makeCommentator(llm: Llm, o: {
         if (o.batchMs) await new Promise((r) => setTimeout(r, Date.now() - arrived < QUICK_MS && llm.wakesIn() < WORTH_WAITING_MS ? o.batchMs : o.batchMs * SLOWER));
         const rest = llm.wakesIn();
         if (rest && rest < WORTH_WAITING_MS) await new Promise((r) => setTimeout(r, rest));
-        // While calls are in flight new balls pile up, so a slow or limited AI gets bigger batches, not a longer queue.
         if (flying.size >= MAX_FLIGHTS) await Promise.race(flying);
         const batch = queue.splice(Math.max(0, queue.length - MAX_BATCH));
-        lastly(queue.splice(0)); // more than one call can hold: the oldest go to a slow model
+        lastly(queue.splice(0));
         const f: Promise<void> = handle(batch).catch((e) => o.log(`commentary worker: ${(e as Error).message}`)).finally(() => { flying.delete(f); if (queue.length) void work(); });
         flying.add(f);
       }
@@ -119,7 +106,6 @@ export function makeCommentator(llm: Llm, o: {
   }
   return {
     stats,
-    /** Returns at once. Nothing on the live path waits for this. */
     push(ball: Ball, batter?: { runs: number; balls: number }) {
       const now = o.viewers(ball.matchId);
       if (now && !crowd) arrived = Date.now();

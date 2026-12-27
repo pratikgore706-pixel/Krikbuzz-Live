@@ -36,7 +36,6 @@ export function Stage() {
         g.still = calm.matches;
         (window as any).__ground = g;
         off.push(onBall((b) => { if (get().at == null) g.playBall(b, isLeftHanded(b.striker)); }), onReplay((list) => g.playMany(list, (b) => isLeftHanded(b.striker))));
-        // Do not draw what nobody can see.
         const io = new IntersectionObserver(([e]) => g.setVisible(e!.isIntersecting && !document.hidden));
         io.observe(canvas.current);
         const vis = () => g.setVisible(!document.hidden);
@@ -64,7 +63,6 @@ export function Stage() {
   }, [!!inn, theme, mode]);
   const shown = shots ? balls.filter((b) => (shots.seqs ? shots.seqs.includes(b.seq) : b.innings === (balls.at(-1)?.innings ?? 1))) : [];
   useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live', big ? cam : 'tv'); }, [shots, shots && shown.length, mode, big, cam]);
-  // The newest shot joins the others once it has been played out, so the line never gives the ball away.
   const over = inn?.overs.at(-1), lineKey = `${game?.meta.game}.${inn?.no}.${over?.over}.${over?.seqs.length}.${at}`;
   useEffect(() => {
     const list = over ? balls.filter((b) => over.seqs.includes(b.seq)) : [];
@@ -77,7 +75,7 @@ export function Stage() {
   useEffect(() => onBall((b) => {
     if (get().at != null || (!b.wicket && !(b.boundary && b.runsBat >= 4))) return;
     const n = b.seq;
-    setTimeout(() => setMoment({ ball: b, n }), b.wicket ? 700 : 1150); // the shot is seen first, then named
+    setTimeout(() => setMoment({ ball: b, n }), b.wicket ? 700 : 1150);
     setTimeout(() => setMoment((m) => (m?.n === n ? null : m)), 2950);
   }), []);
 
@@ -121,7 +119,6 @@ export function Stage() {
   );
 }
 
-/** One tap gets the stands on their feet, on the screen of everyone who is watching. */
 function Cheer({ hear }: { hear: (n: number) => void }) {
   const [hands, setHands] = useState<{ id: number; x: number; n: number }[]>([]), [rest, setRest] = useState(false);
   const tell = useRef(hear);
@@ -141,7 +138,6 @@ function Cheer({ hear }: { hear: (n: number) => void }) {
   );
 }
 
-/** Who did it, beside the big word. */
 function MomentDetail({ b }: { b: Ball }) {
   const { game } = useStore(), who = b.wicket?.player ?? b.striker, line = game?.innings[b.innings - 1]?.batters.find((x) => x.name === who);
   return <p><Photo name={who} team={b.battingTeam} size={56} /><b>{surname(who)}</b><small>{b.wicket ? (line ? `out for ${line.runs} off ${line.balls}` : 'is out') : `${b.runsBat === 6 && b.shot ? `${b.shot.distance} metres. ` : ''}${line ? `Now on ${line.runs}` : ''}`}</small></p>;
@@ -162,11 +158,9 @@ function Tunnel({ since }: { since: number }) {
   );
 }
 
-/** The batter and the bowler, large, either side of the score. Tap one to see how their match has gone. */
 function Duel() {
   const { game } = useShown();
   if (!game) return null;
-  // At the break nobody has walked out yet, so the last pair stays.
   const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
   const on = inn.batters.find((b) => b.name === inn.striker), arm = inn.bowlers.find((b) => b.name === inn.overs.at(-1)?.bowler);
   const see = (name: string) => openSheet({ kind: 'player', name });
@@ -184,11 +178,9 @@ function Duel() {
   );
 }
 
-/** The two batters and the last two bowlers, the way a scorecard lists them. Press a name to see how their match has gone. */
 function Players() {
   const { game } = useShown();
   if (!game) return null;
-  // At the break nobody has walked out yet, so the last pair stays.
   const inn = game.current.overs.length || game.innings.length === 1 ? game.current : game.innings[0]!;
   const pair = inn.batters.filter((b) => b.name === inn.striker || b.name === inn.nonStriker), arms = [...new Set([inn.overs.at(-1)?.bowler, inn.overs.at(-2)?.bowler])].flatMap((n) => inn.bowlers.find((b) => b.name === n) ?? []);
   const name = (n: string, on?: boolean, say = 'Facing the next ball', short = 'facing') => <th scope="row"><button onClick={() => openSheet({ kind: 'player', name: n })}>{surname(n)}</button>{on && <i title={say}><span className="sr"> {short}</span></i>}</th>;
@@ -206,7 +198,6 @@ function Players() {
   );
 }
 
-/** Who is playing whom, across the top of the ground, each side in its own colours. */
 export function Bout() {
   const { game } = useShown();
   if (!game) return <BoutSkeleton />;
@@ -223,7 +214,6 @@ export function Bout() {
   );
 }
 
-/** The scoreboard under the ground. It says in words what each number is. */
 export function Scoreboard() {
   const { game, balls } = useShown();
   const inn = game?.current, shown = inn?.overs.at(-1) ?? game?.innings[0]?.overs.at(-1);
@@ -231,7 +221,6 @@ export function Scoreboard() {
   const sc = scoreOf(inn, game.meta.overs), other = game.innings.find((i) => i !== inn), end = game.result;
   const list = shown ? balls.filter((b) => shown.seqs.includes(b.seq)) : [];
   const left = Math.max(0, 6 - (shown?.legal ?? 0));
-  // In a chase, the fairest yardstick is what the other side had after the same number of balls.
   const then = inn.no === 2 && !end && inn.legal ? balls.findLast((b) => b.game === game.meta.game && b.innings === 1 && b.score.legalBalls <= inn.legal)?.score : null;
   const at = inn.legal ? sc.runRate.toFixed(2) : '0.00', pair = `off ${inn.partnership.balls}`;
   const figures: [string, string, string?][] = end ? [] : sc.requiredRate != null
@@ -263,7 +252,6 @@ export function Scoreboard() {
   );
 }
 
-/** The score in one line, for the top bar on a phone once the scoreboard has scrolled away. */
 export function MiniScore() {
   const { game } = useShown(), [away, setAway] = useState(false);
   useEffect(() => {

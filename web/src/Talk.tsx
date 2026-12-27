@@ -13,16 +13,13 @@ export default function ChatTab() {
   const [text, setText] = useState('');
   const [error, setError] = useState<{ text: string; code?: string; said?: string } | null>(null);
   const [sent, setSent] = useState<number[]>([]), [now, setNow] = useState(Date.now());
-  // Five messages every ten seconds. The dots show how many are left, so nobody runs into the limit by surprise.
   const [until, setUntil] = useState(0), used = sent.filter((t) => now - t < 10_000).length, wait = Math.max(0, Math.ceil((until - now) / 1000));
   useEffect(() => { if (!used && !wait) return; const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, [used, wait]);
-  const going = useRef(''); // the message on its way, so a double tap sends it once
+  const going = useRef('');
   const box = useRef<HTMLDivElement>(null), stick = useRef(true), input = useRef<HTMLInputElement>(null);
   useEffect(() => { void loadChat(); set({ unread: 0 }); }, []);
-  // The match runs through the chat: every six and wicket lands between the messages, at the moment it happened.
   const big = useMemo(() => balls.filter((b) => b.wicket || b.runsBat === 6).slice(-6), [balls]);
   const flow = useMemo(() => [...chat.map((m, i) => ({ ts: m.ts, m, prev: chat[i - 1], b: null })), ...big.map((b) => ({ ts: b.ts, m: null, prev: undefined, b }))].sort((x, y) => x.ts - y.ts), [chat, big]);
-  // Older messages arrive above. What the fan was reading stays where it was.
   const oldest = chat[0]?.id, tall = useRef({ oldest, height: 0 });
   useLayoutEffect(() => {
     const b = box.current;
@@ -43,7 +40,7 @@ export default function ChatTab() {
         setNow(Date.now());
         setSent((l) => [...l.slice(-9), Date.now()]);
         addChat(message);
-        setText((now) => (now.trim() === t ? '' : now)); // a fast typist may be on the next one already
+        setText((now) => (now.trim() === t ? '' : now));
       } catch (err: any) {
         if (err.code === 'too_fast') { setNow(Date.now()); setUntil(Date.now() + err.waitMs); } else setError({ text: err.message, code: err.code, said: t });
         if (err.code === 'blocked') setText('');

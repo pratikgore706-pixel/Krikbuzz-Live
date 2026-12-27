@@ -1,4 +1,4 @@
-/** Ask AI: a small button over the match. The conversation it opens is fetched when the page has gone quiet. */
+/** Ask AI: a small button over the match. */
 import { Suspense } from 'react';
 import { askNow, useStore } from './store';
 import { Mascot } from './bits';

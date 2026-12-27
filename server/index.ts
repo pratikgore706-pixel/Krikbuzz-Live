@@ -5,7 +5,6 @@ import { providersFromEnv } from './llm.ts';
 
 const server = await buildApp(config, { providers: providersFromEnv() });
 if (!config.adminEmail) {
-  // First run without settings: make a throwaway admin and print it once, rather than ship a known password.
   const password = randomBytes(9).toString('base64url');
   await server.auth.ensureAdmin('admin@krikbuzz.local', password);
   console.log(`\n  Admin login for this run:  admin@krikbuzz.local  /  ${password}\n  Set ADMIN_EMAIL and ADMIN_PASSWORD to choose your own.\n`);

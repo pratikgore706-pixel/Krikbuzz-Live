@@ -1,13 +1,9 @@
-/**
- * Instant commentary built from the ball itself, in four languages. It goes out with
- * the ball, so a fan never waits. If an AI line arrives a moment later, it replaces this one.
- */
+/** Instant commentary built from the ball itself, in four languages. */
 import { TEAMS, playerInfo, surname, type TeamCode } from './teams.ts';
 import type { Ball, Lang } from './types.ts';
 
 type Line = Omit<Ball, 'commentary'>;
 
-/** Where on the ground, from the batter's point of view (left-handers are un-mirrored first). */
 export function zoneOf(angle: number, leftHanded: boolean) {
   const a = leftHanded ? -angle : angle;
   if (a >= 160 || a <= -168) return 'behind';
@@ -36,7 +32,6 @@ export const ZONES: Record<Zone, Record<Lang, string>> = {
   fine: { en: 'fine leg', hinglish: 'fine leg', hi: 'फाइन लेग', mr: 'फाइन लेग' },
 };
 
-/** The two zones that are not a place you can hit "to" or "through", so they replace the little word before or after {z} as well. */
 const DIRECTION: Record<Lang, { straight: string; behind: string; around: RegExp }> = {
   en: { straight: 'straight down the ground', behind: 'behind the keeper', around: /(?:towards|to|through|at|past) \{z\}/g },
   hinglish: { straight: 'seedha saamne', behind: 'keeper ke peeche', around: /\{z\} (?:ki taraf|mein|se)/g },
@@ -44,10 +39,6 @@ const DIRECTION: Record<Lang, { straight: string; behind: string; around: RegExp
   mr: { straight: 'सरळ समोर', behind: 'यष्टीरक्षकाच्या मागे', around: /\{z\} (?:कडे|मध्ये)/g },
 };
 
-/**
- * {b} batter, {o} bowler, {z} zone, {s} shot, {f} fielder, {n} runs, {r} that batter's shot distance.
- * Keys with a word after them ("0 yorker", "4 free") are for balls where that is also true.
- */
 type Book = Record<string, string[]>;
 const EN: Book = {
   '0': ['{o} keeps it tight. {b} can only defend.', 'Nothing doing. {b} meets it with a {s}.', 'Good ball from {o}, and no run off it.', '{b} looks for a gap and finds a fielder.', 'Dot ball. {o} gives {b} nothing to hit.', 'Hit towards {z}, but straight at a fielder.', '{o} wins that little battle. No run.'],
@@ -152,7 +143,6 @@ export function templateLine(b: Line, lang: Lang = 'en'): string {
   const book = BOOKS[lang], key = commentaryKey(b);
   const lines = book[key]!;
   const usable = b.shot ? lines : lines.filter((l) => !/\{[szr]\}/.test(l));
-  // A yorker, a short ball or a free hit gets its own words. Not every time, or they would repeat.
   const special = (b.freeHit && book[`${key} free`]) || (b.seq % 3 > 0 && book[`${key} ${b.length}`]);
   const from = special || usable;
   let line = from[b.seq % from.length] ?? lines[0]!;
@@ -166,11 +156,9 @@ export function templateLine(b: Line, lang: Lang = 'en'): string {
   };
   line = line.replace(/\{(\w)\}/g, (_, k: string) => fill[k] ?? '');
   if (lang === 'en') line = line.replace(/\b([Aa]) (?=[aeiou])/g, '$1n ');
-  // A line can open with a place name, which is kept in small letters for use mid-sentence.
   return line.replace(/^[a-z]/, (c) => c.toUpperCase());
 }
 
-/** The line to show for a ball in the fan's language. */
 export function lineFor(b: Ball, lang: Lang): string {
   if (b.commentary.source === 'ai') {
     const ai = lang === 'en' ? b.commentary.text : b.commentary.i18n?.[lang];

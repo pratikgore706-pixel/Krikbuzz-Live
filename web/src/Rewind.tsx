@@ -1,4 +1,4 @@
-/** Go back to any ball. The score, the scorecard, the insights, Ask and even the daylight all return to that moment. */
+/** Go back to any ball. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { get, playReplay, rewindTo, set, useStore, wasRolling } from './store';
 import { Icon, ballKind, ballWords } from './bits';
@@ -10,7 +10,6 @@ export function RewindBar() {
   const n = balls.length, i = at == null ? -1 : balls.findIndex((b) => b.seq === at), ball = balls[i];
   const next = balls[i + 1]?.seq;
 
-  // Act the ball out on the ground once the slider settles, not for every ball it passes over.
   useEffect(() => {
     if (!ball) return;
     const t = setTimeout(() => { set({ shots: null }); playReplay([ball]); }, playing ? 0 : 260);
@@ -51,5 +50,4 @@ export function RewindBar() {
   );
 }
 const live = () => rewindTo(null);
-/** Opens an over back, so something has already changed when the slider appears. */
 export const startRewind = () => { const { balls } = get(); rewindTo((balls.at(-7) ?? balls[0])?.seq ?? null); };

@@ -7,7 +7,6 @@ import type { User } from './auth.ts';
 
 export interface OverRef { game: number; innings: number; over: number }
 
-/** Has this over begun? `now` is the over of the latest ball. */
 export function isLocked(now: OverRef, want: OverRef) {
   if (want.game !== now.game) return want.game < now.game;
   if (want.innings !== now.innings) return want.innings < now.innings;
@@ -16,8 +15,6 @@ export function isLocked(now: OverRef, want: OverRef) {
 
 export async function predict(db: Db, user: User, matchId: string, want: { game?: number; innings: number; over: number; bucket: Bucket }) {
   return db.tx(async (q) => {
-    // This row lock is what makes "locked when the over starts" exact: a ball updates the same
-    // row, so a prediction is either fully before that ball or fully after it.
     const m = (await q.query('SELECT game, innings, over_no, status FROM matches WHERE id = $1 FOR UPDATE', [matchId]))[0];
     if (!m) throw new HttpError(404, 'no_match', 'There is no match with that id.');
     if (m.status !== 'live') throw new HttpError(409, 'not_live', 'Predictions open when the match is live.');
@@ -37,7 +34,6 @@ export async function predict(db: Db, user: User, matchId: string, want: { game?
   });
 }
 
-/** Runs in the same transaction as the last ball of the over, so scores can never be missed or doubled. */
 export async function scoreOver(q: Q, last: Ball, overRuns: number) {
   const pts = Object.fromEntries(BUCKETS.map((b) => [b, predictionPoints(b, overRuns)]));
   return q.query(
@@ -45,7 +41,6 @@ export async function scoreOver(q: Q, last: Ball, overRuns: number) {
      WHERE match_id = $1 AND game = $2 AND innings = $3 AND over_no = $4 AND points IS NULL RETURNING id`,
     [last.matchId, last.game, last.innings, last.over, overRuns, pts['0-5'], pts['6-10'], pts['11+']]);
 }
-/** The innings is over, so any guess still waiting is for an over that will never come. It costs the fan nothing. */
 export const closeUnbowled = (q: Q, last: Pick<Ball, 'matchId' | 'game' | 'innings'>, all: boolean) => q.query(
   `UPDATE predictions SET void = true WHERE match_id = $1 AND points IS NULL AND (game < $2 OR (game = $2 AND (innings = $3 OR $4)))`, [last.matchId, last.game, last.innings, all]);
 export { bucketOf };
@@ -67,7 +62,6 @@ export const myPredictions = (db: Db, userId: string, matchId: string) => db.que
   `SELECT id, game, innings, over_no AS over, bucket, points, over_runs AS "overRuns", void FROM predictions
    WHERE user_id = $1 AND match_id = $2 ORDER BY game DESC, innings DESC, over_no DESC LIMIT 40`, [userId, matchId]);
 
-/** Everything the profile page shows, across every match. */
 export async function myRecord(db: Db, userId: string) {
   const t = (await db.query(`SELECT COUNT(*) FILTER (WHERE NOT void)::int AS predictions, COALESCE(SUM(points),0)::int AS points, COUNT(*) FILTER (WHERE points = 10)::int AS correct
     FROM predictions WHERE user_id = $1`, [userId]))[0]!;

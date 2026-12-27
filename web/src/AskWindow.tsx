@@ -1,4 +1,4 @@
-/** The conversation Ask AI opens. The match stays in view and carries on. */
+/** The conversation Ask AI opens. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { insights } from '@shared/insights';
 import type { Ball } from '@shared/types';
@@ -7,13 +7,11 @@ import { BallMark, Icon, Mascot, ballsOf } from './bits';
 import { canListen, hush, listen, speak } from './voice';
 
 const IDEAS = ['Who is the top scorer?', 'Who is likely to win?', 'How many runs in the last 5 overs?', 'Who hit the first six?', 'Sabse zyada run kisne banaye?'];
-/** Only once both teams have batted, or there is nothing to compare. */
 const BOTH_BATTED = 'Which team batted better in the powerplay?';
 
 export default function AskWindow() {
   const { qa, lang, voice, conn, at, balls } = useStore(), shown = useShown(), back = at == null ? null : balls.find((b) => b.seq === at);
   const ideas = (back ?? balls.at(-1))?.innings === 2 ? [BOTH_BATTED, ...IDEAS.slice(0, 4)] : IDEAS;
-  // What is worth asking changes with the match, so the first few come from what is happening in it.
   const now = useMemo(() => (shown.game ? insights(shown.game, shown.balls).slice(0, 3).filter((x, i, all) => !ideas.includes(x.ask) && all.findIndex((y) => y.ask === x.ask) === i).slice(0, 2) : []), [shown.game, shown.balls.length]);
   const [text, setText] = useState('');
   const [hearing, setHearing] = useState(false);
@@ -21,7 +19,7 @@ export default function AskWindow() {
   const close = () => { set({ asking: false }); setTimeout(() => document.querySelector<HTMLElement>('.ask-fab')?.focus({ preventScroll: true })); };
   useEffect(() => { if (qa.length) box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [qa]);
   useEffect(() => {
-    if (isWide()) input.current?.focus({ preventScroll: true }); // on a phone the keyboard would cover the ideas
+    if (isWide()) input.current?.focus({ preventScroll: true });
     return () => stop.current?.();
   }, []);
   const go = async (q: string, aloud = false) => {
@@ -73,12 +71,10 @@ export default function AskWindow() {
   );
 }
 
-/** Splits the answer so each number that has proof becomes a button. */
 export function withProof(text: string, proof: Fact[]): (string | Fact)[] {
   const pool = [...proof], out: (string | Fact)[] = [];
   let at = 0;
   for (const m of text.matchAll(/\d+(?:\.\d+)?/g)) {
-    // Prefer an unused fact with this value, so "4 fours and 4 sixes" points at two different sets of balls.
     const i = pool.findIndex((f) => f.value === m[0] && f.seqs.length);
     const f = i >= 0 ? pool.splice(i, 1)[0]! : proof.find((p) => p.value === m[0] && p.seqs.length);
     if (!f) continue;
@@ -91,7 +87,6 @@ export function withProof(text: string, proof: Fact[]): (string | Fact)[] {
 
 function Answer({ x, last, go }: { x: QA; last: boolean; go: (q: string) => void }) {
   const { balls } = useStore(), facts = x.proof ?? [];
-  // The balls behind the answer, laid out under it, so the proof is seen without asking for it.
   const main = facts.reduce<Fact | null>((a, f) => (f.seqs.length > (a?.seqs.length ?? 0) ? f : a), null);
   const behind = useMemo<Ball[]>(() => (main ? ballsOf(balls, main.seqs) : []), [x.id, main?.seqs.length]);
   const open = (f: Fact) => openSheet({ kind: 'proof', title: f.label, value: f.value, how: x.how, seqs: f.seqs });

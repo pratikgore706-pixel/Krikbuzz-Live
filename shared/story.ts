@@ -1,4 +1,4 @@
-/** Turns a run of balls into a short story, computed only from those balls. Used by "Catch me up" and innings summaries. */
+/** Turns a run of balls into a short story, computed only from those balls. */
 import { TEAMS } from './teams.ts';
 import { shortName, teamName } from './commentary.ts';
 import type { Innings } from './engine.ts';
@@ -48,10 +48,8 @@ const T = {
 
 const line = (b: Ball) => `${b.score.runs}/${b.score.wickets}`;
 
-/** After a long break, only the match being played now is worth telling. The ones that came and went are counted. */
 export function thisMatch(missed: Ball[]): { balls: Ball[]; earlier: number } {
   const game = missed.at(-1)!.game, now = missed.filter((b) => b.game === game);
-  // A match that has only just begun has no story yet, so the one before it is told too.
   const balls = now.length >= 6 ? now : missed.filter((b) => b.game >= game - 1);
   return { balls, earlier: balls[0]!.game - missed[0]!.game };
 }
@@ -61,7 +59,6 @@ export function storyOf(balls: Ball[], lang: Lang = 'en'): Story {
   const lines: StoryLine[] = [];
   const runs = balls.reduce((n, b) => n + b.runs, 0);
   const outs = balls.filter((b) => b.wicket);
-  // One score line per innings the gap touched.
   const parts = new Map<string, Ball[]>();
   for (const b of balls) {
     const k = `${b.game}.${b.innings}`;
@@ -86,7 +83,6 @@ export function storyOf(balls: Ball[], lang: Lang = 'en'): Story {
   return { missed: balls.length, runs, wickets: outs.length, lines };
 }
 
-/** What an innings came to, in one plain sentence. */
 export function inningsHeadline(inn: Innings): string {
   const side = TEAMS[inn.batting].name, all = inn.wickets === 10, score = all ? `${inn.runs} all out` : `${inn.runs}/${inn.wickets}`;
   if (inn.target == null) return all ? `${side} were all out for ${inn.runs}` : `${side} made ${score}`;
@@ -95,7 +91,6 @@ export function inningsHeadline(inn: Innings): string {
   return short ? `${side} fell ${short} run${short === 1 ? '' : 's'} short, at ${score}` : `${side} finished level, at ${score}`;
 }
 
-/** Three things worth remembering from an innings, each with the balls that prove it. */
 export function inningsHighlights(inn: Innings, balls: Ball[]): { headline: string; highlights: StoryLine[] } {
   const mine = balls.filter((b) => b.innings === inn.no);
   const bat = [...inn.batters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0]!;

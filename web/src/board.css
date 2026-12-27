@@ -1,6 +1,3 @@
-/* ---------- the scoreboard ----------
-   The score in the middle, the batter on the left and the bowler on the right, each in their own colours.
-   It sizes itself to the space it is given, because the ground beside the panel can be wide or narrow. */
 .watch { container: watch / inline-size; }
 .scoreboard { flex: none; z-index: 3; overflow-x: clip; display: grid; grid-template: 'side side' auto 'bat bowl' auto 'over over' auto 'names names' auto / minmax(0, 1fr) minmax(0, 1fr); --board-ink2: rgba(255, 255, 255, .88); --board-ink3: #fff; --board-line: rgba(255, 255, 255, .24); --board-mark: rgba(0, 0, 0, .26); --board-ring: rgba(255, 255, 255, .5); }
 [data-theme='night'] .scoreboard { --board-ink2: #b9b9b9; --board-ink3: #d6d6d6; --board-line: #333; --board-mark: #2b2b2b; --board-ring: #5c5c5c; }
@@ -16,7 +13,6 @@
 
 .duel { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 116px; padding: 8px 0; line-height: 1.15; min-width: 0; }
 .duel.bat { grid-area: bat; padding-left: 104px; } .duel.bowl { grid-area: bowl; padding-right: 98px; text-align: right; align-items: flex-end; }
-/* The bowler stands on a slanted panel in their own colours. */
 .duel.bowl::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -4px; background: var(--deep); clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%); }
 [data-theme='night'] .duel.bowl::before { background: color-mix(in srgb, var(--team) 34%, #000); }
 .star { position: absolute; bottom: 0; width: 118px; height: 142px; pointer-events: none; opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); } .star.in { opacity: 1; transform: none; } .star.bat { left: -8px; } .star.bowl { right: -12px; }
@@ -25,10 +21,9 @@
 .mate { font-size: 13.5px; line-height: 1.2; margin-top: 3px; color: var(--board-ink2); } .duel .mate small { color: inherit; font-size: inherit; }
 
 .over { grid-area: over; display: flex; align-items: center; gap: 14px; padding: 9px 16px 11px; background: rgba(0, 0, 0, .2); min-width: 0; } [data-theme='night'] .over { background: #161616; } .over p { flex: none; font-size: 15.5px; font-weight: 600; line-height: 1.2; } .over p span { display: block; color: var(--board-ink2); font-weight: 450; font-size: 14px; }
-.marks { display: flex; gap: 6px; align-items: center; } /* A long over shrinks its marks to fit. */
+.marks { display: flex; gap: 6px; align-items: center; }
 .over .marks { min-width: 0; max-width: 100%; } .over .mark { flex: 0 1 auto; min-width: 0; height: auto; aspect-ratio: 1; } .marks.wrap { flex-wrap: wrap; }
 
-/* Room for everything on one line: batter, score, bowler. */
 @container watch (min-width: 700px) {
   .scoreboard { grid-template: 'bat side bowl' minmax(0, 1fr) 'bat over bowl' auto 'names names names' auto / minmax(0, 1fr) minmax(300px, 1.05fr) minmax(0, 1fr); }
   .side { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 13px 8px 9px; } .side .state { justify-self: stretch; }
@@ -38,34 +33,27 @@
   .duel strong { font-size: clamp(16px, 2.25cqw, 21px); } .duel span { font-size: 15.5px; } .duel span b { font-size: 36px; } .duel button:not(.mate) small { font-size: 14.5px; } .mate { font-size: 14.5px; margin-top: 5px; }
   .over { flex-direction: column; justify-content: center; gap: 5px; background: none !important; padding: 2px 8px 13px; } .over p { font-size: 14.5px; } .over p span { display: inline; margin-left: 7px; font-size: 14.5px; } .over .mark { width: 32px; font-size: 16px; } .over .mark.six { width: 36px; }
 }
-/* ---------- names and numbers ----------
-   Both batters and the bowler, the way a scorecard lists them. */
 .players { grid-area: names; min-width: 0; padding: 8px 16px 10px; background: rgba(0, 0, 0, .34); --line-in: rgba(255, 255, 255, .16); } [data-theme='night'] .players { background: #101010; } .players table { table-layout: fixed; font-size: 14px; } .players th, .players td { padding: 3px 0; font-weight: 450; } .players thead th { font-size: 12px; color: var(--board-ink2); padding: 0 0 2px; width: 13%; } .players thead th:first-child { width: 35%; } .players tr { border: 0; } .players tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .players td { color: var(--board-ink3); } .players b { font-weight: 600; color: #fff; }
 .players table + table { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-in); border-collapse: separate; border-spacing: 0; }
 .players button { font-weight: 600; } .players button:hover { text-decoration: underline; text-underline-offset: 3px; } .players th i { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--four-line); vertical-align: 2px; } .players :focus-visible { outline-color: #fff; }
 @container watch (min-width: 620px) { .players { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; padding: 9px 20px 10px; } .players table + table { margin: 0; padding: 0 0 0 28px; border-top: 0; border-left: 1px solid var(--line-in); } }
 
-/* On the other sections of a phone only the score stays, in one line. */
 @media (max-width: 959px) {
   .match:not(.tab-live) .scoreboard { display: block; } .match:not(.tab-live) :is(.over, .duel, .players, .other, .goal, .team strong, .team span) { display: none; }
   .match:not(.tab-live) .side { grid-template-columns: auto auto 1fr; gap: 0 10px; padding: 9px 14px; } .match:not(.tab-live) .team { grid-column: auto; } .match:not(.tab-live) .runs { font-size: 34px; margin: 4px 0 0; } .match:not(.tab-live) .state { text-align: right; } .match:not(.tab-live) .need { font-size: 15.5px; }
 }
 @media (max-width: 350px) { .over { gap: 9px; } .over .marks { gap: 3px; } .over .mark { width: 30px; } .match:not(.tab-live) .need { font-size: 14.5px; } .match:not(.tab-live) .runs { font-size: 28px; } .duel.bat { padding-left: 84px; } .duel.bowl { padding-right: 78px; } .star { width: 100px; height: 122px; } }
 
-/* ---------- the tug of war ---------- */
 .win h2 { font-size: 16.5px; font-stretch: 100%; font-weight: 660; margin-bottom: 9px; }
 .tug { position: relative; height: 40px; --at: calc(var(--x) * 1%); } .tug > i { position: absolute; inset: 0; border-radius: 20px; background: color-mix(in srgb, var(--team) 74%, #000) !important; transition: clip-path .9s cubic-bezier(.3, .9, .3, 1); } .tug > i:first-child { clip-path: inset(0 calc(100% - var(--at)) 0 0); } .tug > i:nth-child(2) { clip-path: inset(0 0 0 var(--at)); } .tug > i::before { background: rgba(255, 255, 255, .16) !important; } .tug > i::after { display: none; }
 .tug p { position: absolute; top: 0; line-height: 42px; color: #fff; font-size: 15.5px; white-space: nowrap; } .tug p b { font-size: 19px; font-weight: 760; } .tug p:first-of-type { left: 16px; } .tug p:nth-of-type(2) { right: 16px; }
 .tug p { transition: left .9s cubic-bezier(.3, .9, .3, 1), right .9s cubic-bezier(.3, .9, .3, 1); }
-/* A side with almost no bar left carries its name past the ball, in its own colour. */
 .tug p.tight { top: 6px; line-height: 30px; padding: 0 11px; border-radius: 15px; background: color-mix(in srgb, var(--team) 74%, #000); } .tug p.tight:first-of-type { left: calc(var(--at) + 27px); } .tug p.tight:nth-of-type(2) { right: calc(100% - var(--at) + 27px); }
 .tug u { position: absolute; top: 50%; left: var(--at); width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; box-shadow: 0 0 0 4px var(--page); transition: left .9s cubic-bezier(.3, .9, .3, 1); } .tug u svg { display: block; transform: rotate(calc(var(--x) * 9deg)); transition: transform .9s cubic-bezier(.3, .9, .3, 1); }
 @media (min-width: 960px) { .watch .win { padding: 13px 20px 16px; } .big .watch .win { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; } .big .watch .win h2 { margin: 0; } }
-/* The bowler's head comes up over the edge of the ground, so the buttons move out from under it. */
 @media (min-width: 960px) { .big .stage-tools { right: 50%; transform: translateX(50%); } }
 @media (max-width: 959px) { .hide-narrow { display: none !important; } }
 
-/* ---------- the fan's turn to bat ---------- */
 .turn { position: absolute; z-index: 6; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 .turn-top { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; } .turn-top p { display: flex; align-items: center; gap: 12px; background: rgba(8, 14, 28, .86); color: #fff; border-radius: 15px; padding: 7px 12px 7px 15px; } .turn-top p > b { font-size: 25px; font-weight: 800; font-stretch: 110%; line-height: 1; padding-top: .08em; white-space: nowrap; } .turn-top .mark { width: 28px; height: 28px; font-size: 14.5px; background: rgba(255, 255, 255, .16); color: #fff; } .turn-top .mark.dot i { background: #fff; } .turn-top .mark.six { width: 31px; background: #ff6db0; color: #2c0018; } .turn-top .mark.four { background: #ffc23d; color: #2b1a00; } .turn-top .mark.wicket { background: #d92b3a; } .turn-top .mark.empty { background: none; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .42); } .turn-top .marks { gap: 4px; }
 .ring { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; } .ring i, .ring u { position: absolute; border-radius: 50%; width: 62px; height: 62px; left: -31px; top: -31px; } .ring u { border: 3px solid rgba(255, 255, 255, .85); } .ring i { border: 3px solid #ffc23d; width: calc(62px * var(--open, 3)); height: calc(62px * var(--open, 3)); left: calc(-31px * var(--open, 3)); top: calc(-31px * var(--open, 3)); } .ring.now i { border-color: #38e08c; } .ring.now u { background: rgba(56, 224, 140, .35); }

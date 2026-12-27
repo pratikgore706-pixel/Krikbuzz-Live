@@ -4,7 +4,6 @@ import { DEW, LEATHER, LIT, bake, lamps } from './light';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const ROWS = [0.036, 0.075, 0.113];
-/** How far the leather stands out at each angle from the seam. */
 const swell = (lat: number) => {
   const a = Math.abs(lat), ridge = 0.026 * (1 - THREE.MathUtils.smoothstep(a, 0.1, 0.17)), join = 0.016 * Math.exp(-((a / 0.012) ** 2));
   return 1 + ridge - join - ROWS.reduce((n, r) => n + 0.005 * Math.exp(-(((a - r) / 0.011) ** 2)), 0);
@@ -13,7 +12,6 @@ const swell = (lat: number) => {
 function body(round: number, tall: number) {
   const g = new THREE.BufferGeometry(), pos: number[] = [], idx: number[] = [];
   for (let j = 0; j <= tall; j++) {
-    // More rings near the seam, where the shape is.
     const t = (j / tall) * 2 - 1, lat = (Math.PI / 2) * (0.3 * t + 0.7 * t ** 3), r = swell(lat);
     for (let i = 0; i <= round; i++) { const a = (i / round) * Math.PI * 2; pos.push(Math.cos(lat) * Math.cos(a) * r, Math.sin(lat) * r, Math.cos(lat) * Math.sin(a) * r); }
   }
@@ -21,13 +19,11 @@ function body(round: number, tall: number) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  // The first and last points of a ring are one place, so they share one direction.
   const n = g.getAttribute('normal');
   for (let j = 0; j <= tall; j++) { const a = j * (round + 1), b = a + round, v = V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); }
   return g;
 }
 
-/** The maker's stamp, pressed into the side in gold. */
 function stamp() {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, S = 1024;
   c.width = c.height = S;
@@ -62,7 +58,6 @@ void main(){
   vec3 o = normalize(vO), n = normalize(vNo), V = normalize(cameraPosition - vP);
   vec3 w = pow(abs(o), vec3(6.)); w /= w.x + w.y + w.z;
   float seam = abs(asin(clamp(o.y, -1., 1.)));
-  // Wear: one side is kept shiny for swing, the other is left to roughen.
   float worn = fbm(o * 3.1 + 2.), fine = fbm(o * 13. + 5.), side = smoothstep(-.35, .45, -o.y);
   float scuff = smoothstep(.6, .86, worn + (fine - .5) * .7 + side * .12) * (.35 + .65 * smoothstep(.35, .65, noise3(o * 38.)));
   float scratch = smoothstep(.71, .77, noise3(vec3(o.x * 6. + o.z * 3., o.y * 70., o.z * 6.) + fine)) * .28 * side * smoothstep(.45, .7, worn);
@@ -72,15 +67,12 @@ void main(){
   dye = mix(dye, vec3(.12, .005, .007), near * .55);
   dye = mix(dye, vec3(.2, .05, .034), scuff * .7 + scratch * .5);
   float rough = mix(.42, .74, max(scuff, scratch)), coat = mix(1., .12, max(scuff, scratch * .8)) * mix(1., .55, near), cr = .1 + .2 * fine;
-  // The hidden join of the quarters.
   float q = abs(o.x) / max(length(o.xz), .05); float join = smoothstep(.012, .004, q) * smoothstep(.17, .2, seam); dye *= 1. - .45 * join;
-  // Gold leaf, rubbed off where hands and grass have been.
   vec2 st = o.xz * .92 + .5; vec3 f0 = vec3(.04);
   if (o.y > .3 && max(abs(st.x - .5), abs(st.y - .5)) < .49) {
     float g = texture2D(uStamp, vec2(st.x, 1. - st.y)).r, left = smoothstep(.7, .46, fine + scuff * .7 + noise3(o * 42.) * .12);
     float gold = g * left; dye = mix(dye * (1. - g * .35), vec3(.42, .24, .055), gold); f0 = mix(f0, vec3(.95, .66, .24), gold); rough = mix(rough, .36, gold); }
   float ao = 1. - .75 * exp(-pow(seam / .011, 2.)) * step(seam, .05);
-  // Beads of dew sit on the lacquer and bend what is under them.
   vec3 bead = vec3(0.); float wet = 0.;
   if (uWet > .01) {
     vec3 d = w.x > w.y && w.x > w.z ? texture2D(uDew, o.zy * 1.25).xyz : w.y > w.z ? texture2D(uDew, o.xz * 1.25 + .3).xyz : texture2D(uDew, o.xy * 1.25 + .6).xyz;
@@ -119,7 +111,6 @@ export class CricketBall {
         const lat = lat0 * side, a = ((k + (row % 2) * 0.5) / each) * Math.PI * 2 + Math.sin(k * 7.7 + row) * 0.003, r = swell(lat) + 0.0035;
         o.position.set(Math.cos(lat) * Math.cos(a) * r, Math.sin(lat) * r, Math.cos(lat) * Math.sin(a) * r);
         const out = o.position.clone().normalize(), along = V(-Math.sin(a), 0, Math.cos(a)), up = out.clone().cross(along);
-        // Each stitch leans a little, the way a needle leaves it.
         const lean = side * 0.3 + Math.sin(k * 3.1) * 0.05, x = along.clone().multiplyScalar(Math.cos(lean)).addScaledVector(up, Math.sin(lean)), z = x.clone().cross(out);
         o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, out, z));
         o.updateMatrix();

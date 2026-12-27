@@ -1,8 +1,5 @@
-/**
- * Runs the matches. Exactly one server does this at a time: whoever holds the lease in the
- * database. If that server dies, another picks the match up from the last stored ball.
- */
-import { applyDelivery, newGame, scoreOf } from '../shared/engine.ts';
+/** Runs the matches. */
+import { applyDelivery, scoreOf } from '../shared/engine.ts';
 import { forecastSteady, nextDelivery, type Forced } from '../shared/sim.ts';
 import { FIXTURES, TEAMS } from '../shared/teams.ts';
 import { templateLine } from '../shared/commentary.ts';
@@ -62,10 +59,8 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
     let scored: unknown[] = [];
     try {
       await db.tx(async (q) => {
-        // Lock the match row first, in the same order predictions do.
         const moved = await q.query('UPDATE matches SET last_seq = $2, innings = $3, over_no = $4, status = $5 WHERE id = $1 AND last_seq = $2 - 1 RETURNING id',
           [m.id, seq, ball.innings, ball.over, ends.game && !m.row.loops ? 'finished' : 'live']);
-        // If another server slipped a ball in, ours is out of date. Throwing reloads the truth below.
         if (!moved.length) throw new Error('the match moved on without us');
         await q.query('INSERT INTO balls (match_id, seq, game, innings, over_no, data) VALUES ($1,$2,$3,$4,$5,$6)',
           [m.id, seq, ball.game, ball.innings, ball.over, JSON.stringify(ball)]);
@@ -74,13 +69,11 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
         if (g.result) await q.query('UPDATE games SET result = $3 WHERE match_id = $1 AND game = $2', [m.id, ball.game, JSON.stringify(g.result)]);
       });
     } catch (e) {
-      // Memory is now ahead of the database. The database is the truth, so go back to it.
       await m.load();
       throw e;
     }
     m.add(ball, true);
     if (ends.game && !m.row.loops) m.row.status = 'finished';
-    // Stored first, sent second. No fan can see a ball that a restart would forget.
     bus.publish({ matchId: m.id, msg: { ...ball, server: serverId } });
     if (ends.over) {
       const leaders = scored.length ? await leaderboard(db, m.id, { limit: 10 }).catch(() => null) : null;
@@ -89,7 +82,6 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
     return ball;
   }
 
-  /** Never two balls at once for one match, whether they come from the clock or an admin. */
   function enqueue(m: Match, forced?: Forced) {
     const r = running.get(m.id)!;
     const job = r.busy.then(() => (stopped || !leader ? null : bowl(m, forced ?? r.forced.shift())));
@@ -134,7 +126,6 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
   }
   const leaseTimer = setInterval(lease, LEASE_MS / 3);
 
-  // Admin commands can land on any server. The one that is running the match acts on them.
   bus.subscribe(({ matchId, msg }) => {
     if (msg.type !== 'control' || !leader) return;
     const m = matches.get(matchId);
@@ -159,4 +150,3 @@ export function makeSimulator(db: Db, bus: Bus, matches: Map<string, Match>, ser
     },
   };
 }
-export type Simulator = ReturnType<typeof makeSimulator>;

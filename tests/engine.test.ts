@@ -17,7 +17,7 @@ describe('what if', () => {
       applyDelivery(real, d({ wicket: { kind: 'bowled', player: real.current.striker, fielder: null } }), before + 1);
       applyDelivery(other, d(), before + 1);
       expect(chance(other), `after ${before} balls`).toBeGreaterThan(chance(real) - 0.5);
-      expect(chance(other)).toBe(chance(other)); // the same question gets the same answer
+      expect(chance(other)).toBe(chance(other));
     }
   });
 });

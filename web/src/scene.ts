@@ -1,8 +1,4 @@
-/**
- * The ground. A small stadium that acts out every ball from its data: the bowler, the
- * shot's real angle and distance, the fielder who gathers it, and a crowd that reacts.
- * No video and no assets, just geometry drawn in code.
- */
+/** The ground. */
 import * as THREE from 'three';
 import type { Ball } from '@shared/types';
 import { cricketBat, person, spectator, type Figure, type Kit, type Role } from './people';
@@ -10,11 +6,8 @@ import { cricketBat, person, spectator, type Figure, type Kit, type Role } from 
 export interface GroundTeams { batting: string; bowling: string; home: string; away: string; battingName?: string; bowlingName?: string }
 export type View = 'live' | 'shots';
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
-/** A camera position chosen by the page. `follow` is how far the camera turns with the ball. */
-/** Someone outside who holds the camera, frame by frame. The front page's story does. */
 export interface Director {
   shot(dt: number, time: number, tall: boolean): { pos: THREE.Vector3; look: THREE.Vector3; fov: number; follow: number };
-  /** Draws the picture itself, for a page that wants more than the plain one. */
   draw?(renderer: THREE.WebGLRenderer, stadium: THREE.Scene, cam: THREE.PerspectiveCamera): void;
 }
 export interface Pose { pos: [number, number, number]; look: [number, number, number]; fov: number; follow: number }
@@ -29,12 +22,10 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
-/** Ball data uses degrees around the batter, 0 straight back past the bowler, positive to camera left. */
 export function landing(angle: number, distance: number) {
   const a = (angle * Math.PI) / 180;
   return V(-Math.sin(a) * distance, 0, BAT_Z + Math.cos(a) * distance);
 }
-/** How far along a direction the rope is, because the batter does not stand in the middle. */
 function ropeDistance(angle: number) {
   const a = (angle * Math.PI) / 180, dx = -Math.sin(a), dz = Math.cos(a);
   const b = BAT_Z * dz, c = BAT_Z * BAT_Z - ROPE * ROPE;
@@ -44,7 +35,6 @@ function ropeDistance(angle: number) {
 
 const FIELD: [number, number][] = [[142, 56], [96, 30], [58, 31], [20, 34], [-22, 60], [-60, 33], [-92, 58], [-142, 50], [24, 62]];
 
-/** Colours of the light, from a bright afternoon to a floodlit night. */
 const LIGHT = [
   { t: 0, top: 0x4fb2e8, low: 0xd6f0fb, sun: 0xfff3d6, sunI: 2.9, amb: 0xcfe8ff, ambI: 1.65, haze: 0xcfeaf6, y: 70, lamp: 0 },
   { t: 0.45, top: 0x5f9fdc, low: 0xffdca8, sun: 0xffc27a, sunI: 2.7, amb: 0xf6dcc8, ambI: 1.45, haze: 0xf6dcb8, y: 34, lamp: 0.25 },
@@ -53,7 +43,6 @@ const LIGHT = [
   { t: 1, top: 0x070f30, low: 0x1c2d6b, sun: 0xeef4ff, sunI: 2.4, amb: 0xa2b5ee, ambI: 0.95, haze: 0x1a2960, y: 75, lamp: 1 },
 ];
 
-/** The night colours live in styles.css with the rest of the dark theme. */
 function nightColours() {
   const css = getComputedStyle(document.documentElement), of = (k: string, or: number) => new THREE.Color(css.getPropertyValue(`--night-${k}`).trim() || or).getHex();
   const top = of('top', 0x050505), low = of('low', 0x2b2b2b), haze = of('haze', 0x1f1f1f), glow = of('glow', 0xc9c9c9);
@@ -62,7 +51,6 @@ function nightColours() {
 }
 
 const kit = (c: number): Kit => ({ main: { value: new THREE.Color(c) }, dark: { value: new THREE.Color(c).multiplyScalar(0.3) } });
-/** A canvas to draw on, and the texture that shows it. */
 function sheet(w: number, h: number) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -72,7 +60,6 @@ function sheet(w: number, h: number) {
   return { canvas, tex };
 }
 
-/** The streak behind the ball: white hot at the front, fading along the way it came. */
 const comet = (colour: number) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { tint: { value: new THREE.Color(colour) }, head: { value: 0 }, alpha: { value: 1 } },
   vertexShader: 'varying float u; void main(){ u = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -94,9 +81,7 @@ function glowTexture() {
   return tex;
 }
 
-/** A ball for a fan to face: how long it is in the air, where it pitches and how far outside the stumps it is. */
 export interface Fed { seconds: number; pitch: number; line: number }
-/** How a swing turned out. `off` is how early (minus) or late (plus) it was, in seconds, or null with no swing. */
 export type Struck = (off: number | null) => Ball;
 
 export class Ground {
@@ -167,13 +152,10 @@ export class Ground {
   private quality = 3;
   still = false;
   director: Director | null = null;
-  /** Half the pictures a second are plenty while nothing much moves. */
   easy = false;
-  /** The land outside the stadium. */
   readonly apron = new THREE.MeshLambertMaterial({ color: 0x6f8a70 });
   private odd = false;
 
-  /** `clear` keeps the city out of a place where something else will be built. */
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -195,7 +177,6 @@ export class Ground {
           float k = pow(clamp(n.y * 1.9 + .02, 0., 1.), .62);
           vec3 c = mix(low, top, k);
           if (night < .99 && n.y > .02) {
-            // Thin clouds, lit from the side the sun is on.
             vec2 p = n.xz / (n.y + .18) * 1.6;
             float cl = n2(p) * .5 + n2(p * 2.3 + 7.) * .3 + n2(p * 5.1 + 3.) * .2;
             float sun = max(dot(n, sunDir), 0.);
@@ -237,14 +218,12 @@ export class Ground {
     this.raf = requestAnimationFrame(this.frame);
   }
 
-  // ---------- the place ----------
   private buildTurf() {
     const S = 2048, c = document.createElement('canvas');
     c.width = c.height = S;
     const x = c.getContext('2d')!, m = S / 160, mid = S / 2;
     x.fillStyle = '#37823c';
     x.fillRect(0, 0, S, S);
-    // Mown up and down, then across, which leaves the squares seen on television.
     const lane = 7.4 * m;
     for (let i = -11; i < 11; i++) {
       x.fillStyle = i % 2 ? 'rgba(190,235,120,.17)' : 'rgba(0,45,20,.16)';
@@ -256,14 +235,12 @@ export class Ground {
       x.fillStyle = hash(i) > 0.5 ? 'rgba(215,245,150,.07)' : 'rgba(0,40,15,.09)';
       x.fillRect(hash(i + 0.3) * S, hash(i + 0.7) * S, 2, 4 + hash(i + 0.1) * 5);
     }
-    // The light falls off towards the rope.
     const fall = x.createRadialGradient(mid, mid, 20 * m, mid, mid, 80 * m);
     fall.addColorStop(0, 'rgba(225,255,160,.1)');
     fall.addColorStop(0.55, 'rgba(0,0,0,0)');
     fall.addColorStop(1, 'rgba(0,25,20,.34)');
     x.fillStyle = fall;
     x.fillRect(0, 0, S, S);
-    // The name painted on the outfield beyond the batter, stretched so it reads from the camera behind the bowler.
     x.save();
     x.translate(mid, mid - 38 * m);
     x.scale(1, 1.9);
@@ -280,7 +257,6 @@ export class Ground {
     x.ellipse(mid, mid, 28 * m, 34 * m, 0, 0, 7);
     x.stroke();
     x.setLineDash([]);
-    // The square, then today's pitch.
     for (let i = -3; i <= 3; i++) {
       x.fillStyle = i % 2 ? 'rgba(205,190,120,.34)' : 'rgba(170,180,100,.3)';
       x.fillRect(mid + (i * 4.4 - 2.2) * m, mid - 12.5 * m, 4.4 * m, 25 * m);
@@ -289,7 +265,6 @@ export class Ground {
     ['#cdb07a', '#e3cd9b', '#dcc491', '#e3cd9b', '#cdb07a'].forEach((c, i) => dirt.addColorStop(i / 4, c));
     x.fillStyle = dirt;
     x.fillRect(mid - 2.2 * m, mid - 12.2 * m, 4.4 * m, 24.4 * m);
-    // Dust and foot marks, thickest where bowlers land.
     for (let i = 0; i < 900; i++) {
       const near = hash(i + 0.5) < 0.6, z = near ? (hash(i) < 0.5 ? -1 : 1) * (7.5 + hash(i + 0.2) * 4) : (hash(i) - 0.5) * 22;
       x.fillStyle = hash(i + 0.9) > 0.4 ? 'rgba(135,98,50,.16)' : 'rgba(255,244,215,.2)';
@@ -338,7 +313,6 @@ export class Ground {
     b.colour = colour;
     const x = b.canvas.getContext('2d')!;
     const W = 4096, H = 128, idle = text === b.base, t = this.teams;
-    // Inside of a cylinder shows its texture mirrored, so draw it mirrored to read right.
     x.save();
     x.translate(W, 0);
     x.scale(-1, 1);
@@ -349,7 +323,6 @@ export class Ground {
     parts.forEach(([word, back], i) => {
       x.fillStyle = back!;
       x.fillRect(i * w, 0, w + 1, H);
-      // Slanted bars between the names.
       x.fillStyle = 'rgba(255,255,255,.16)';
       for (const q of [18, 50]) { x.beginPath(); x.moveTo(i * w + q, H); x.lineTo(i * w + q + 60, 0); x.lineTo(i * w + q + 76, 0); x.lineTo(i * w + q + 16, H); x.fill(); }
       x.fillStyle = '#fff';
@@ -361,7 +334,6 @@ export class Ground {
   }
 
   private buildStands() {
-    // Open towards the camera, closed everywhere else. Angles are measured from +z.
     const gap = 0.62, from = gap, len = Math.PI * 2 - gap * 2;
     const pts: THREE.Vector2[] = [new THREE.Vector2(75, 0)];
     const rows: { r: number; y: number }[] = [];
@@ -376,7 +348,6 @@ export class Ground {
     pts.push(new THREE.Vector2(r, y), new THREE.Vector2(r, 0));
     const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 96, from, len), this.concrete);
     this.scene.add(bowl);
-    // A long screen between the two tiers, in the batting side's colours.
     this.ribbon = sheet(1024, 64);
     this.ribbon.tex.wrapS = THREE.RepeatWrapping;
     this.ribbon.tex.repeat.set(9, 1);
@@ -384,7 +355,6 @@ export class Ground {
     this.signs.push(band.material);
     band.position.y = 2.4 + 8 * 1.15 + 2.7;
     this.scene.add(band);
-    // Roof: a white sail ring held by masts.
     const roof = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(90, 45), new THREE.Vector2(90.6, 46.6), new THREE.Vector2(106, 51), new THREE.Vector2(122, 46), new THREE.Vector2(106, 47.5), new THREE.Vector2(90, 45)], 60, from, len), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, flatShading: true, emissive: 0x334466, emissiveIntensity: 0.25 }));
     this.roof.add(roof);
     this.scene.add(this.roof);
@@ -397,13 +367,11 @@ export class Ground {
       mast.setMatrixAt(i, o.matrix);
     }
     this.roof.add(mast);
-    // Lights along the edge of the roof.
     const edge: number[] = [];
     for (let i = 0; i <= 64; i++) { const a = from + (len * i) / 64; edge.push(Math.sin(a) * 90, 44.8, Math.cos(a) * 90); }
     this.lampRing = new THREE.PointsMaterial({ map: glowTexture(), size: 7, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.roof.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(edge, 3)), this.lampRing));
 
-    // A low stand and the white sight screen behind the bowler. The television camera looks over both.
     const low: THREE.Vector2[] = [new THREE.Vector2(75, 0)];
     for (let k = 0; k < 5; k++) low.push(new THREE.Vector2(76 + k * 2.2, 2.4 + k * 1.15), new THREE.Vector2(78.2 + k * 2.2, 2.4 + k * 1.15));
     low.push(new THREE.Vector2(87, 0));
@@ -418,12 +386,10 @@ export class Ground {
     for (const row of rows) {
       const step = 1.42 / row.r;
       for (let a = from + 0.012; a < from + len - 0.012; a += step) {
-        // Aisles, and a few empty seats.
         if (Math.floor((a / (Math.PI * 2)) * 180) % 12 === 0 || hash(a * 91 + row.r) > 0.96) continue;
         seats.push([Math.sin(a) * row.r, row.y + 0.85, Math.cos(a) * row.r, a]);
       }
     }
-    // In no order, so drawing only the first part of them thins the crowd evenly instead of emptying a stand.
     const order = new Map(seats.map((s, i) => [s, hash(i * 1.37)]));
     seats.sort((p, q) => order.get(p)! - order.get(q)!);
     this.seats = seats.length;
@@ -433,7 +399,6 @@ export class Ground {
       s.vertexShader = 'uniform float uTime, uHype, uDim; attribute float head; varying float vFlash;\n' + s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
         float who = fract(sin(dot(instanceMatrix[3].xz, vec2(39.3, 11.7))) * 24634.63);
         if (head > .5) vColor.rgb = mix(vec3(.13, .055, .03), vec3(.5, .27, .15), who);
-        // At night some of them hold up a phone light, and many more when there is something to film.
         vFlash = head * uDim * step(.993 - uHype * .09, fract(who * 7. + floor(uTime * .7 + who * 9.) * .37)) ;`).replace('#include <begin_vertex>', `#include <begin_vertex>
         float ph = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
         float wave = max(0., sin(atan(instanceMatrix[3].x, instanceMatrix[3].z) * 3. - uTime * 3.2));
@@ -452,7 +417,6 @@ export class Ground {
     this.crowd.frustumCulled = false;
     this.scene.add(this.crowd);
     this.paintCrowd('#00917f', '#e06400');
-    // A phone's picture is a few centimetres wide. Nobody can count the crowd in it.
     if (Math.min(screen.width, screen.height) < 600) this.crowd.count = Math.round(this.seats * 0.7);
   }
 
@@ -494,7 +458,6 @@ export class Ground {
     this.scene.add(mesh, new THREE.Points(g, this.windows));
   }
 
-  /** Two big screens in the far stand. They show the real score, and the big moments. */
   private buildScreens() {
     this.screen = { ...sheet(640, 256), key: '', big: '', small: '', colour: '#0f2440' };
     for (const a of [Math.PI - 0.5, Math.PI + 0.5]) {
@@ -568,7 +531,6 @@ export class Ground {
       tower.add(leg, head, bulbs, halo);
       tower.position.set(Math.sin(a) * 128, 0, Math.cos(a) * 128);
       tower.lookAt(0, 0, 0);
-      // A soft beam from each tower down to the middle.
       const beam = new THREE.MeshBasicMaterial({ color: 0xdfe9ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, alphaMap: fade });
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(5, 30, 118, 20, 1, true).translate(0, -59, 0).rotateX(-Math.PI / 2 - 0.62), beam);
       cone.position.set(0, 78, 2);
@@ -609,7 +571,6 @@ export class Ground {
     }
     this.umpire = this.figure('umpire', this.kits.umpire);
     this.place(this.umpire, V(0.2, 0, BOWL_Z + 5.5));
-    // Under four floodlights a player has four soft shadows.
     this.feet = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x001a08, transparent: true, opacity: 0.5, depthWrite: false }), 14 * 5);
     this.feet.frustumCulled = false;
     this.scene.add(this.feet);
@@ -669,7 +630,6 @@ export class Ground {
     this.confetti.visible = true;
   }
 
-  // ---------- what the app tells the ground ----------
   setTeams(t: GroundTeams) {
     const dress = (k: Kit, c: string) => { k.main.value.set(c); k.dark.value.set(c).multiplyScalar(0.3); };
     dress(this.kits.bat, t.batting);
@@ -680,43 +640,32 @@ export class Ground {
     if (!this.board.until) this.drawBoard(this.board.base, this.board.baseColour);
     this.paintCrowd(t.home, t.away);
   }
-  /** What the big screens in the stand say. */
   setScore(big: string, small: string, colour: string) {
     Object.assign(this.screen, { big, small, colour });
     if (!this.board.until) this.drawScreen();
   }
-  /** 0 is a bright afternoon, 1 is deep night. */
   setLight(t: number, now = false) {
     this.lightGoal = clamp(t, 0, 1);
     if (now) { this.light = this.lightGoal; this.applyLight(); }
   }
   setView(v: View, cam: Cam = 'tv') { this.view = v; this.angle = cam; this.shotGroup.visible = v === 'shots'; this.overGroup.visible = !this.facing && v === 'live' && (cam === 'tv' || cam === 'above'); this.roof.visible = v === 'live' && cam !== 'above'; }
-  /** Puts the camera somewhere particular, or hands it back to the broadcast view with null. */
   setPose(p: Pose | null) { this.pose = p; }
-  /** Slides the picture so its middle sits beside a panel, not behind it. Fractions of the canvas. */
   setShift(x: number, y: number) { this.shift.gx = x; this.shift.gy = y; }
   setOrbit(a: number) { this.orbit.goal = clamp(a, -1.1, 1.1); }
   get orbitAngle() { return this.orbit.goal; }
-  /** The fans watching have cheered, so the stands get up. */
   cheer(n: number) { this.hype = Math.max(this.hype, Math.min(1, 0.5 + n * 0.05)); }
-  /** Where the bowler holds the ball above his head before he bowls. */
   hand() { this.bowler.root.updateMatrixWorld(); return this.bowler.arms[1]!.localToWorld(V(0, -1.5, 0)); }
   get eye() { return this.cam.position; }
-  /** The camera as it really is, with everything that has nudged it. */
   get lens() { return this.cam; }
   get lightNow() { return this.light; }
   get shape() { return this.aspect; }
-  /** An empty ground: no players, only the place and the people who came to watch. */
   clearField() {
     for (const f of [this.bowler, this.keeper, this.umpire, ...this.fielders, ...this.batters]) f.root.visible = false;
     this.feet.visible = this.ball.visible = this.ballShadow.visible = this.overGroup.visible = this.shotGroup.visible = false;
-    // Night air: the grass is deep, and the far stands sink into a cold haze.
     this.grass.color.setRGB(0.46, 0.53, 0.5);
     this.scene.fog = new THREE.Fog(0x18202c, 50, 330);
-    // At night the roof is a dark edge under its own row of lights.
     this.roof.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshLambertMaterial).color.setScalar(0.2); });
   }
-  /** Turns each floodlight up or down by itself, 0 to 1 and a little over for the moment it catches. Everything lit follows. */
   setPower(p: readonly number[]) {
     const all = p.reduce((n, x) => n + x, 0) / p.length;
     this.lamps.forEach((l, i) => {
@@ -733,7 +682,6 @@ export class Ground {
   }
   private signs: THREE.MeshBasicMaterial[] = [];
   private grass!: THREE.MeshLambertMaterial;
-  /** Seen from far away the stands need fewer people, and the players no shadows. */
   setFar(on: boolean) {
     this.renderer.shadowMap.autoUpdate = !on;
     if (this.quality > 0) this.crowd.count = Math.round(this.seats * (on ? 0.4 : 1));
@@ -744,9 +692,7 @@ export class Ground {
     if (v) { this.last = this.since = this.frames = 0; this.raf = requestAnimationFrame(this.frame); } else cancelAnimationFrame(this.raf);
   }
 
-  /** Draws a set of shots as arcs over the ground. */
   setShots(balls: Ball[]) { this.drawShots(this.shotGroup, balls, 1); }
-  /** The shots of this over stay on the ground until the next one starts. */
   setOver(balls: Ball[]) { this.drawShots(this.overGroup, balls, 0.72); }
   private drawShots(group: THREE.Group, balls: Ball[], strength: number) {
     group.children.forEach((c) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).material as THREE.Material).dispose()));
@@ -756,14 +702,12 @@ export class Ground {
       const p = this.pathOf(b), big = b.boundary && b.runsBat >= 4;
       const colour = b.wicket ? 0xff3b4e : b.runsBat === 6 ? 0xff5fa8 : b.runsBat === 4 ? 0xffbf1f : 0xffffff;
       const paint = new THREE.MeshBasicMaterial({ color: colour, toneMapped: false, transparent: true, opacity: (big || b.wicket ? 0.95 : 0.6) * strength, depthWrite: false });
-      // A shot hit back over the camera would lie across the whole picture, so a line thins out as it comes close.
       paint.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= smoothstep(16.0, 60.0, 1.0 / gl_FragCoord.w);'); };
       group.add(new THREE.Mesh(new THREE.TubeGeometry(p, 26, big ? 0.42 : 0.24, 5), paint));
     }
   }
 
   playBall(b: Ball, left: boolean, speed = 1) {
-    // A replay in progress is not interrupted. The next live ball after it is shown.
     if (this.still || !this.visible || this.facing || this.queue.length || (this.replaying && !this.play?.done)) return;
     this.replaying = false;
     if (left !== this.leftHanded) { this.setField(left); this.resetBatters(); }
@@ -777,8 +721,6 @@ export class Ground {
     if (first) { this.setField(leftOf(first)); this.begin(first, speed); }
   }
 
-  // ---------- a fan has a go ----------
-  /** Hands the bat to the fan, or takes it back. Live balls wait meanwhile. */
   setFacing(on: boolean) {
     this.facing = on;
     this.net = null;
@@ -790,20 +732,17 @@ export class Ground {
     this.fielders.forEach((f) => { f.at.copy(f.home); f.goal = null; f.root.visible = true; });
     this.overGroup.visible = !on && this.view === 'live' && (this.angle === 'tv' || this.angle === 'above');
   }
-  /** Bowls one ball at the fan. `tick` hears how many seconds are left to swing, `struck` turns the swing into a ball to act out. */
   feed(fed: Fed, tick: (left: number) => void, struck: Struck) {
     this.finish();
     this.net = { fed, t: -1.05, swung: null, tick, struck };
     this.sinceBall = 1.6;
     this.ball.visible = this.ballShadow.visible = false;
   }
-  /** Where the ball will be hit, as a share of the picture. */
   spot(line: number) { const p = V(line, 1.5, BAT_Z + 1.2).project(this.cam); return { x: (p.x + 1) * 50, y: (1 - p.y) * 50 }; }
   swing() {
     const n = this.net;
     if (n && n.swung == null && n.t > 0.1) n.swung = n.t - n.fed.seconds;
   }
-  /** Turns the bat along the pitch: below 0 is lifted back towards the keeper, above 0 is through the ball towards the bowler. */
   private swingTo(f: Figure, turn: number) { if (f.bat) f.bat.rotation.z = this.leftHanded ? turn : -turn; }
   private bowlAtFan(dt: number) {
     const n = this.net!, { seconds: T, pitch, line } = n.fed;
@@ -817,7 +756,6 @@ export class Ground {
     this.bowler.arms[1]!.rotation.x = Math.min(0.6, -3 + n.t * 9);
     this.swingTo(this.batters[0]!, n.swung == null ? -Math.min(1.5, n.t * 5) : lerp(-1.5, 1.6, ease(clamp((n.t - T - n.swung) / 0.16, 0, 1))));
     this.shadowBall();
-    // An early swing waits for the ball. A late one is given a moment.
     if ((n.swung != null && n.t >= T) || n.t > T + 0.2) {
       const b = n.struck(n.swung);
       this.net = null;
@@ -827,7 +765,6 @@ export class Ground {
     }
   }
 
-  // ---------- acting out a ball ----------
   private pathOf(b: Ball): THREE.CatmullRomCurve3 {
     const s = b.shot!, start = V(this.leftHanded ? 0.5 : -0.3, 1.3, BAT_Z + 1.2);
     const rope = ropeDistance(s.angle);
@@ -886,7 +823,6 @@ export class Ground {
     p.t += dt * p.speed;
     const HIT = 0.4, b = p.ball, t = p.t;
     const striker = this.batters[0]!;
-    // Delivery: out of the hand, bounce, on to the bat.
     if (t < HIT) {
       const k = t / HIT, wide = b.extraType === 'wide' ? 2.6 : 0;
       this.ball.position.set(lerp(1.1, wide, k), k < 0.68 ? lerp(4.6, 0.6, (k / 0.68) ** 1.5) : 0.6 + Math.sin(((k - 0.68) / 0.32) * 1.5) * 1.1, lerp(BOWL_Z, BAT_Z + 1.2, k));
@@ -916,7 +852,6 @@ export class Ground {
       if (b.runsBat === 6) { this.burst(p.stop); }
       if (b.wicket?.kind === 'run out') { this.smash(3, -1); }
     });
-    // Batters cross for each run.
     if (p.runs && t > HIT + 0.05) {
       const per = 0.62, k = clamp((t - HIT - 0.05) / (per * p.runs), 0, 1), leg = k * p.runs, i = Math.min(p.runs - 1, Math.floor(leg)), f = smooth(clamp(leg - i, 0, 1)), dir = i % 2 ? 1 - f : f;
       this.batters.forEach((m, n) => {
@@ -936,7 +871,6 @@ export class Ground {
     }
   }
   private shadowBall() {
-    // Drawn large so it can be seen from the stand, and near its real size close up.
     const b = this.ball.position, near = clamp(b.distanceTo(this.cam.position) / 80, 0.4, 1);
     this.ball.scale.setScalar(near);
     this.ballShadow.position.set(b.x, 0.1, b.z);
@@ -947,13 +881,11 @@ export class Ground {
   private smash(from: number, dir: number) {
     for (let i = from; i < from + 3; i++) { const s = this.stumps[i]!; s.v.set((Math.random() - 0.5) * 7, 7 + Math.random() * 5, -dir * (5 + Math.random() * 6)); s.spin = 6 + Math.random() * 8; }
   }
-  /** The last big moment, for anyone who wants to make more of it. */
-  blank = false; // the front page puts its own word in front of the big screens
+  blank = false;
   said: { word: string; colour: string; at: number } | null = null;
   private sign(text: string, colour: string) { this.said = { word: text, colour, at: performance.now() }; this.drawBoard(text, colour); this.drawScreen(this.blank ? ' ' : text, colour); this.board.until = performance.now() + 2200; }
 
   private people(dt: number, time: number) {
-    // Between balls the bowler walks back and runs in, so he is ready at the crease when the next ball lands.
     const s = this.sinceBall, bw = this.bowler;
     if (s > 1.15) {
       const back = BOWL_Z + 17, k = clamp((s - 1.15) / 0.45, 0, 1), inn = smooth(clamp((s - 1.6) / 1.0, 0, 1));
@@ -981,7 +913,6 @@ export class Ground {
       f.legs[1]!.rotation.x = -sw;
       const up = f.cheer > 0 ? 1 : 0;
       if (f.bat && !f.run) {
-        // Between balls the bat comes back to rest. Both hands stay on it: each arm points at its own place on the handle.
         if (!this.net && (!this.play || this.play.done)) f.bat.rotation.z *= Math.exp(-dt * 6);
         f.arms.forEach((arm, i) => {
           const way = V(0, (i === 1) === this.leftHanded ? -0.05 : -0.32, 0).applyEuler(f.bat!.rotation).add(f.bat!.position).sub(arm.position), len = way.length();
@@ -1026,7 +957,6 @@ export class Ground {
     } else if (this.pose) {
       this.orbit.a = lerp(this.orbit.a, this.orbit.goal, 1 - Math.exp(-dt * 5));
       const o = this.pose, a = this.orbit.a + (this.still ? 0 : Math.sin(time * 0.15) * 0.04), c = Math.cos(a), s = Math.sin(a);
-      // A tall screen sees a narrow slice, so stand further back.
       const k = tall ? 1.18 : 1;
       look = V(...o.look);
       pos = V(...o.pos).sub(look).multiplyScalar(k);
@@ -1034,15 +964,12 @@ export class Ground {
       this.cam.fov = o.fov * (tall ? 1.25 : 1);
       if (p?.path && p.t > 0.4 && o.follow) look.lerp(this.ball.position, o.follow * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))));
     } else if (this.facing) {
-      // Over the batter's shoulder, so the bowler, the ball and your own bat are all in view.
       pos = V(1.7, 4.7, BAT_Z - 7.2);
       look = V(-0.35, tall ? 2.3 : 1.1, 4);
-      // Nobody runs across in front of the fan.
       for (const f of this.fielders) f.root.visible = f.at.distanceTo(this.cam.position) > 13;
       this.cam.fov = tall ? 50 : 38;
       if (p?.path && p.t > 0.4) look.lerp(this.ball.position, 0.7 * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.3) / 0.6, 0, 1))));
     } else if (this.view === 'live' && (this.angle === 'stumps' || this.angle === 'batter')) {
-      // Down on the pitch: from the bowler's stumps, or through the batter's eyes. Turn your head to follow the hit.
       const eyes = this.angle === 'batter';
       this.orbit.a = lerp(this.orbit.a, this.orbit.goal, 1 - Math.exp(-dt * 5));
       pos = eyes ? V(-0.2, 3.3, BAT_Z + 1.4) : V(0.2, 1.5, BOWL_Z - 1.2);
@@ -1132,7 +1059,6 @@ export class Ground {
     this.adapt(now);
   }
   paint() { if (this.director?.draw) this.director.draw(this.renderer, this.scene, this.cam); else this.renderer.render(this.scene, this.cam); }
-  /** A slow phone gets fewer pixels, then no shadows, then a thinner crowd, rather than a stutter. */
   private adapt(now: number) {
     if (this.easy) { this.frames = this.since = 0; return; }
     if (++this.frames < 45) return;
@@ -1144,7 +1070,6 @@ export class Ground {
     this.frames = 0;
     this.since = now;
   }
-  /** Advances the scene. Also used by the screenshot tests to step time by hand. */
   step(dt: number) {
     this.resize();
     const time = (this.crowdU.uTime.value += this.still ? 0 : dt);

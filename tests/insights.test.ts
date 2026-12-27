@@ -8,7 +8,6 @@ import { makeLlm } from '../server/llm.ts';
 
 const meta: GameMeta = { game: 1, teams: ['JAI', 'KOL'], toss: { winner: 'JAI', elected: 'bat' }, venue: 'Aravalli Oval, Jaipur', overs: 20 };
 const off = makeLlm([], 0);
-/** A whole match with real win chances, kept so that any moment of it can be looked at. */
 function match(seed: number) {
   const g = newGame(meta), balls: Ball[] = [], rnd = seeded(seed);
   for (let seq = 1; !g.result; seq++) {

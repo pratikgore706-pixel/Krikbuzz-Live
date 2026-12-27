@@ -21,6 +21,12 @@ Every ball has a number (`seq`) that only goes up by one. The phone remembers th
 
 So balls come in order, with no gap and no repeat, even if a new ball is bowled in the middle of catching up. A ball is always saved before it is announced, so a server crash cannot lose one that fans have seen. If one of our own servers misses a message from Redis, it notices the skipped number and refills itself the same way.
 
+## What about a ball that is late?
+
+When 50 fans were timed from two places in the world, everyone got a ball in about 0.15 seconds, but now and then one single connection stalled for a second or more while the other 49 had the ball already. The server had sent it. It was stuck on the way.
+
+A ball comes every 2.4 seconds, so the phone knows when the next one is due. If it is a third of a second overdue, the phone also asks for it with an ordinary request, which travels on a connection of its own. Whichever comes first is shown, and the other copy is ignored because its number is already known. The server helps too: it sends four tiny pings behind each ball, so a lost packet is noticed at once.
+
 The app also hangs up if it hears nothing for 12 seconds, because phones often do not notice a dead connection.
 
 ## How do you stop the AI from inventing stats?

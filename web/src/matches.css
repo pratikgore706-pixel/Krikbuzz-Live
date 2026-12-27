@@ -1,4 +1,3 @@
-/* ---------- all the matches ---------- */
 .matches main { max-width: 1240px; margin: 0 auto; padding: 32px 16px 64px; } .matches h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; } .matches h2 { font-size: 14px; font-weight: 600; color: var(--ink2); margin: 32px 0 8px; }
 .find { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); } .search:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink); } .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); } .search input::placeholder { color: var(--ink2); opacity: 1; } .find .seg button { min-height: 34px; }
 .matches ul { border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); } .matches li + li { border-top: 1px solid var(--line); }
@@ -8,13 +7,11 @@
 .matches .second { margin-top: 12px; } .matches .fine { margin-top: 32px; color: var(--ink2); font-size: 14px; max-width: 64ch; }
 @media (max-width: 640px) { .matches main { padding-top: 20px; } .matches li a { grid-template-columns: minmax(0, 1fr); gap: 10px; } .matches li .act { display: none; } .about-it { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; align-items: baseline; font-size: 14px; } .find .seg { flex: 1; } .find .seg button { flex: 1; text-align: center; } }
 
-/* The match being played wears the colours of the side that is batting. */
 .matches .on-now { box-shadow: none; background: none; } .on-now li { border-radius: 14px; } .on-now li a { padding: 20px 22px; } .on-now li a:hover { background: rgba(255, 255, 255, .06); } .on-now .sides p, .on-now .sides .on, .on-now .about-it, .on-now .about-it small, .on-now .sides small { color: #fff; } .on-now .sides p:not(.on) { opacity: .86; } .on-now .sides strong { font-size: 18px; } .on-now .sides b { font-size: 26px; font-weight: 780; font-stretch: 108%; line-height: 1; min-width: 86px; } .on-now .about-it b { font-weight: 680; } .on-now .pulse.live { background: #ff5a64; }
 .on-now .act { justify-self: end; color: #2b1a00 !important; background: #ffc23d; border-radius: 10px; padding: 9px 14px; }
 .matches li a { position: relative; } .matches ul:not(.on-now) li[data-team] a::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 2px 2px 0; background: var(--team); }
 .matches ul:not(.on-now) .sides b { font-size: 18px; font-weight: 700; }
 
-/* ---------- where the teams and the fans stand ---------- */
 .matches aside { display: grid; gap: 0 24px; align-content: start; } .board-card { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 12px 16px 14px; } .board-card > small { display: block; margin-top: 10px; font-size: 13px; line-height: 1.35; }
 .points th, .points td { padding: 9px 5px; font-size: 14px; } .points td:last-child, .points thead th:last-child { padding-right: 0; } .points tbody th { font-weight: 600; } .points tbody th { display: flex; align-items: center; gap: 10px; line-height: 1.2; } .points td b { font-size: 18px; font-weight: 760; } .points tbody tr:first-child td b { background: #ffc23d; color: #2b1a00; border-radius: 7px; padding: 3px 8px 1px; }
 .last5 { display: flex; gap: 3px; margin-top: 5px; } .last5 i { width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; padding-top: 1px; background: var(--raised); color: var(--ink2); } .last5 .W { background: #0b7a4b; color: #fff; }

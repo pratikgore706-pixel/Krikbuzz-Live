@@ -22,7 +22,6 @@ export function playTo(stop: (g: GameState) => boolean, seed = 4) {
   return { g, balls };
 }
 const off = makeLlm([], 0);
-/** A stand-in AI that says whatever the test tells it to. */
 const fake = (reply: (system: string, user: string) => string | number) => makeLlm([{ name: 't', url: 'http://t', key: 'k', model: 'm' }], 1000, () => {}, (async (_u: any, init: any) => {
   const { messages } = JSON.parse(init.body), r = reply(messages[0].content, messages[1].content);
   return typeof r === 'number' ? new Response('no', { status: r }) : new Response(JSON.stringify({ choices: [{ message: { content: r } }] }));
@@ -200,7 +199,7 @@ describe('small talk in Ask', () => {
     const r = await hi(q);
     expect(r).toMatchObject({ answered: true, chat: true, proof: [] });
     expect(r.answer).toMatch(/^(Hello|I'm good|नमस्ते|मैं बढ़िया)/);
-    expect(r.answer).toContain(tally(g.current)); // the one fact in it is the real score
+    expect(r.answer).toContain(tally(g.current));
     expect(r.ideas).toHaveLength(3);
   });
   it('answers thanks, goodbye and "what can you do?"', async () => {
@@ -338,7 +337,7 @@ describe('one Gemini key, several free models', () => {
     await soon();
     expect(waiting).toHaveLength(1);
     quick = true;
-    await llm.ask({ system: 's', user: 'u' }); // the model is well again
+    await llm.ask({ system: 's', user: 'u' });
     c.push(dots[1]!);
     await soon();
     waiting[0]!();
@@ -366,14 +365,14 @@ describe('one Gemini key, several free models', () => {
     try {
       const borrow = () => llm.ask({ system: 's', user: 'u', background: 'borrow' });
       expect(await borrow()).toBe('ok');
-      expect(await borrow()).toBe(null); // too soon after the last one
+      expect(await borrow()).toBe(null);
       for (let i = 0; i < 100; i++) { vi.advanceTimersByTime(20_000); await borrow(); }
       expect(asked).toHaveLength(30);
       vi.advanceTimersByTime(86_400_000);
       left = '500';
       expect(await borrow()).toBe('ok');
       vi.advanceTimersByTime(20_000);
-      expect(await borrow()).toBe(null); // half of the day is left, and that half belongs to fans
+      expect(await borrow()).toBe(null);
       expect(await llm.ask({ system: 's', user: 'u' })).toBe('ok');
     } finally { vi.useRealTimers(); }
   });
@@ -397,7 +396,7 @@ describe('one Gemini key, several free models', () => {
     const c = makeCommentator(llm, { batchMs: 0, langs: () => ['en'], viewers: () => fans, log: () => {}, save: async (b) => { saved.push(b.seq); } });
     const dots = balls.filter((b) => b.legal && !b.runs && !b.wicket).slice(0, 12);
     for (const b of dots.slice(0, 11)) c.push(b);
-    expect(seen.size).toBe(0); // nobody is watching, so no free call is spent
+    expect(seen.size).toBe(0);
     fans = 1;
     c.push(dots[11]!);
     await new Promise((r) => setTimeout(r, 40));

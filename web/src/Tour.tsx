@@ -1,15 +1,11 @@
-/**
- * The guided tour. The ball from the logo points at one part of the screen at a time and says what it is for.
- * The page underneath is never blocked: the match goes on, and what it points at can really be pressed.
- */
+/** The guided tour. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { get, isPast, isWide, leaveTour, set, useStore, type Tab } from './store';
 import { Icon, Mascot } from './bits';
 import './tour.css';
 
 type S = ReturnType<typeof get>;
-interface Step { at: string; /** The section to show while talking about it. The live one if not given. */ tab?: Tab; title: string; /** What the button is called on a phone, where it is another word. */ phone?: string; text: string; /** Something to press, and how to tell that it was pressed. */ go?: { say: () => string; done: (now: S, before: S) => boolean } }
-/** One button of the pill, counted from the first. */
+interface Step { at: string; tab?: Tab; title: string; phone?: string; text: string; go?: { say: () => string; done: (now: S, before: S) => boolean } }
 const button = (n: number) => `.sections button:nth-of-type(${n})`;
 const LIVE: Step[] = [
   { at: '', title: "Hi, I'm your guide", text: 'A minute with me and you will know your way around. The match carries on behind me, and you can leave whenever you like.' },
@@ -25,7 +21,6 @@ const LIVE: Step[] = [
   { at: '.ask-fab', title: 'Ask me anything', text: 'Type or speak a question about this match. I count every number from the balls, and I will show you which ones. If the match cannot answer it, I say so.' },
   { at: '.topbar nav', title: 'Your corner', text: 'The dark switch, your profile and points, the language, sound and wicket alerts. The whole list of what you can do is here too, and so am I, whenever you want me back.' },
 ];
-/** A finished match has nothing to predict or chat about, but it can be played again. */
 const PAST: Step[] = [
   { at: '.lookback', title: 'This match is over', text: 'You can still watch all of it. Play it from the first ball, with the result hidden until you get there, or see only the sixes and wickets.' },
   { at: button(1), title: 'Commentary', phone: 'Match', text: 'The story of the match, and every ball in words. Press a ball to watch it again.' },
@@ -48,7 +43,6 @@ export default function Tour() {
     before.current = get();
     if (!s.at) { setBox(null); card.current?.querySelector<HTMLElement>('.primary')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions); return; }
     const el = () => document.querySelector(s.at);
-    // The tab may have only just changed, so look again once it has been drawn.
     const start = requestAnimationFrame(() => {
       if (!el()) { const to = step! + way.current; set({ tour: STEPS[to] ? to : null }); return; }
       const low = s.at === '.lookback';
@@ -57,7 +51,6 @@ export default function Tour() {
       see();
       card.current?.querySelector<HTMLElement>('.primary')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     });
-    // The page keeps moving under a live match, so keep measuring.
     const see = () => setBox((old) => { const b = el()?.getBoundingClientRect() ?? null; return old && b && old.top === b.top && old.left === b.left && old.height === b.height && old.width === b.width ? old : b; });
     const t = setInterval(see, 150);
     return () => { cancelAnimationFrame(start); clearInterval(t); };
@@ -78,7 +71,6 @@ export default function Tour() {
 
   const pad = 6, W = innerWidth, H = innerHeight, cw = Math.min(380, W - 24), need = card.current?.offsetHeight || 240;
   const b = box && { top: Math.max(4, box.top - pad), left: Math.max(4, box.left - pad), right: Math.min(W - 4, box.right + pad), bottom: Math.min(H - 4, box.bottom + pad) };
-  // Beside the thing if there is room, else under it, else over it. Never on top of it unless there is nowhere else.
   let place: { left: number; top: number };
   if (!b) place = { left: (W - cw) / 2, top: Math.max(12, (H - need) / 2) };
   else {
@@ -90,7 +82,6 @@ export default function Tour() {
     else place = { left: across, top: H - need - 12 };
   }
   const last = step === STEPS.length - 1, did = tried === step;
-  // The ball looks at what it is talking about.
   const dx = b ? (b.left + b.right) / 2 - place.left - 30 : 0, dy = b ? (b.top + b.bottom) / 2 - place.top - 30 : 0, far = Math.hypot(dx, dy) || 1;
   return (
     <div className="tour" role="dialog" aria-label="A guide to the match page">

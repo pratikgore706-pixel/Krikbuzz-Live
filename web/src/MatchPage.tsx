@@ -41,10 +41,8 @@ export default function MatchPage({ id }: { id: string }) {
     return () => { dead = true; stop?.(); hush(); };
   }, [id]);
 
-  // The loading screen has done its work: from here on, each part shows its own shape until it is ready.
   useEffect(() => { ready(); fetchRest(); }, []);
 
-  // The guide opens by itself on a live match and on a finished one. It waits until the page is there and nothing else is talking.
   const quiet = status === 'ready' && !sheet && !catchUp && tour == null;
   useEffect(() => {
     if (!quiet || toured(id)) return;
@@ -53,13 +51,11 @@ export default function MatchPage({ id }: { id: string }) {
   }, [quiet, id]);
 
   useEffect(() => onBall((b) => {
-    // Someone back in over 7 should not hear over 15.
     if (get().at != null) return;
     if (get().sound) ballSound(b);
     if (get().voice) setTimeout(() => get().voice && speak(lineFor(get().balls.find((x) => x.seq === b.seq) ?? b, get().lang), get().lang, !!b.wicket || !!b.boundary), 450);
   }), []);
 
-  // The match is heard from the start. Browsers stay silent until the first press or key, so the crowd joins in then.
   useEffect(() => {
     if (isPast(id)) return;
     const start = (e?: Event) => { if (!(e?.target as Element | null)?.closest?.('.listen')) setSound(get().sound); };
@@ -79,7 +75,6 @@ export default function MatchPage({ id }: { id: string }) {
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
   const tabs = TABS.filter((t) => !isPast(id) || (t.id !== 'predict' && t.id !== 'chat'));
-  // A floating pill in a strip of its own: down the right edge on a computer, under the thumb on a phone. It never lies over the match.
   const sections = (
     <nav className={`sections ${wide ? 'rail' : 'dock'}`} aria-label="Match sections" style={{ '--on': tabs.findIndex((t) => t.id === tab), '--of': tabs.length } as CSSProperties}><i aria-hidden="true" />{tabs.map((t) => (
       <button key={t.id} className={t.id === 'predict' ? 'long' : undefined} aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>

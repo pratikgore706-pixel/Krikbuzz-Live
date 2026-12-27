@@ -1,4 +1,4 @@
-/** Sliding-window rate limit. Shared through Redis when there is one, so two servers count together. */
+/** Sliding-window rate limit. */
 import type { Redis } from 'ioredis';
 
 const LUA = `
@@ -28,7 +28,6 @@ export function makeLimiter(redis: Redis | null, cluster = "") {
     list.push(now);
     return 0;
   };
-  /** Returns 0 when allowed, otherwise how many milliseconds to wait. */
   return async function take(key: string, max: number, windowMs: number): Promise<number> {
     if (!redis) return local(key, max, windowMs);
     try {
@@ -37,4 +36,3 @@ export function makeLimiter(redis: Redis | null, cluster = "") {
     } catch { return local(key, max, windowMs); }
   };
 }
-export type Limiter = ReturnType<typeof makeLimiter>;

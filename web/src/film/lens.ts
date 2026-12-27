@@ -11,7 +11,6 @@ export class Lens {
   private w = 0; private h = 0;
   private far!: THREE.WebGLRenderTarget; private main!: THREE.WebGLRenderTarget; private over!: THREE.WebGLRenderTarget; private glow: THREE.WebGLRenderTarget[] = [];
   private back = pass(/* glsl */ `uniform sampler2D uPic; uniform vec2 uPx, uStreak; uniform float uBlur, uDim;
-// A lens out of focus turns every light into a disc. Samples run round a spiral that fills one.
 void main(){ vec3 s = vec3(0.); float n = 0., l = max(0., log2(max(uBlur, .001) * .34)); float a0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * .5;
   for (int i = 0; i < TAPS; i++) { float k = (float(i) + .5) / float(TAPS), r = sqrt(k), a = float(i) * 2.39996 + a0; vec2 d = vec2(cos(a), sin(a)) * r * uBlur * uPx + uStreak * (k * 2. - 1.); vec3 c = min(textureLod(uPic, vUv + d, l).rgb, vec3(14.)); float w = .82 + .18 * r; s += c * w; n += w; }
   gl_FragColor = vec4(s / n * uDim, 1.); }`, { uPic: { value: null }, uPx: { value: new THREE.Vector2() }, uStreak: { value: new THREE.Vector2() }, uBlur: { value: 0 }, uDim: { value: 1 } }, { defines: { TAPS: 40 } });
@@ -24,7 +23,6 @@ void main(){ vec3 s = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x
   readonly grade = pass(/* glsl */ `uniform sampler2D uPic, uGlow; uniform vec2 uSize, uFrom; uniform float uTime, uRush, uShock, uGain, uFlash, uExpose;
 vec3 aces(vec3 v){ v = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * v; vec3 a = v * (v + .0245786) - .000090537, b = v * (.983729 * v + .432951) + .238081; return clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * (a / b), 0., 1.); }
 void main(){ vec2 uv = vUv, asp = vec2(uSize.x / uSize.y, 1.), d = (uv - uFrom) * asp; float r = length(d);
-  // The knock of bat on ball runs outwards as a ring that bends the picture.
   if (uShock > 0. && uShock < 1.4) { float k = r - uShock; uv -= normalize(d + 1e-5) / asp * exp(-k * k * 300.) * .02 * (1. - uShock / 1.4); }
   vec2 c = uv - .5; float off = dot(c, c); vec3 s = vec3(0.);
   if (uRush > .002) { float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); for (int i = 0; i < 10; i++) { vec2 q = uv - (uv - uFrom) * uRush * (float(i) + j) / 10.; s += vec3(texture2D(uPic, q + c * off * .008).r, texture2D(uPic, q).g, texture2D(uPic, q - c * off * .008).b); } s *= .1; }
@@ -37,8 +35,6 @@ void main(){ vec2 uv = vUv, asp = vec2(uSize.x / uSize.y, 1.), d = (uv - uFrom) 
   float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 7.) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5; s += g * .028 * (1. - .6 * s.g);
   gl_FragColor = vec4(s * uGain, 1.); }`, { uPic: { value: null }, uGlow: { value: null }, uSize: { value: new THREE.Vector2() }, uFrom: { value: new THREE.Vector2(0.5, 0.5) }, uTime: { value: 0 }, uRush: { value: 0 }, uShock: { value: -1 }, uGain: { value: 1 }, uFlash: { value: 0 }, uExpose: { value: 1 } });
 
-  /** Blur is in thousandths of the picture's height. */
-  /** Share of the screen's own dots that are really drawn. */
   scale = 1;
   blur = 0; dim = 1; streak = new THREE.Vector2();
   constructor(private lite: boolean) { this.back.defines.TAPS = lite ? 24 : 40; this.quad.frustumCulled = false; }
@@ -55,12 +51,10 @@ void main(){ vec2 uv = vUv, asp = vec2(uSize.x / uSize.y, 1.), d = (uv - uFrom) 
   }
   private run(r: THREE.WebGLRenderer, m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; r.setRenderTarget(to); r.render(this.quad, this.flat); }
 
-  /** far: the stadium. near: the ball and what it touches. glass: drawn last, and it looks through at everything before it. */
   shoot(r: THREE.WebGLRenderer, far: [THREE.Scene, THREE.Camera], near: [THREE.Scene, THREE.Camera] | null, glass: [THREE.Scene, THREE.Camera, (pic: THREE.Texture, w: number, h: number) => void] | null) {
     const s = r.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.scale).round();
     this.size(s.x, s.y);
     const auto = r.autoClear;
-    // A blurred stadium needs far fewer dots.
     const soft = this.blur > 9 ? 0.4 : this.blur > 3 ? 0.62 : 1;
     this.far.viewport.set(0, 0, Math.round(s.x * soft), Math.round(s.y * soft));
     if (soft < 1) { this.small ??= []; let t = this.small.find((q) => q.width === Math.round(s.x * soft)); if (!t) { t = new THREE.WebGLRenderTarget(Math.round(s.x * soft), Math.round(s.y * soft), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }); this.small.push(t); } r.setRenderTarget(t); r.clear(); r.render(...far); this.back.uniforms.uPic!.value = t.texture; this.pad = t.height; }

@@ -5,9 +5,8 @@ import { Avatar, Icon, Logo } from './bits';
 
 const to = (path: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(path); scrollTo(0, 0); };
 
-export function Header({ match, children }: { /** The match page shows the switch between the live match and the list. There a phone needs the room, so only the mark is shown. */ match?: boolean; children?: ReactNode }) {
+export function Header({ match, children }: { match?: boolean; children?: ReactNode }) {
   const { user, theme } = useStore(), dark = theme === 'night';
-  // The live match and the list of matches are one tap apart, both ways. A finished match belongs to the list.
   const list = location.pathname === '/matches', live = !!match && !isPast(location.pathname.slice(3));
   return (
     <header className={`topbar ${match || list ? 'in-match' : ''}`}>

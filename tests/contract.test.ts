@@ -29,7 +29,6 @@ const until = async (f: () => boolean | Promise<boolean>, ms = 20_000) => { cons
 beforeAll(async () => {
   server = await buildApp({ port: 0, host: '127.0.0.1', databaseUrl: process.env.TEST_DATABASE_URL ?? '', dataDir: 'memory', redisUrl: process.env.TEST_REDIS_URL ?? '', jwtSecret: 'test', adminEmail: 'boss@test.in', adminPassword: 'bosspass', ballMs: BALL_MS, retainGames: 3, vapidSubject: 'https://x.test', llmDailyLimit: 0, commentaryBatchMs: 0, logLevel: 'silent' });
   await server.start();
-  // Ask for a high port ourselves. Some computers hand out low ones that fetch refuses to use.
   for (let i = 0; ; i++) {
     try { await server.app.listen({ port: 20_000 + Math.floor(Math.random() * 40_000), host: '127.0.0.1' }); break; } catch (e: any) { if (i > 20 || !['EADDRINUSE', 'EACCES'].includes(e.code)) throw e; }
   }
@@ -178,7 +177,6 @@ describe('realtime', () => {
 
 describe('predictions', () => {
   const now = () => { const r = server.matches.get('demo')!.row; return { game: r.game, innings: r.innings, over: r.over_no }; };
-  /** Waits for a point with time to act before the next over starts. */
   const calm = () => until(() => { const b = server.matches.get('demo')!.balls.at(-1); return !!b && b.over < 17 && b.ball <= 2 && b.score.wickets <= 4 && (b.score.need == null || b.score.need > 60); }, 60_000);
   it('knows which overs are locked', () => {
     const at = { game: 2, innings: 1, over: 5 };
@@ -197,7 +195,6 @@ describe('predictions', () => {
     await calm();
     const at = now();
     expect((await call('/api/matches/demo/predictions', { innings: at.innings, over: at.over, bucket: '0-5' }, t)).body.error).toBe('locked');
-    // Ten taps at the same instant: exactly one counts.
     const tries = await Promise.all(Array.from({ length: 10 }, () => call('/api/matches/demo/predictions', { innings: at.innings, over: at.over + 1, bucket: '6-10' }, t)));
     expect(tries.map((r) => r.status).sort()).toEqual([201, ...Array(9).fill(409)]);
     let mine: any;
@@ -219,7 +216,6 @@ describe('predictions', () => {
     expect((await call('/api/matches/demo/leaderboard')).body.leaderboard.some((r: any) => r.userId === id)).toBe(false);
   });
   it('never accepts a guess after the first ball of that over', async () => {
-    // Fire guesses non-stop across an over boundary and compare their times with the ball that locked it.
     const fans = await Promise.all(Array.from({ length: 25 }, fan));
     await calm();
     const at = now(), target = at.over + 1;
@@ -278,9 +274,9 @@ describe('wicket alerts', () => {
     const push = await makePush(server.db, 'https://x.test', () => {}, (async (s: any, body: string) => { sent.push(`${s.endpoint} ${JSON.parse(body).title}`); }) as any);
     await push.save('alerts', { endpoint: 'one' });
     await push.wicket(out, 12);
-    await push.wicket(out, 3); // too soon for this phone
+    await push.wicket(out, 3);
     await push.save('alerts', { endpoint: 'two' });
-    await push.wicket(out, 0); // but not for the phone that has just joined
+    await push.wicket(out, 0);
     expect(sent).toEqual(['one Wicket alerts are on', 'one Wicket! A Batter bowled, 12', 'two Wicket alerts are on', 'two Wicket! A Batter bowled, 0']);
     await push.remove('one');
     await push.remove('two');
@@ -318,7 +314,6 @@ describe('ask, summaries and the endless match', () => {
 describe('a bad day on the network', () => {
   it('leaves 40 fans who keep dropping with the same scorecard as the server, into the next match', async () => {
     const live = server.matches.get('demo')!, start = live.lastSeq;
-    // Long enough to cross into another innings or match most times, with every fan cut off at moments of their own.
     const end = start + 160;
     const all = await Promise.all(Array.from({ length: 40 }, async () => {
       const got: Ball[] = [];
@@ -408,7 +403,6 @@ describe('people who try to break in', () => {
   it('gives points to nobody but the fan who guessed, and counts them the same way a person would', async () => {
     const live = server.matches.get('demo')!, fans = await Promise.all(Array.from({ length: 12 }, fan)), picks = ['0-5', '6-10', '11+'] as const;
     const ids = await Promise.all(fans.map(async (t) => (await call('/api/auth/me', undefined, t)).body.user.id as string));
-    // Each fan guesses at random for a while, on whatever over comes next.
     const until160 = live.lastSeq + 160;
     while (live.lastSeq < until160) {
       const { innings, over_no } = live.row;
@@ -445,26 +439,21 @@ describe('finished matches', () => {
     expect(match).toMatchObject({ id: g.id, status: 'finished' });
     expect(balls.every((b: Ball) => b.game === g.game)).toBe(true);
     expect(balls.map((b: Ball) => b.seq)).toEqual(balls.map((_: Ball, i: number) => balls[0].seq + i));
-    // Count the whole match again from its balls. It must give the scores and the result on the card.
     const again = replay(meta, balls);
     expect(again.result).toEqual(g.result);
     expect(g.scores.map((s: any) => [s.team, s.runs, s.wickets])).toEqual(again.innings.map((i) => [i.batting, i.runs, i.wickets]));
     expect(summaries).toHaveLength(2);
     expect((await call(`/api/matches/${g.id}/balls?since=${balls.at(-4).seq}`)).body.balls).toHaveLength(3);
-    // Ask answers from that match, not from the one being played now.
     const said = (await call(`/api/matches/${g.id}/ask`, { question: 'score' })).body;
     expect(said.answer).toContain(`${again.current.runs}/${again.current.wickets}`.replace('/10', ''));
     expect(said.proof.flatMap((p: any) => p.seqs).every((s: number) => s >= balls[0].seq && s <= balls.at(-1).seq)).toBe(true);
-    // The page of matches shows when it ended, and the score of the one being played.
     expect(Math.abs(g.at - new Date(balls.at(-1).ts).getTime())).toBeLessThan(2000);
     let now: any;
     await until(async () => { now = (await call('/api/matches')).body.matches[0]; return now.score.legalBalls > 0; });
-    // Asked again and again, also while a ball is on its way: the two scores in one answer always agree.
     for (let i = 0; i < 60; i++) {
       now = (await call('/api/matches')).body.matches[0];
       if (now.score) expect(now.scores.at(-1)).toMatchObject({ team: now.battingTeam, runs: now.score.runs, wickets: now.score.wickets });
     }
-    // The list of matches stays as it was.
     expect((await call('/api/matches')).body.matches.map((m: any) => m.id)).not.toContain(g.id);
   }, 60_000);
   it('lets nobody predict, chat or bowl in a finished match, and says no to games that are not over', async () => {

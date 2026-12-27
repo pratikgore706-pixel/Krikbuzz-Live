@@ -1,7 +1,4 @@
-/**
- * The live connection. It remembers the last seq, so after any drop it asks for exactly
- * what it missed. Missed balls are collected first and shown as one catch-up story.
- */
+/** The live connection. */
 import type { Ball } from '@shared/types';
 import { api } from './api';
 import { addBalls, addChat, cheered, get, loadLeaders, loadMatch, loadMine, loadUser, set, setCommentary, showCatchUp, showLeaders, startGame } from './store';
@@ -14,10 +11,6 @@ let watchdog: number | undefined;
 let everLive = false;
 let every = 2400, late: number | undefined;
 
-/**
- * A second road for a late ball. Now and then one connection stalls for a second or more on its way across the world. When the next
- * ball is overdue, it is asked for over an ordinary request, which travels on a connection of its own. Whichever comes first is shown.
- */
 function expectBall(tries = 0) {
   clearTimeout(late);
   if (get().viewers > 2000) return;
@@ -39,15 +32,12 @@ function connect() {
   let syncing: Ball[] | null = [];
   const alive = () => {
     clearTimeout(watchdog);
-    // A ball comes every 3 seconds. Long silence means a dead connection the phone has not noticed.
     watchdog = window.setTimeout(() => sock.close(), 12_000);
   };
   alive();
-  // Half of a there-and-back trip is how long a ball takes to get here.
   let sent = 0;
   const trips: number[] = [];
   const ping = () => { if (sock.readyState === 1 && document.visibilityState === 'visible') { sent = performance.now(); sock.send('{"type":"ping"}'); } };
-  // Not while the page is still being built, or the phone's own work would be counted. The quickest of the last few is the truest.
   const first = window.setTimeout(ping, 3000), beat = window.setInterval(ping, 8000);
 
   sock.onmessage = async (e) => {
@@ -73,7 +63,7 @@ function connect() {
         if (everLive && missed.length >= 3) showCatchUp(missed, 'network', lostAt ? Math.round((Date.now() - lostAt) / 1000) : 0);
         everLive = true;
         expectBall();
-        if (!get().user) void loadUser(); // opened without network: the saved login could not be checked until now
+        if (!get().user) void loadUser();
         break;
       }
       case 'game': startGame(m.meta); void loadMine(); break;
@@ -94,7 +84,6 @@ function connect() {
     clearTimeout(late);
     if (stopped) return;
     if (get().conn !== 'tunnel') set((s) => ({ conn: 'lost', lostAt: s.lostAt ?? Date.now() }));
-    // Back off a little more each time, with some randomness so a million phones do not return in the same instant.
     timer = window.setTimeout(connect, Math.min(8000, 400 * 2 ** tries++) * (0.6 + Math.random() * 0.8));
   };
 }
@@ -108,7 +97,6 @@ function overResult(m: { game: number; innings: number; over: number; runs: numb
   const pick = get().mine.find((p) => p.game === m.game && p.innings === m.innings && p.over === m.over);
   if (m.leaders && get().scope === 'all') showLeaders(m.leaders);
   if (!pick) return;
-  // Spread out, so everyone who predicted does not ask the server at once.
   setTimeout(async () => {
     await loadMine();
     const done = get().mine.find((p) => p.id === pick.id);
@@ -138,10 +126,8 @@ export function startLive() {
     ws = null;
   };
 }
-/** Tells the whole stadium. Everyone watching sees it, this fan included, because it goes through the server. */
 export const cheer = () => { if (ws?.readyState === 1) ws.send('{"type":"cheer"}'); };
 
-/** Reconnects so the server learns the new language. */
 export const relang = () => { if (get().conn === 'live') { everLive = false; ws?.close(); tries = 0; } };
 
 export function enterTunnel() {

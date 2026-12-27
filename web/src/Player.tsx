@@ -1,4 +1,4 @@
-/** Players drawn close up in 3D. Until the picture is ready, and on a device that cannot draw it, a flat drawing stands in. */
+/** Players drawn close up in 3D. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
 import type { Act, Part } from './star';
@@ -6,15 +6,12 @@ import { onBall } from './store';
 
 type Kit = typeof import('./star');
 let kit: Kit | null = null, wanted: Promise<Kit | null> | null = null;
-/** Three.js is large, so it is fetched after the page is up. */
 const load = () => (wanted ??= import('./star').then(async (m) => { await document.fonts?.load("800 46px 'Anek Latin Variable'").catch(() => {}); m.getStudio(); return (kit = m); }).catch((e) => { console.warn('3D players unavailable', e); return null; }));
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const lookOf = (name: string, team: TeamCode, part: Part) => ({ name, part, colour: TEAMS[team].day, word: TEAMS[team].city });
 
-// ---------- faces ----------
 const faces = new Map<string, string>(), asked = new Set<string>(), hear = new Set<() => void>();
 let busy = false;
-/** One face at a time, in the gaps, so a full scorecard never makes the page stutter. */
 function work() {
   if (busy || !asked.size) return;
   busy = true;
@@ -36,9 +33,7 @@ export function useFace(name: string, team: TeamCode) {
   return url;
 }
 
-// ---------- the whole player ----------
-/** Stands ready between balls, and plays each live ball: the bowler bowls it, the batter hits it, and one of them is happier than the other. */
-export function Star({ name, team, part, beat }: { name: string; team: TeamCode; part: Part; /** On a page with no live feed, a new number here plays one ball. */ beat?: number }) {
+export function Star({ name, team, part, beat }: { name: string; team: TeamCode; part: Part; beat?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), [ready, setReady] = useState(!!kit), raf = useRef(0);
   const go = useRef<(act: Act) => void>(() => {});
   useEffect(() => { let dead = false; void load().then((k) => !dead && setReady(!!k)); return () => { dead = true; }; }, []);
@@ -62,7 +57,6 @@ export function Star({ name, team, part, beat }: { name: string; team: TeamCode;
       const run = (now: number) => {
         const t = Math.max(0, now - from) / 1000;
         if (t >= LASTS[act]) return show('rest', 0);
-        // On a slow device the players move in bigger steps, so the page and the ground stay quick.
         if (now >= next) { const began = performance.now(); show(act, t); const cost = performance.now() - began; next = cost > 5 ? performance.now() + cost * 4 : 0; }
         raf.current = requestAnimationFrame(run);
       };

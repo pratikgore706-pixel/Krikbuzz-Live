@@ -1,14 +1,10 @@
-/**
- * In-memory picture of each match, fed only by the event bus and the database.
- * Every server keeps one, whether or not it is the server running the simulator.
- */
+/** In-memory picture of each match, fed only by the event bus and the database. */
 import { applyDelivery, newGame, replay, type GameState } from '../shared/engine.ts';
 import type { Ball, Commentary, GameMeta } from '../shared/types.ts';
 import { TEAMS } from '../shared/teams.ts';
 import type { Db } from './db.ts';
 
 const RECENT = 1200;
-/** The furthest back a fan is replayed, about 14 games. Older ones are opened one at a time, under an address of their own. */
 const REPLAY = 3500;
 
 export interface MatchRow { id: string; title: string; status: 'live' | 'upcoming' | 'finished'; loops: boolean; last_seq: number; game: number; innings: number; over_no: number }
@@ -21,15 +17,12 @@ export async function ballsAfter(db: Db, matchId: string, since: number, limit?:
 
 export class Match {
   state: GameState | null = null;
-  /** Balls of the game in progress. */
   balls: Ball[] = [];
-  /** The last stretch of balls, across games. Reconnecting fans are served from here. */
   recent: Ball[] = [];
   constructor(public db: Db, public row: MatchRow) {}
   get id() { return this.row.id; }
   get lastSeq() { return this.recent.at(-1)?.seq ?? this.row.last_seq; }
 
-  /** Where a replay starts for a fan whose last ball was `since`. */
   from(since: number) { return Math.max(since, this.lastSeq - REPLAY); }
 
   async load() {
@@ -47,7 +40,6 @@ export class Match {
     this.state = newGame(meta);
   }
 
-  /** Adds a ball that is already in the database. `applied` is true on the server that bowled it. */
   add(ball: Ball, applied = false) {
     if (!applied && this.state) applyDelivery(this.state, ball, ball.seq);
     this.balls.push(ball);
@@ -61,7 +53,6 @@ export class Match {
     if (b) b.commentary = c;
   }
 
-  /** Missed balls from memory, or null when they are older than what we keep. */
   fromMemory(since: number): Ball[] | null {
     const first = this.recent[0]?.seq;
     if (first == null) return this.row.last_seq === 0 ? [] : null;
@@ -72,7 +63,6 @@ export class Match {
   }
 }
 
-/** A finished game, read-only, under an address of its own: "demo-157" is game 157 of the demo match. */
 export class PastMatch extends Match {
   constructor(db: Db, row: MatchRow, public of: string, meta: GameMeta, balls: Ball[]) {
     super(db, row);
@@ -82,9 +72,8 @@ export class PastMatch extends Match {
   override fromMemory(since: number) { return this.balls.filter((b) => b.seq > since); }
 }
 
-export interface PastGame { id: string; game: number; meta: GameMeta; result: GameState['result']; /** When its last ball was bowled. */ at: number; scores: { team: string; runs: number; wickets: number; overs: string }[] }
+export interface PastGame { id: string; game: number; meta: GameMeta; result: GameState['result']; at: number; scores: { team: string; runs: number; wickets: number; overs: string }[] }
 
-/** Finished games whose balls are still kept. Nothing here touches the live match: it only reads. */
 export function makePast(db: Db, matches: Map<string, Match>) {
   const opened = new Map<string, PastMatch>(), lists = new Map<string, { game: number; list: Promise<PastGame[]> }>();
   return {
@@ -103,7 +92,6 @@ export function makePast(db: Db, matches: Map<string, Match>) {
       if (opened.size > 6) opened.delete(opened.keys().next().value!);
       return m;
     },
-    /** Newest first. The list only changes when a game ends, so it is read once per game. */
     list(m: Match): Promise<PastGame[]> {
       const game = m.state?.result ? m.row.game + 1 : m.row.game, had = lists.get(m.id);
       if (had?.game === game) return had.list;
@@ -113,7 +101,6 @@ export function makePast(db: Db, matches: Map<string, Match>) {
         return games.map((g) => ({ id: `${m.id}-${g.game}`, game: g.game, meta: g.meta, result: g.result, at: Math.max(0, ...ends.filter((e) => e.game === g.game).map((e) => e.data.ts)), scores: ends.filter((e) => e.game === g.game).map((e) => ({ team: e.data.battingTeam, runs: e.data.score.runs, wickets: e.data.score.wickets, overs: e.data.score.overs })) }));
       })();
       lists.set(m.id, { game, list });
-      // A game counts as saved only once the database says so. Until then, ask again next time.
       list.then((l) => { if (l[0]?.game !== game - 1) lists.delete(m.id); }, () => lists.delete(m.id));
       return list;
     },

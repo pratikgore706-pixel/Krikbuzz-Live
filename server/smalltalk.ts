@@ -1,15 +1,10 @@
-/**
- * "Hello", "thank you" and "what can you do?" are not questions about the match, so there is nothing to look up and
- * nothing to refuse. They get one friendly line. The only fact in it is the score, read from the stored balls.
- * A message counts as small talk only when every word in it is small talk: "hi, who is the top scorer?" is a question.
- */
+/** "Hello", "thank you" and "what can you do?" are not questions about the match, so there is nothing to look up and nothing to refuse. */
 import { TEAMS } from '../shared/teams.ts';
 import { oversPhrase, tally, type GameState } from '../shared/engine.ts';
 import type { Lang } from '../shared/types.ts';
 
 type Kind = 'hello' | 'thanks' | 'bye' | 'about' | 'howareyou' | 'nice';
 const list = (s: string) => new Set(s.split(/\s+/));
-/** Words that may sit beside any of the ones below without making it a question. */
 const FILLER = list('there bro bhai bhaiya yaar dude buddy friend sir maam all everyone again to you so very much a lot ji please my the ai krikbuzz bot assistant dost mitra mitranno re are arey o oh and aur ani very जी भाई यार दोस्त मित्रा रे अरे तुम्हाला');
 const WORDS: [Kind, Set<string>][] = [
   ['bye', list('bye goodbye byebye tata alvida goodnight night chalo see later ya cya अलविदा टाटा बाय')],
@@ -29,7 +24,6 @@ export function smallTalk(question: string): Kind | null {
   if (!t) return null;
   const whole = PHRASES.find(([, r]) => r.test(t));
   if (whole) return whole[0];
-  // "Hey, how are you?" is a greeting with a phrase after it.
   const after = t.split(' ').findIndex((w) => !WORDS[2]![1].has(w) && !FILLER.has(w));
   if (after > 0) { const rest = t.split(' ').slice(after).join(' '), p = PHRASES.find(([, r]) => r.test(rest)); if (p) return p[0]; }
   const words = t.split(' ');
@@ -37,7 +31,6 @@ export function smallTalk(question: string): Kind | null {
   return WORDS.find(([, s]) => words.some((w) => s.has(w)))?.[0] ?? null;
 }
 
-/** Questions to start from, in the fan's own language. Every one of them can be answered from the balls. */
 const IDEAS: Record<Lang, [string, string, string]> = {
   en: ['Who is the top scorer?', 'Who is likely to win?', 'How many sixes so far?'],
   hinglish: ['Sabse zyada run kisne banaye?', 'Kaun jeetega?', 'Kitne chhakke lage?'],

@@ -1,17 +1,12 @@
-/**
- * Four fictional city sides. Nobody here is a real cricketer: the demo match is
- * simulated, and we never want to put invented numbers next to a real name.
- */
+/** Four fictional city sides. */
 export type TeamCode = 'JAI' | 'KOC' | 'KOL' | 'LKO';
 export type Role = 'bat' | 'keep' | 'all' | 'pace' | 'spin';
 
 export interface Player {
   name: string;
-  /** Devanagari spelling, used by the Hindi and Marathi commentary. */
   hi: string;
   role: Role;
   hand: 'R' | 'L';
-  /** 0..1 batting and bowling strength, read by the simulator only. */
   bat: number;
   bowl: number;
 }
@@ -21,7 +16,6 @@ export interface Team {
   name: string;
   city: string;
   hi: string;
-  /** Team colour on the day (light) and night (dark) theme. */
   day: string;
   night: string;
   ground: string;
@@ -103,8 +97,6 @@ export const TEAMS: Record<TeamCode, Team> = {
   },
 };
 
-/** Fixtures the demo rotates through. Jaipur v Lucknow is left out on purpose:
- *  their colours are hard to tell apart for a colour-blind fan. */
 export const FIXTURES: [TeamCode, TeamCode][] = [
   ['JAI', 'KOL'], ['KOC', 'LKO'], ['KOL', 'KOC'], ['LKO', 'KOL'], ['KOC', 'JAI'],
 ];

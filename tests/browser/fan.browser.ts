@@ -20,12 +20,10 @@ async function start(ballMs: number) {
 }
 const stop = async () => { const gone = new Promise((r) => server.once('exit', r)); server.kill(); await gone; };
 beforeAll(async () => {
-  // Play one whole match quickly, so there is a finished one to look back at. Then start again at a pace people can follow.
   await start(25);
   while (!(await (await fetch(`${BASE}/api/matches/demo/earlier`)).json()).games.length) await new Promise((r) => setTimeout(r, 500));
   await stop();
   await start(1200);
-  // The ground needs WebGL, and test machines have no graphics card.
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 });
 afterAll(async () => {
@@ -33,11 +31,9 @@ afterAll(async () => {
   if (server) await stop();
   rmSync(data, { recursive: true, force: true });
 });
-// A test that fails must not leave its pages drawing in the background and slow the next one down.
 afterEach(async () => { await Promise.all((browser?.contexts() ?? []).map((c) => c.close())); });
 
 const errors: string[] = [];
-/** Drawn at half sharpness: the layout is the same, and a test machine without a graphics card has a quarter of the work. */
 async function open(width: number, height: number): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 0.5, serviceWorkers: 'block' })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
@@ -45,8 +41,7 @@ async function open(width: number, height: number): Promise<Page> {
   await page.addInitScript(() => {
     localStorage.setItem('kb.guide', '1');
     localStorage.setItem('kb.guide.past', '1');
-    (window as any).__draw = true; // the front page draws its film here even without a graphics card
-    // Hold the ground still from the start: without a graphics card it would take the whole processor. draw(true) lets it go.
+    (window as any).__draw = true;
     let ground: any;
     Object.defineProperty(window, '__ground', { configurable: true, get: () => ground, set: (g) => { ground = g; g.draw = g.setVisible.bind(g); g.setVisible = () => {}; g.draw(false); } });
   });
@@ -56,20 +51,17 @@ async function open(width: number, height: number): Promise<Page> {
   await page.locator('#splash').waitFor({ state: 'detached' });
   return page;
 }
-/** The front page's film draws its first picture and then waits for the test to move it. */
 async function film(page: Page) {
   await page.waitForFunction(() => { const f = (window as any).__film; if (!f?.onFirst) return false; f.onSlow = null; (window as any).__ground.step(0.016); (window as any).__ground.paint(); return true; });
   await page.locator('.screen.film').waitFor();
 }
 const gate = () => { let open = () => {}; return { opened: new Promise<void>((r) => { open = r; }), open: () => open() }; };
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
-/** Predicting asks a visitor to log in, which is how most fans will meet the login. */
 async function predictAsGuest(page: Page) {
   await tab(page, 'Predict');
   await page.locator('.bucket:not([disabled])').first().click();
   await page.getByRole('button', { name: /Play as a guest/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
-  // Overs here last a few seconds. One can end between the login and the pick, and then a fan picks again for the next one.
   const mine = page.locator('.bucket.mine').first();
   for (let i = 0; i < 4 && !await mine.waitFor({ timeout: 4000 }).then(() => true, () => false); i++) await page.locator('.bucket:not([disabled])').first().click({ timeout: 4000 }).catch(() => {});
   await mine.waitFor();
@@ -106,7 +98,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     const box = page.getByPlaceholder('Message the crowd');
     for (let i = 1; i <= 6; i++) { await box.fill(`Shot number ${i}`); await box.press('Enter'); if (i < 6) await page.locator('.msg.mine', { hasText: `Shot number ${i}` }).waitFor(); }
     await page.getByText(/You can send again in/).waitFor();
-    expect(await box.inputValue()).toBe('Shot number 6'); // what they typed is kept
+    expect(await box.inputValue()).toBe('Shot number 6');
   });
 
   it('scrolls the front page from a ball in the dark to broken glass, and the page ends there', async () => {
@@ -117,7 +109,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     const to = (u: number) => page.evaluate((u) => { const t = document.querySelector<HTMLElement>('.tale')!; scrollTo(0, (t.offsetHeight - innerHeight) * u); }, u).then(() => page.waitForFunction((u) => { const f = (window as any).__film, g = (window as any).__ground; if (Math.abs(f.want - u) > 0.01) return false; f.u = f.want; g.step(0.016); g.paint(); return true; }, u));
     await to(1);
     await page.getByRole('heading', { name: 'Too live for your screen.' }).waitFor();
-    // The real score stands over the glass, and there is nothing at all below it.
     await expect.poll(() => page.locator('.end .now-on b').innerText()).toMatch(/^\d+(\/\d| all out)$/);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - Math.round(scrollY))).toBeLessThanOrEqual(1);
     const last = await page.locator('.end .ways').boundingBox();
@@ -143,7 +134,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     for (const name of ['Insights', 'Scorecard', 'Predict']) { await tab(page, name); await page.locator('.waiting').first().waitFor(); }
     data.open();
     await page.locator('.bucket').first().waitFor();
-    // The leaderboard comes from its own request, so its grey shape may leave a moment after the others. None may stay.
     await page.waitForFunction(() => !document.querySelector('.waiting, .sk-board'));
     await page.context().close();
   });
@@ -162,19 +152,15 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('shows a new fan around, lets them try things on the way, and does not ask twice', async () => {
     const page = await open(width, height), card = page.locator('.tcard');
     await page.evaluate(() => localStorage.removeItem('kb.guide'));
-    // On a slow machine enough balls pass between two visits to open "You missed 6 balls" first. A fan closes that, and so does this one.
     await page.addLocatorHandler(page.locator('dialog[open]'), () => page.keyboard.press('Escape'));
-    // The first two visits are without the setting that says this fan has been here before.
     await page.addInitScript(() => { const visits = Number(sessionStorage.getItem('visits')); if (visits < 2) localStorage.removeItem('kb.guide'); sessionStorage.setItem('visits', `${visits + 1}`); });
     await page.goto(`${BASE}/m/demo`);
-    // Nobody has to look for it: it opens by itself. "Not now" is only for now, so it is back on the next visit.
     await card.getByRole('button', { name: 'Not now' }).click();
     await page.waitForTimeout(2000);
     expect(await card.count()).toBe(0);
     await page.reload();
     await card.getByRole('button', { name: 'Show me around' }).click();
     await card.getByRole('heading', { name: 'The ground' }).waitFor();
-    // The page under the tour can be used, and the tour notices.
     await page.getByRole('button', { name: width < 960 ? 'Bigger' : 'Stumps', exact: true }).click();
     await card.getByText('That is it.').waitFor();
     const seen = new Set<string>();
@@ -186,7 +172,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
-    // Every button of the pill is explained, and Ask AI.
     for (const name of [width < 960 ? 'Match' : 'Commentary', 'Insights', 'Scorecard', 'Predict and leaderboard', 'Chat', 'Ask me anything']) expect([...seen]).toContain(name);
     await card.getByRole('button', { name: 'Start watching' }).click();
     await page.goto(`${BASE}/m/demo`);
@@ -232,13 +217,12 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await other.getByRole('button', { name: /settings, Asha/ }).waitFor();
     await page.locator('.mine-btn').click();
     await page.getByRole('button', { name: 'Log out' }).click();
-    await other.locator('.topbar .login').waitFor(); // the other page noticed
+    await other.locator('.topbar .login').waitFor();
     await page.locator('.topbar .login').click();
     await fill({ email, password: 'not-this-one' });
     await box.getByText('That email and password do not match.').waitFor();
     await fill({ password: 'secret-1' });
     await page.getByText('Welcome back, Asha.').waitFor();
-    // A login the server no longer accepts: the fan is told, and asked to log in again.
     await page.evaluate(() => { const t = localStorage.getItem('kb.token')!; dispatchEvent(new StorageEvent('storage', { key: 'x' })); localStorage.setItem('kb.token', `${t}x`); dispatchEvent(new StorageEvent('storage', { key: 'kb.token' })); });
     await page.locator('.topbar .login').waitFor();
   });
@@ -252,7 +236,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(400);
     expect(await theme()).toBe('day');
-    // The front page is always at night, so its own switch is in the settings.
     await page.locator('.mine-btn').click();
     await page.getByRole('dialog').getByRole('switch', { name: /Dark theme/ }).click();
     expect(await theme()).toBe('night');
@@ -264,7 +247,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.locator('.mine-btn').click();
     await page.getByRole('button', { name: 'What you can do here' }).click();
     await page.getByRole('button', { name: /Cut my network/ }).click();
-    const before = await numbers(); // counted from the cut: on a slow machine balls are bowled while the guide opens
+    const before = await numbers();
     while (await numbers() < before + 5) await page.waitForTimeout(400);
     await page.getByRole('button', { name: /Come out/ }).click();
     await page.getByText(/You missed \d+ balls/).waitFor();
@@ -349,7 +332,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
     expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(3);
     await page.getByRole('button', { name: 'Play from the first ball' }).click();
-    // Two balls later it is still moving by itself, and the rest of the match is hidden until then.
     await page.waitForFunction(() => document.querySelectorAll('.feed .row, .row').length >= 3);
     expect(await page.locator('.rewind').innerText()).toMatch(/balls to go/);
     await page.getByRole('button', { name: 'Go to the end' }).click();
@@ -401,7 +383,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('lets the fan bat the last over, and keeps the live score going', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
     await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
-    // Time passes on the ground without drawing it, or a slow test machine would take minutes over one ball.
     await page.evaluate(() => void setInterval(() => (window as any).__ground.step(0.05), 50));
     const before = await score.innerText();
     await page.getByRole('button', { name: "I'm ready" }).click();
@@ -419,7 +400,6 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.mouse.down();
     await page.mouse.move(to, height / 2, { steps: 4 });
     await page.mouse.up();
-    // Wait for the whole drag. A slow machine still draws the steps on the way.
     await expect.poll(async () => Math.abs(await wide() - (right - to))).toBeLessThan(2);
     const now = await wide();
     expect(now).toBeGreaterThan(was + 3);

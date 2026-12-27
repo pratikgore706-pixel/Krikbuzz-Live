@@ -9,27 +9,23 @@ export interface User { id: string; name: string; email: string; role: 'fan' | '
 export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
 export interface Prediction { id: string; game: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns?: number | null; void?: boolean }
 export interface Verdict { over: number; runs: number; bucket: Bucket; points: number }
-export interface Leader { /** Places gained since the table was last shown. */ up?: number; rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
+export interface Leader { up?: number; rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
-export interface QA { id: number; q: string; a?: string; answered?: boolean; /** A hello or a thank you, not a question. */ chat?: boolean; ideas?: string[]; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
+export interface QA { id: number; q: string; a?: string; answered?: boolean; chat?: boolean; ideas?: string[]; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
 export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat';
-/** "over" is a finished game opened to look back at. Nothing more is coming, so it holds no connection. */
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel' | 'over';
 export const isPast = (matchId: string) => /-\d+$/.test(matchId);
 export const inMatch = () => location.pathname.startsWith('/m/');
-/** A match that is still being played, not a finished one opened to look back at. */
 export const inLive = () => inMatch() && !isPast(location.pathname);
-/** Dark until the fan switches it off. It never changes by itself. */
 export type Theme = 'day' | 'night';
 export type TextSize = 'normal' | 'large';
-/** Where the camera stands on the 3D ground. */
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 export type Sheet =
   | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' | 'keep' } | { kind: 'director' }
   | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'listen' } | { kind: 'guide' } | { kind: 'test' }
   | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
-export interface CatchUp { /** Whole matches that finished before the one this story is about. */ earlier: number; story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
+export interface CatchUp { earlier: number; story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
 
 interface State {
   matchId: string;
@@ -40,37 +36,29 @@ interface State {
   game: GameState | null;
   balls: Ball[];
   lastSeq: number;
-  /** The ball a fan has rewound to, or null when they are watching live. */
   at: number | null;
   summaries: Summary[];
   conn: Conn;
   lostAt: number | null;
   viewers: number;
-  /** Milliseconds from the server to this screen, measured now and then. */
   delay: number | null;
-  /** Since this screen opened: balls that came live, balls sent again after a drop, and the drops. */
   heard: { live: number; back: number; drops: number };
   catchUp: CatchUp | null;
   tab: Tab;
   sheet: Sheet | null;
-  /** The Ask AI window is open over the match. */
   asking: boolean;
-  /** Which step of the tour is showing, or null. */
   tour: number | null;
   toast: { id: number; text: string; tone?: 'good' | 'bad' } | null;
   user: User | null;
   chat: ChatMsg[];
   chatState: 'idle' | 'loading' | 'ready' | 'error';
-  /** There are older messages to fetch. */
   chatMore: boolean;
   unread: number;
   poll: { key: string; counts: Record<Bucket, number> } | null;
   mine: Prediction[];
   leaders: Leader[] | null;
   leadersFailed: boolean;
-  /** Points from every match, or only from the one being played. */
   scope: 'all' | 'game';
-  /** How a call turned out, shown for a few seconds when its over ends. */
   verdict: Verdict | null;
   qa: QA[];
   lang: Lang;
@@ -78,25 +66,20 @@ interface State {
   sound: boolean;
   voice: boolean;
   shots: { seqs: number[] | null; label: string } | null;
-  /** This fan is batting: the over they are facing. */
   turn: Turn | null;
-  /** The ground is opened up. */
   big: boolean;
   cam: Cam;
-  /** Explain insights to someone new to cricket. */
   simple: boolean;
   text: TextSize;
 }
 const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
 
-/** The voice and the crowd are on until a fan turns them off, and that choice is remembered. */
 const listening = () => { const on = saved('listen', 'voice,sound'); return { voice: on.includes('voice'), sound: on.includes('sound') }; };
 export const setListening = (to: { voice?: boolean; sound?: boolean }) => {
   set(to);
   remember('listen', (['voice', 'sound'] as const).filter((k) => get()[k]).join());
 };
 
-/** The page wears the theme from the first moment, before anything is drawn. */
 export function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'night' ? '#1a1a1a' : '#ffffff');
@@ -119,20 +102,16 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   set({ toast: { id, text, tone } });
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
-/** The guide opens by itself each time someone opens the site and enters a match, until they have been all the way through it or asked it not to.
- *  "Not now" only lasts until the page is loaded again. A finished match works differently, so it has a short guide of its own. */
 const tourKey = (matchId: string) => (isPast(matchId) ? 'kb.guide.past' : 'kb.guide'), notNow = new Set<string>();
 export const toured = (matchId: string) => notNow.has(tourKey(matchId)) || !!localStorage.getItem(tourKey(matchId));
 export const leaveTour = (forGood: boolean) => { const k = tourKey(get().matchId); notNow.add(k); if (forGood) localStorage.setItem(k, '1'); };
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
 export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground' | 'listen', v: string) => localStorage.setItem(`kb.${k}`, v);
 
-/** Things that want to know about each ball as it lands: the 3D ground, sound and speech. */
 type BallListener = (b: Ball, live: boolean) => void;
 const listeners = new Set<BallListener>();
 export const onBall = (l: BallListener) => { listeners.add(l); return () => void listeners.delete(l); };
 const criers = new Set<(n: number) => void>();
-/** Fans cheering, in groups, as the server counts them. */
 export const onCheer = (l: (n: number) => void) => { criers.add(l); return () => void criers.delete(l); };
 export const cheered = (n: number) => criers.forEach((l) => l(n));
 export type ReplayListener = (balls: Ball[]) => void;
@@ -140,7 +119,6 @@ const replayers = new Set<ReplayListener>();
 export const onReplay = (l: ReplayListener) => { replayers.add(l); return () => void replayers.delete(l); };
 export const playReplay = (balls: Ball[]) => replayers.forEach((l) => l(balls));
 
-// ---------- match data ----------
 interface Snapshot { match: { id: string; status: string; lastSeq: number; viewers: number }; meta: GameMeta | null; balls: Ball[]; summaries: Summary[] }
 declare global { interface Window { __first?: { id: string; reply: Promise<unknown> } } }
 const snapKey = (id: string) => `kb.snap.${id}`;
@@ -150,11 +128,9 @@ export async function loadMatch(matchId: string) {
   let snap: Snapshot;
   let stale: number | null = null;
   try {
-    // The page asked for its match before this code had even arrived. If that answer is good, it saves a trip. It is used once.
     const early = window.__first?.id === matchId ? await window.__first.reply.catch(() => null) as Snapshot | null : null;
     delete window.__first;
     snap = early ?? await api<Snapshot>(`/matches/${encodeURIComponent(matchId)}`);
-    // The service worker may answer from its cache while offline.
     if (!navigator.onLine) stale = snap.balls.at(-1)?.ts ?? Date.now();
   } catch (e: any) {
     const kept = localStorage.getItem(snapKey(matchId));
@@ -171,7 +147,6 @@ export async function loadMatch(matchId: string) {
   return true;
 }
 
-/** Saves the scorecard on the phone, so it opens with no network at all. */
 function keep() {
   const s = get();
   if (!s.meta || isPast(s.matchId)) return;
@@ -181,7 +156,6 @@ function keep() {
   } catch { /* storage full or blocked: the app still works */ }
 }
 
-/** Adds balls in order. Returns false if they belong to a game we do not have yet. */
 export function addBalls(list: Ball[], live: boolean): boolean {
   const s = get();
   const fresh = list.filter((b) => b.seq > s.lastSeq);
@@ -189,7 +163,6 @@ export function addBalls(list: Ball[], live: boolean): boolean {
   if (!s.game || fresh.some((b) => b.game !== s.game!.meta.game) || fresh[0]!.seq !== s.lastSeq + 1) return false;
   for (const b of fresh) applyDelivery(s.game, b, b.seq);
   const last = fresh.at(-1)!;
-  // The engine edits the state in place, so hand React a new object to notice.
   set({ balls: [...s.balls, ...fresh], game: { ...s.game }, lastSeq: last.seq, stale: null });
   if (live) listeners.forEach((l) => fresh.forEach((b) => l(b, true)));
   if (last.ends.over || last.wicket || !live) keep();
@@ -209,13 +182,11 @@ export function showCatchUp(missed: Ball[], why: CatchUp['why'], secondsAway: nu
   const { balls, earlier } = thisMatch(missed);
   const since = balls[0]!.seq - 1;
   set({ catchUp: { balls, earlier, why, secondsAway, story: storyOf(balls, lang) } });
-  // Our own story shows at once. If the AI tells it better, swap that in.
   api<Story & { told: string | null }>(`/matches/${matchId}/catchup?since=${since}&lang=${lang}`).then((r) => {
     const c = get().catchUp;
     if (c?.balls === balls && r.told) set({ catchUp: { ...c, story: { ...c.story, told: r.told } } });
   }).catch(() => {});
 }
-/** On opening the app: did this fan leave mid-match? */
 export async function catchUpFromLastVisit(seen: { seq: number; at: number } | null) {
   const { balls, matchId, lastSeq } = get();
   if (!seen || lastSeq - seen.seq < 6 || Date.now() - seen.at > 3 * 3600_000) return;
@@ -224,13 +195,12 @@ export async function catchUpFromLastVisit(seen: { seq: number; at: number } | n
   if (missed.length >= 6) showCatchUp(missed, 'away', Math.round((Date.now() - seen.at) / 1000));
 }
 
-// ---------- account, predictions, chat, ask ----------
 export async function loadUser() {
   const mine = theToken();
   if (!mine) return;
   try {
     const { user } = await api<{ user: User }>('/auth/me');
-    if (theToken() !== mine) return; // logged out, or in as someone else, while we were asking
+    if (theToken() !== mine) return;
     set({ user });
     await loadMine();
   } catch { /* no network: tried again once the match is live */ }
@@ -242,7 +212,6 @@ export async function signIn(mode: 'login' | 'signup' | 'guest', body: Record<st
   toast(mode === 'login' ? `Welcome back, ${r.user.name}.` : mode === 'guest' ? `Welcome. You are playing as ${r.user.name}.` : `Welcome, ${r.user.name}. Your account is ready.`, 'good');
   void loadMine();
 }
-/** Turns this guest into a full account. Points, picks and messages stay with it. */
 export async function keepGuest(body: Record<string, string>) {
   const { user } = await api<{ user: User }>('/auth/keep', body);
   set((s) => ({ user, chat: s.chat.map((m) => (m.userId === user.id ? { ...m, name: user.name } : m)) }));
@@ -258,9 +227,8 @@ whenLoginEnds((asked) => {
   else toast('You have been logged out. Log in again to predict and chat.');
 });
 watchToken(() => (hasToken() ? void loadUser() : forget()));
-/** Runs `then` straight away for a signed-in fan, or after they log in. */
 export const withUser = async (why: string, then: () => void) => {
-  if (!get().user && hasToken()) await loadUser(); // the page has just opened and the login is still being checked
+  if (!get().user && hasToken()) await loadUser();
   if (get().user) then(); else openSheet({ kind: 'login', why, then });
 };
 
@@ -268,7 +236,6 @@ export const loadMine = async () => {
   if (!get().user) return;
   set({ mine: (await api<{ predictions: Prediction[] }>(`/matches/${get().matchId}/predictions`).catch(() => ({ predictions: get().mine }))).predictions });
 };
-/** Puts up a new table and marks who has climbed or slipped since the one before it. */
 let ranks = new Map<string, number>(), ranked = '';
 export function showLeaders(leaders: Leader[]) {
   const key = `${get().matchId}.${get().scope}`, was = ranked === key ? ranks : new Map<string, number>();
@@ -290,7 +257,6 @@ export async function loadChat() {
   try { const r = await api<{ messages: ChatMsg[]; more: boolean }>(`/matches/${get().matchId}/chat`); set({ chat: r.messages, chatMore: r.more, chatState: 'ready' }); } catch { if (!get().chat.length) set({ chatState: 'error' }); }
 }
 let fetching = false;
-/** The page of messages before the oldest one on the screen. */
 export async function loadEarlierChat() {
   const { matchId, chat, chatMore } = get();
   if (fetching || !chatMore || !chat[0]) return;
@@ -302,9 +268,7 @@ export async function loadEarlierChat() {
 }
 export const addChat = (m: ChatMsg) => set((s) => (s.chat.some((x) => x.id === m.id) ? s : { chat: [...s.chat, m].slice(-500), unread: s.tab === 'chat' ? 0 : s.unread + 1 }));
 
-// ---------- rewind ----------
 let past: { meta: GameMeta; at: number; balls: Ball[]; game: GameState } | null = null;
-/** The match as this fan is looking at it: live, or as it stood at the ball they rewound to. */
 export function useShown(): State {
   const s = useStore();
   if (s.at == null || !s.meta) return s;
@@ -315,7 +279,6 @@ export function useShown(): State {
   const over = (no: number) => past!.balls.some((b) => b.innings === no && b.ends.innings);
   return { ...s, balls: past.balls, game: past.game, summaries: s.summaries.filter((x) => over(x.innings)) };
 }
-/** Goes to the first ball and lets the match play from there. */
 let rolling = false;
 export const playFromStart = () => { const b = get().balls[0]; if (b) { rolling = true; rewindTo(b.seq); scrollTo({ top: 0, behavior: 'smooth' }); } };
 export const wasRolling = () => { const r = rolling; rolling = false; return r; };
@@ -337,14 +300,11 @@ export async function askMatch(q: string) {
     return r.answer as string;
   } catch (e: any) { patch({ error: e.message }); return null; }
 }
-/** Opens Ask AI, with a question already asked if there is one. */
 export const askNow = (q?: string) => { set({ asking: true }); if (q) void askMatch(q); };
 export const go = (path: string) => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); };
 
-/** Wide screens show the ground and one panel side by side. Phones show one thing at a time. */
 export const wideQuery = matchMedia('(min-width: 960px)');
 export const isWide = () => wideQuery.matches;
-/** On a computer the ground opens big, unless this fan made it smaller last time. On a phone it opens small, so the score and sections show. */
 export const opensBig = () => wideQuery.matches && saved<string>('ground', 'big') === 'big';
 
 export async function rename(name: string) {

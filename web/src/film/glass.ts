@@ -1,11 +1,10 @@
-/** The screen itself, as a sheet of glass. It is broken once, ahead of time, into pieces that fit together exactly; a clock then moves every piece. */
+/** The screen itself, as a sheet of glass. */
 import * as THREE from 'three';
 import { LIT, lamps } from './light';
 
 const rnd = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 type P = [number, number];
 
-/** Long cracks run out from where the ball landed and shorter ones join them up. Every corner is shared, so no gap shows until it moves. */
 export function shatter(reach: number, seed = 7): P[][] {
   const r = rnd(seed), spokes = 19, rings: number[] = [];
   for (let q = 0.13; q < reach * 1.5; q *= 1.42 + r() * 0.16) rings.push(q);
@@ -26,7 +25,6 @@ export function shatter(reach: number, seed = 7): P[][] {
 export class Glass {
   readonly root = new THREE.Group();
   readonly u = {
-    /** How far the cracks have run, how long the pieces have been flying, and a slow clock for the drift once time stands still. */
     uCrack: { value: 0 }, uFly: { value: 0 }, uTime: { value: 0 }, uPic: { value: null as THREE.Texture | null }, uSize: { value: new THREE.Vector2(1, 1) },
     uPush: { value: new THREE.Vector3(0, 0, 0) }, uSeen: { value: 1 },
   };
@@ -37,7 +35,6 @@ export class Glass {
       const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, k = [r(), r(), r(), r()];
       const add = (x: number, y: number, z: number, n: [number, number, number], e: number) => { pos.push(x - cx, y - cy, z); home.push(cx, cy); nor.push(...n); ran.push(...k); kind.push(e); };
       const bevel = Math.min(0.02, Math.sqrt(Math.abs(area)) * 0.07), n = ring.length;
-      // Pull every side in by the same small width to make a ground edge that catches light.
       const inner = ring.map((p, i): P => { const d = Math.hypot(p[0] - cx, p[1] - cy) || 1, t = Math.min(0.4, (bevel * 1.7) / d); void i; return [p[0] + (cx - p[0]) * t, p[1] + (cy - p[1]) * t]; });
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, a = ring[i]!, b = ring[j]!, c = inner[i]!, d = inner[j]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o: P = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
@@ -59,14 +56,12 @@ mat3 turn(vec3 a, float t){ float c = cos(t), s = sin(t), o = 1. - c; return mat
       vertexShader: /* glsl */ `attribute vec2 aHome; attribute vec4 aR; attribute float aKind; varying vec3 vN, vP; varying float vK, vOut, vLoose; varying vec4 vR; ${MOVE}
 void main(){
   float d = length(aHome); vec2 way = aHome / max(d, .001); vR = aR; vK = aKind;
-  // Pieces near the hole leave fast, towards you and outwards. Those at the rim of the screen only lean.
   float loose = exp(-d * d * .34) * (.35 + 1.1 * aR.x) + .012 * (1. - smoothstep(3., 6., d)); vLoose = loose;
   float f = uFly * loose, calm = uTime * .12;
   vec3 axis = normalize(vec3(-way.y + (aR.y - .5) * 1.6, way.x + (aR.z - .5) * 1.6, (aR.w - .5) * 1.4));
   float spin = f * (1.1 + 3.4 * aR.w) + min(1., uFly * 2.) * ((aR.x - .5) * .07 + .02) + sin(calm + aR.y * 30.) * .05 * min(1., f * 2.);
   vec3 c = vec3(aHome, 0.) + vec3(way * f * (.95 + 1.5 * aR.y), f * (1.9 * aR.z * aR.z * 1.6 - .55)); c.y -= f * f * .05;
   c += vec3(sin(calm * .8 + aR.z * 20.), cos(calm * .7 + aR.x * 20.), sin(calm + aR.w * 20.)) * .035 * min(1., f * 2.);
-  // A finger or a pointer near a floating piece nudges it away.
   vec2 off = c.xy - uPush.xy; float near = exp(-dot(off, off) * 2.6) * uPush.z * min(1., f * 2.5); c.xy += off * near * .55; spin += near * .7;
   mat3 m = turn(axis, spin); vec3 p = c + m * position; vN = normalize(mat3(modelViewMatrix) * (m * normal)); vec4 v = modelViewMatrix * vec4(p, 1.); vP = v.xyz; vOut = d + length(position.xy) * .2; gl_Position = projectionMatrix * v; }`,
       fragmentShader: /* glsl */ `varying vec3 vN, vP; varying float vK, vOut, vLoose; varying vec4 vR; uniform sampler2D uPic; uniform vec2 uSize; uniform float uCrack, uFly, uSeen; uniform mat4 cameraMatrixWorld;
@@ -77,7 +72,6 @@ void main(){
   if (vOut > uCrack) discard;
   vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.) N = -N;
   vec2 uv = gl_FragCoord.xy / uSize; float moved = min(1., uFly * 3.);
-  // Light bends on its way through, and blue bends a little more than red.
   vec3 T = refract(-V, N, 1. / 1.5); vec2 b = (T.xy - (-V).xy) * vec2(uSize.y / uSize.x, 1.) * (vK > .5 ? .5 : .32) * mix(.35, 1., moved);
   float l = vK > .5 ? 2.2 : .4; vec3 c = vec3(pic(uv + b * .94, l).r, pic(uv + b, l).g, pic(uv + b * 1.07, l).b);
   float nv = max(dot(N, V), 0.), f = .04 + .96 * pow(1. - nv, 5.);
@@ -89,7 +83,6 @@ void main(){
   c = c * (1. - f) + g * (f * 1.5 + (vK > .5 ? .07 : .05));
   if (vK > 1.5) c += vec3(.05, .13, .11) * (.3 + .7 * abs(N.y)) * uSeen;
   else if (vK > .5) c += (vec3(.05, .075, .075) * (1. - abs(N.z)) + .012) * uSeen;
-  // Fine scratches and hackle marks near the break.
   gl_FragColor = vec4(c, 1.);
 }` }));
     (pieces.material as THREE.ShaderMaterial).uniforms.uTurn = this.turn;
@@ -97,7 +90,6 @@ void main(){
     pieces.renderOrder = 2;
     this.root.add(pieces);
 
-    // Splinters: hundreds of small sharp chips that flash as they turn.
     const cg = new THREE.InstancedBufferGeometry(), base = new Float32Array([0, 1, 0, -0.55, -0.6, 0.1, 0.5, -0.45, -0.1, 0, 1, 0, 0.5, -0.45, -0.1, 0.12, -0.1, 0.34, 0, 1, 0, 0.12, -0.1, 0.34, -0.55, -0.6, 0.1]);
     cg.setAttribute('position', new THREE.BufferAttribute(base, 3));
     cg.computeVertexNormals();

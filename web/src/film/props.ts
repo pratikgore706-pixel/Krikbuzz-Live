@@ -1,15 +1,12 @@
-/** What the ball meets on its way: the clay of the pitch, a willow bat and the dust they throw up. All of it is worked out from
- *  a moment in time and never remembered, so scrolling back plays everything backwards. Sizes are in ball widths: the ball's radius is 1. */
+/** What the ball meets on its way: the clay of the pitch, a willow bat and the dust they throw up. */
 import * as THREE from 'three';
 import { LIT, lamps } from './light';
 
 const SHADOW = /* glsl */ `
 uniform vec3 uBall; uniform float uBallHere;
-// How much of a lamp the ball hides from a point.
 float hidden(vec3 p, vec3 L){ vec3 q = uBall - p; float t = dot(q, L); if (t < 0.) return 1.; float d = length(q - L * t); return mix(1., smoothstep(1. - .06 * t - .1, 1. + .06 * t + .1, d), uBallHere); }`;
 const VERT = /* glsl */ `varying vec3 vO, vP, vN; void main(){ vO = position; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 
-/** What the pitch and the bat need to know about the ball, to be in its shadow. */
 export const shade = { uBall: { value: new THREE.Vector3() }, uBallHere: { value: 1 } };
 
 export class Clay {
@@ -47,12 +44,10 @@ void main(){
   }
 }
 
-/** A plain English willow bat with no name on it. It stands with its toe down, its face towards +z and the sweet spot at the origin. */
 export class Bat {
   readonly root = new THREE.Group();
   constructor() {
     const pos: number[] = [], idx: number[] = [], RINGS = 46, AROUND = 40, half = 1.52;
-    // One slice of the blade: a gently bowed face, soft edges and a spine behind.
     const slice = (k: number, y: number, w: number, deep: number) => {
       for (let i = 0; i <= AROUND; i++) {
         const a = (i / AROUND) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), x = Math.sign(c) * Math.abs(c) ** 0.5 * w;
@@ -83,7 +78,6 @@ void main(){
   float fibre = noise3(vec3(vO.x * 60., vO.y * 1.4, vO.z * 40.)), pores = smoothstep(.7, .85, noise3(vec3(vO.x * 34., vO.y * 2.6, 5.)));
   vec3 alb = mix(vec3(.66, .49, .29), vec3(.5, .32, .16), grain * .55) * (.86 + .2 * fibre) * (1. - .1 * pores);
   alb *= .82 + .3 * fbm(vec3(vO.xy * .4, 7.));
-  // Red smudges and small dents where other balls have been.
   float face = smoothstep(.2, .6, N.z * .5 + .5) * step(-.4, vO.z);
   for (int i = 0; i < 6; i++) { float f = float(i); vec2 at = vec2(hash1(vec2(f, 2.)) - .5, hash1(vec2(f, 7.))) * vec2(1.9, 8.) - vec2(0., 3.6); float r = length((vO.xy - at) * vec2(1., .8)) / (.35 + .35 * hash1(vec2(f, 4.))); float m = smoothstep(1., .55, r) * smoothstep(.3, .7, fbm(vec3(vO.xy * 3.2, f)) + .16); alb = mix(alb, vec3(.42, .07, .05), m * .34 * face); N = normalize(N + vec3((vO.xy - at) * exp(-r * r * 3.) * .5, 0.) * face); }
   N = normalize(N + vec3((fibre - .5) * .13 + (grain - .5) * .05, 0., 0.));
@@ -98,7 +92,6 @@ void main(){ vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float a
   }
 }
 
-/** A burst of dust: a few hundred soft puffs and a few thousand grains, thrown out at time 0 and slowed by the air. */
 export class Dust {
   readonly root = new THREE.Group();
   readonly t = { value: -1 };
@@ -133,7 +126,6 @@ void main(){ vR = aR; float t = max(uT, 0.), drag = 1.1 + aR.x * 1.6, s = (1. - 
         fragmentShader: /* glsl */ `varying vec4 vR; varying float vA; varying vec3 vP; uniform vec3 uTint;
 ${LIT}
 void main(){ vec2 q = gl_PointCoord * 2. - 1.; float d = dot(q, q); if (d > 1.) discard; vec3 V = normalize(cameraPosition - vP), c = vec3(0.); vec3 n = normalize(vec3(q.x, -q.y, sqrt(1. - d)));
-  // Dust is brightest with the light behind it.
   for (int i = 0; i < 4; i++) c += uLamp[i] * (.35 + 1.6 * pow(max(dot(-V, uLampDir[i]), 0.), 4.));
   c = (c * .52 + uRim * .12 + .02) * uTint;
 #ifdef PUFF

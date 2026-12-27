@@ -53,9 +53,11 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | 40 fans dropping off at random moments, 200 or more drops in all | Every fan ends with the same 160 balls the server has |
 | 1,000 random matches counted again by a second scorer that shares no code with the engine | Every batter, bowler, over, winner and margin agrees. So do six kinds of Ask answers at 1,500 random moments |
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
+| Someone hammering the login, predictions, chat or the live line | Slowed down with a 429, or hung up on. The match goes on for everyone else |
+| What the browser may run | Only our own files. No other site can put the app in a frame or read its answers |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
-| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 311 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 59 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
+| Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 313 tests pass |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 65 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | First visit on a slow phone network (1.6 Mbit/s), measured before and after | Something to look at after 0.2 seconds instead of 1.2. The live score after 1.5 seconds, as before |
@@ -147,6 +149,8 @@ npm run build && npm run test:browser             a fan's visit in a real browse
 npm run load -- http://localhost:8080 50 40       50 fans: speed, gaps, and replay after a drop
 npm run load -- http://one:8080,http://two:8080   the same, across two servers
 ```
+
+To time the live link from GitHub's machines, open **Actions**, choose **50 fans on the live link** and press **Run workflow**.
 
 ## API
 

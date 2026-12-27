@@ -1,4 +1,4 @@
-/** A tiny always-on-top window with the score, for fans who are meant to be working. Chrome and Edge on a computer. */
+/** A tiny always-on-top window with the score, for fans who are meant to be working. */
 import { createRoot } from 'react-dom/client';
 import { TEAMS } from '@shared/teams';
 import { oversPhrase, scoreOf } from '@shared/engine';
@@ -27,7 +27,6 @@ export async function floatScore() {
   try {
     if (api()!.window) return api()!.window!.focus();
     const w = await api()!.requestWindow({ width: 340, height: 190 });
-    // The new window starts empty, so give it our styles and theme.
     for (const el of document.querySelectorAll('style, link[rel=stylesheet]')) w.document.head.append(el.cloneNode(true));
     w.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
     w.document.title = `${TEAMS[get().game!.current.batting].city}, live score`;

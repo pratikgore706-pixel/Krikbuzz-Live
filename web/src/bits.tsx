@@ -1,6 +1,6 @@
 /** Small shared pieces: icons, ball markers, sheets, crests. */
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
+import { playerInfo, type TeamCode } from '@shared/teams';
 import type { Ball } from '@shared/types';
 import { useFace } from './Player';
 import { useStore, type Prediction } from './store';
@@ -78,7 +78,6 @@ export const ballLabel = (b: Ball) => (b.wicket ? 'W' : b.extraType === 'wide' ?
 export const ballWords = (b: Ball) => (b.wicket ? `wicket, ${b.wicket.kind}` : b.extraType ? `${{ wide: 'wide', noball: 'no-ball', bye: 'bye', legbye: 'leg-bye' }[b.extraType]}, ${b.runs}` : b.boundary === 6 ? 'six' : b.boundary === 4 ? 'four' : b.runs === 0 ? 'no run' : `${b.runs} run${b.runs > 1 ? 's' : ''}`);
 export const ballKind = (b: Ball) => (b.wicket ? 'wicket' : b.runsBat === 6 ? 'six' : b.runsBat === 4 && b.boundary ? 'four' : b.extraType ? 'extra' : b.runs === 0 ? 'dot' : 'run');
 
-/** Shape carries the meaning as well as colour: seamed ball for a wicket, hexagon for six, block for four. */
 export function BallMark({ ball, big, enter }: { ball: Ball; big?: boolean; enter?: boolean }) {
   const kind = ballKind(ball);
   return (
@@ -89,7 +88,6 @@ export function BallMark({ ball, big, enter }: { ball: Ball; big?: boolean; ente
   );
 }
 
-/** A short message. It opens in the browser's top layer, so an open menu never hides it. */
 export function Toast() {
   const toast = useStore((s) => s.toast), ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (toast) ref.current?.showPopover?.(); }, [toast?.id]);
@@ -113,7 +111,6 @@ export function Dialog({ title, onClose, onBack, children, wide, clear, side }: 
   );
 }
 
-/** Flat map of the ground. Used in proof, player pages, and in place of 3D where a phone cannot draw it. */
 export function GroundMap({ balls, label, className = '' }: { balls: Ball[]; label: string; className?: string }) {
   const shots = balls.filter((b) => b.shot && (b.runsBat || b.wicket));
   return (
@@ -130,7 +127,6 @@ export function GroundMap({ balls, label, className = '' }: { balls: Ball[]; lab
   );
 }
 
-/** A player's face, in 3D once it has been drawn. */
 export const Photo = ({ name, team, size = 40 }: { name: string; team: TeamCode; size?: number }) => {
   const face = useFace(name, team);
   if (face) return <img src={face} width={size} height={size} className="photo" alt="" />;
@@ -144,18 +140,14 @@ export const Photo = ({ name, team, size = 40 }: { name: string; team: TeamCode;
     </svg>
   );
 };
-export const teamShort = (c: TeamCode) => TEAMS[c].city;
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** The mark: a cricket ball that is watching. Drawn flat, so it reads at 20 pixels. */
 export const Logo = ({ size = 26 }: { size?: number }) => (
   <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className="logo"><circle cx="32" cy="32" r="30" fill="#d0202e" />
     <path d="M5.5 24.5C20 13.5 44 13.500 58.500 24.500" fill="none" stroke="#fff" strokeWidth="3.200" strokeDasharray="5 3.400" /><circle cx="22" cy="38" r="8.500" fill="#fff" /><circle cx="42" cy="38" r="8.500" fill="#fff" /><circle cx="24" cy="38" r="4.200" fill="#14090a" /><circle cx="44" cy="38" r="4.200" fill="#14090a" /></svg>
 );
-/** The ball from the logo, drawn in full, as the guide and as Ask AI. The glint in its eyes is the spark that marks everything the AI does. */
 export function Mascot({ size = 34, alive }: { size?: number; alive?: boolean }) {
   const el = useRef<SVGSVGElement>(null);
-  // Beside the name it looks where the pointer goes.
   useEffect(() => {
     if (!alive || !matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
     const look = (e: PointerEvent) => {
@@ -180,12 +172,10 @@ export const Avatar = ({ id, name, size = 38 }: { id: string; name: string; size
   <i className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.46, background: `oklch(0.5 0.15 ${hue(id)})` }}>{[...name.trim()][0]?.toUpperCase()}</i>
 );
 
-/** Marks every line the AI wrote. */
 export const Spark = ({ size = 26 }: { size?: number }) => (
   <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="spark"><path d="M14 4.500c1 6.800 3.700 9.500 10.500 10.500C17.700 16 15 18.700 14 25.500 13 18.700 10.300 16 3.500 15 10.300 14 13 11.300 14 4.500z" /><path d="M24.500 19.500c.45 3 1.600 4.200 4.500 4.500-2.900.4-4.050 1.600-4.500 4.500-.45-2.900-1.600-4.100-4.500-4.500 2.900-.3 4.050-1.500 4.500-4.500z" /></svg>
 );
 
-/** The balls behind a number. */
 export const ballsOf = (balls: Ball[], seqs: number[]) => { const s = new Set(seqs); return balls.filter((b) => s.has(b.seq)); };
 
 export function Picks({ list }: { list: Prediction[] }) {

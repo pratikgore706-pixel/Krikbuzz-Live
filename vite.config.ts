@@ -2,12 +2,6 @@ import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 
-/**
- * Two things that decide how soon a fan sees something.
- * A browser draws nothing until it has every stylesheet it met on the way, so the styles are asked for after the loading screen
- * instead of before it, and that screen shows at once. And the page asks for all the parts its address needs together, instead of
- * finding out about them one after another.
- */
 const loadingScreenFirst: Plugin = {
   name: 'loading-screen-first',
   enforce: 'post',

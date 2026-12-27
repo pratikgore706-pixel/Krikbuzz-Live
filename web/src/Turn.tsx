@@ -8,7 +8,6 @@ import { get, isWide, set, useStore } from './store';
 import { BallMark, Icon, ballWords } from './bits';
 import { ballSound } from './sound';
 
-/** Opens the turn, if an over has been bowled and the ground can be drawn. */
 export function startTurn() {
   const { game, balls, big } = get(), turn = game && lastOver(game, balls);
   if (!turn) return;
@@ -92,7 +91,6 @@ export function TurnOverlay({ ground }: { ground: RefObject<Ground | null> }) {
   );
 }
 
-/** The way in from the match screen on a phone, where the ground has no room for another button. */
 export function TurnCard() {
   const game = useStore((s) => s.game), can = useCanBat(), balls = useStore((s) => s.balls);
   const t = can && game ? lastOver(game, balls) : null;

@@ -29,7 +29,6 @@ export default function Sheets() {
   return null;
 }
 
-// ---------- account ----------
 type Way = 'login' | 'signup' | 'keep';
 const HEADS: Record<Way, [string, string]> = {
   signup: ['Join the match', 'Create account'], login: ['Join or log in', 'Log in'], keep: ['Keep your points', 'Save my account'],
@@ -101,7 +100,6 @@ function Director({ close }: { close: () => void }) {
   );
 }
 
-// ---------- proof ----------
 function Proof({ title, value, how, seqs, close }: { title: string; value?: string; how?: string | null; seqs: number[]; close: () => void }) {
   const { balls, lang } = useStore();
   const list = ballsOf(balls, seqs);
@@ -110,7 +108,6 @@ function Proof({ title, value, how, seqs, close }: { title: string; value?: stri
     for (const b of list) m.set(`${b.innings}.${b.over}`, [...(m.get(`${b.innings}.${b.over}`) ?? []), b]);
     return [...m];
   }, [list.length]);
-  // Say the same number the fan tapped: runs off the bat for a batter, all runs for a team.
   const all = list.reduce((n, b) => n + b.runs, 0), bat = list.reduce((n, b) => n + b.runsBat, 0), outs = list.filter((b) => b.wicket).length;
   const sum = value === String(all) || (!value && all !== 0) ? `${all} runs` : value === String(bat) ? `${bat} runs off the bat` : null;
   const two = new Set(list.map((b) => b.innings)).size > 1;
@@ -131,10 +128,8 @@ function Proof({ title, value, how, seqs, close }: { title: string; value?: stri
   );
 }
 
-/** Proof that the feed is what we say it is, measured on this screen, with a way to break it on purpose. */
 function LiveTest({ close }: { close: () => void }) {
   const { heard, delay, viewers, balls, conn } = useStore();
-  // The balls carry numbers. If any were lost or came twice, the numbers would not run on.
   const gaps = balls.reduce((n, b, i) => (i && b.seq !== balls[i - 1]!.seq + 1 ? n + 1 : n), 0);
   const rows: [string, string, string][] = [
     [delay == null ? 'Measuring' : `${delay} ms`, 'for a ball to reach you', 'From our server to this screen. A blink takes about 300.'],
@@ -178,7 +173,6 @@ function Player({ name, close }: { name: string; close: () => void }) {
   );
 }
 
-// ---------- catch me up ----------
 function CatchMeUp({ c }: { c: CatchUp }) {
   const { lang, voice } = useStore();
   const { story, balls } = c;
@@ -213,7 +207,6 @@ function CatchMeUp({ c }: { c: CatchUp }) {
   );
 }
 
-// ---------- what if ----------
 type Alt = { id: string; label: string; make: (b: Ball) => Delivery };
 const base = (b: Ball): Delivery => ({ runsBat: 0, extras: 0, extraType: null, wicket: null, boundary: null, bowler: b.bowler, speed: b.speed, length: b.length, shot: b.shot });
 export const ALTS: Alt[] = [
@@ -226,7 +219,6 @@ export const ALTS: Alt[] = [
 ];
 const RUNS = 3000, CHUNK = 60;
 
-/** `from` is how many matches were played before these. Both sides of a "what if" get the same dice for the same match. */
 export function chanceFor(g: GameState, team: TeamCode, n: number, from = 0) {
   const inn = g.current;
   if (g.result) return { win: g.result.winner === team ? 100 : g.result.winner ? 0 : 50, totals: Array<number>(n).fill(g.innings[1]!.runs) };
@@ -248,7 +240,6 @@ function WhatIf({ seq, close }: { seq: number; close: () => void }) {
     const id = ++run.current, before = frozen.balls.filter((b) => b.seq < seq);
     const make = (d: Delivery) => { const g = replay(frozen.meta, before); applyDelivery(g, d, seq); return g; };
     const g1 = make(ball), g2 = make(alt.make(ball)), team = ball.battingTeam;
-    // An innings can end on either version, so only compare totals when both are still in the same innings.
     let n = 0, w1 = 0, w2 = 0;
     const a: number[] = [], b: number[] = [];
     const step = () => {
@@ -281,7 +272,6 @@ function WhatIf({ seq, close }: { seq: number; close: () => void }) {
   );
 }
 
-/** Out of 100 matches played from here, how many does this side win? */
 export const Hundred = ({ n, colour }: { n: number; colour: string }) => (
   <svg viewBox="0 0 100 50" aria-hidden="true" style={{ '--dot': colour } as CSSProperties}>{Array.from({ length: 100 }, (_, i) => <circle key={i} cx={(i % 20) * 5 + 2.5} cy={Math.floor(i / 20) * 10 + 5} r="2" className={i < Math.round(n) ? 'on' : ''} />)}</svg>
 );

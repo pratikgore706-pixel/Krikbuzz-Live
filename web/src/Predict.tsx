@@ -10,7 +10,6 @@ import { LeadersSkeleton } from './skeleton';
 
 const NAMES: Record<Bucket, string> = { '0-5': 'Quiet', '6-10': 'Steady', '11+': 'Big' };
 
-/** The next over a fan can still call, and how many balls are left to call it. */
 export function openOver(g: GameState) {
   const inn = g.current, o = inn.overs.at(-1), max = g.meta.overs, game = g.meta.game;
   if (g.result) return { game: game + 1, innings: 1, over: 1, left: 0 };
@@ -20,7 +19,6 @@ export function openOver(g: GameState) {
   return inn.no === 1 ? { game, innings: 2, over: 1, left } : { game: game + 1, innings: 1, over: 1, left };
 }
 
-/** The computer's picks, each worked out once. */
 const picks = new Map<string, Bucket | null>();
 function computerSaid(innings: 1 | 2, over: number): Bucket | null {
   const { meta, balls } = get();
@@ -29,9 +27,8 @@ function computerSaid(innings: 1 | 2, over: number): Bucket | null {
   if (!picks.get(k)) picks.set(k, computerPick(meta, balls, innings, over));
   return picks.get(k)!;
 }
-const say = (b: Bucket) => b.replace('-', '\u2060–\u2060'); // the joiners keep "6–10" on one line
+const say = (b: Bucket) => b.replace('-', '\u2060–\u2060');
 
-/** The over that can be called now, what this fan called, and what everyone else did. */
 function useCall() {
   const { game, mine, poll, conn, matchId } = useStore();
   const [busy, setBusy] = useState<Bucket | null>(null);
@@ -45,7 +42,6 @@ function useCall() {
   const pick = mine.find((p) => p.game === next.game && p.innings === next.innings && p.over === next.over);
   const counts = poll?.key === key ? poll.counts : null;
   const total = counts ? BUCKETS.reduce((n, b) => n + counts[b], 0) : 0;
-  // What this innings has been like so far, for anyone who wants to think before they pick.
   const inn = game.current, past = inn.overs.filter((o) => o.legal >= 6 || o !== inn.overs.at(-1)), seen = (b: Bucket) => past.filter((o) => bucketOf(o.runs) === b).length;
   const side = next.game === game.meta.game ? TEAMS[game.meta.teams[next.innings - 1]!].name : 'the next match';
 
@@ -62,7 +58,6 @@ function useCall() {
   return { game, next, pick, computer, counts, total, past, seen, side, choose, off: !!pick || !!busy || conn !== 'live' };
 }
 
-/** Six dashes in a ring, one for each ball still to come before the pick locks. */
 const Ring = ({ left, locked }: { left: number; locked: boolean }) => (
   <div className={`countdown ${left < 2 && !locked ? 'hurry' : ''}`} aria-hidden="true">
     <svg viewBox="0 0 80 80">{Array.from({ length: 6 }, (_, i) => <circle key={i} cx="40" cy="40" r="34" pathLength={6} strokeDasharray="0.8 5.2" strokeDashoffset={-i} className={i < left ? 'on' : ''} />)}</svg>
@@ -103,7 +98,6 @@ export function PredictCard() {
   );
 }
 
-/** The over is done and the points are in. It shows on whatever screen the fan is on, and leaves by itself. */
 export function VerdictCard() {
   const v = useStore((s) => s.verdict), [n, setN] = useState(0);
   useEffect(() => {
@@ -124,7 +118,6 @@ export function VerdictCard() {
   );
 }
 
-/** The call this fan made for the over being bowled now, and how it is going. */
 function Riding() {
   const { game, balls, mine } = useStore(), o = game?.current.overs.at(-1), inn = game?.current;
   const pick = o && inn && !game.result ? mine.find((p) => p.game === game.meta.game && p.innings === inn.no && p.over === o.over && !p.void) : null;
@@ -142,7 +135,6 @@ function Riding() {
   );
 }
 
-/** The same question on the match screen, so nobody has to leave the match to answer it. */
 export function QuickPredict() {
   const c = useCall();
   if (!c) return null;
@@ -159,7 +151,6 @@ export function QuickPredict() {
   );
 }
 
-/** You against the computer, over the overs that both of you called in this match. */
 function Versus() {
   const { mine, meta, balls, user } = useStore();
   const list = useMemo(() => (meta ? duel(mine, meta, computerSaid) : []), [mine, meta?.game, balls.length > 0]), run = streak(mine);
@@ -178,10 +169,8 @@ function Versus() {
   );
 }
 
-/** Climbed, slipped or held. */
 const Move = ({ up }: { up?: number }) => (up ? <i className={`move ${up > 0 ? 'up' : 'down'}`} aria-label={`${up > 0 ? 'Up' : 'Down'} ${Math.abs(up)}`}>{Math.abs(up)}</i> : null);
 
-/** Where you stand, in one line, and the way to the whole table. */
 export function RankLine({ here }: { here?: boolean }) {
   const { leaders, user } = useStore(), me = leaders?.find((l) => l.userId === user?.id), top = leaders?.[0];
   const open = () => {
@@ -197,7 +186,7 @@ export function RankLine({ here }: { here?: boolean }) {
 
 export function Leaderboard() {
   const { leaders, leadersFailed, user, scope } = useStore();
-  const me = leaders?.find((l) => l.userId === user?.id), ahead = me && leaders?.findLast((l) => l.rank < me.rank); // ranks skip a number after a tie
+  const me = leaders?.find((l) => l.userId === user?.id), ahead = me && leaders?.findLast((l) => l.rank < me.rank);
   return (
     <section className="leaders" aria-label="Leaderboard">
       <div className="head"><h2>Leaderboard</h2>

@@ -1,4 +1,3 @@
-/* ---------- Ask AI: a button that floats, and the window it opens ---------- */
 .spark { fill: currentColor; flex: none; }
 .ask-fab { position: fixed; z-index: 11; right: 14px; bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 16px 0 10px; border-radius: 26px; background: #ffc23d; color: #2b1a00; font-size: 16px; font-weight: 740; box-shadow: 0 8px 26px rgba(0, 0, 0, .38); transition: transform .16s cubic-bezier(.2, 1.4, .4, 1); animation: fab .5s .2s cubic-bezier(.2, 1.3, .4, 1) backwards; }
 .ask-fab:hover { transform: translateY(-2px) scale(1.03); } .ask-fab:active { transform: scale(.95); } .ask-fab:disabled { opacity: .5; }
@@ -17,25 +16,20 @@
   .ask-win { inset: auto 124px 16px auto; width: 408px; height: min(660px, calc(100dvh - 92px)); border-radius: 26px; }
 }
 
-/* ---------- the live match or the list of matches ---------- */
 .flip { display: flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--raised); } .flip a { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; } .flip a:hover { color: var(--ink); } .flip [aria-current] { background: #ffc23d; color: #2b1a00; } .flip [aria-current]:hover { color: #2b1a00; } .flip .pulse { width: 8px; height: 8px; } .flip [aria-current] .pulse.live { background: #b91c2b; }
-/* Once the score has moved up into the bar, the words that can go make room for it. */
 .topbar .mini { margin-right: 6px; }
 @media (max-width: 480px) { .in-match:has(.mini) .dark-switch span { display: none; } .in-match:has(.mini) .flip a { padding: 0 8px; } } @media (max-width: 385px) { .in-match:has(.mini) :is(.dark-switch, .flip .pulse) { display: none; } .in-match:has(.mini) .mini small { display: none; } }
 @media (max-width: 400px) { .flip a { padding: 0 10px; gap: 6px; } } @media (max-width: 340px) { .flip a { padding: 0 7px; font-size: 13px; } .flip .pulse { display: none; } .in-match .listen { padding-inline: 4px !important; } }
 
-/* ---------- the dark theme switch ---------- */
 .dark-switch { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; } .dark-switch:hover { background: var(--raised); }
 .dark-switch i { position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--ink2); transition: background .2s; } .dark-switch svg { display: none; flex: none; } .dark-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--page); transition: transform .2s; }
 .dark-switch[aria-checked='true'] i { background: var(--ink); } .dark-switch[aria-checked='true'] i::after { transform: translateX(14px); }
 @media (max-width: 959px) { .topbar .login { padding: 0 12px; margin: 0 2px; } .topbar { gap: 4px; padding-inline: 12px 8px; } .topbar nav { gap: 0; } .topbar .btn, .dark-switch { padding-inline: 8px; } .in-match:has(.mini) :is(.login, .listen) { display: none; } }
 @media (max-width: 430px) { .topbar:not(.in-match) .dark-switch span { display: none; } .topbar:not(.in-match) .dark-switch svg { display: block; } }
-/* The match can always be silenced in one press, so on a phone the speaker stays even where there is no room for its name. */
 @media (max-width: 480px) { .in-match nav:has(.login) :is(.listen, .dark-switch) span { display: none; } .in-match nav:has(.login) .listen svg { display: block !important; flex: none; } .in-match nav:has(.login) .dark-switch svg { display: block; } } @media (max-width: 379px) { .in-match nav:has(.login) .dark-switch svg { display: none; } }
 @media (max-width: 400px) { .dark-switch { gap: 6px; } .in-match nav:not(:has(.login)) .btn > svg { display: none; } }
 @media (max-width: 370px) { .topbar .brand b, .dark-switch span { display: none; } .dark-switch svg { display: block; } .in-match:has(.mini) .to-matches { display: none; } }
 
-/* ---------- account ---------- */
 .as-guest { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; border-radius: 18px; background: #ffc23d; color: #2b1a00; line-height: 1.25; transition: transform .12s; } .as-guest:active { transform: scale(.98); } .as-guest b { display: block; font-size: 19px; font-weight: 740; } .as-guest small { color: inherit; font-size: 14.5px; } .as-guest path { fill: currentColor; } .as-guest:disabled { opacity: .6; }
 .pick-way { margin-bottom: 2px; } .form [aria-invalid] { border-color: var(--bad); } .form .bad { color: var(--bad); font-weight: 600; }
 .keepme { background: var(--surface); border-radius: 22px; padding: 16px; display: grid; gap: 12px; box-shadow: inset 0 0 0 2px #ffc23d; } .keepme b { font-size: 17.5px; display: block; } .keepme small { display: block; font-size: 15px; line-height: 1.35; margin-top: 2px; } .keepme .primary { background: #ffc23d; color: #2b1a00; }
