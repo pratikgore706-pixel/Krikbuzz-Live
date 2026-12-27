@@ -12,7 +12,11 @@ export type View = 'live' | 'shots';
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 /** A camera position chosen by the page. `follow` is how far the camera turns with the ball. */
 /** Someone outside who holds the camera, frame by frame. The front page's story does. */
-export interface Director { shot(dt: number, time: number, tall: boolean): { pos: THREE.Vector3; look: THREE.Vector3; fov: number; follow: number } }
+export interface Director {
+  shot(dt: number, time: number, tall: boolean): { pos: THREE.Vector3; look: THREE.Vector3; fov: number; follow: number };
+  /** Draws the picture itself, for a page that wants more than the plain one. */
+  draw?(renderer: THREE.WebGLRenderer, stadium: THREE.Scene, cam: THREE.PerspectiveCamera): void;
+}
 export interface Pose { pos: [number, number, number]; look: [number, number, number]; fov: number; follow: number }
 
 const BAT_Z = -9.4, BOWL_Z = 9.4;
@@ -169,7 +173,7 @@ export class Ground {
   private odd = false;
 
   /** `clear` keeps the city out of a place where something else will be built. */
-  constructor(private canvas: HTMLCanvasElement, private clear: (x: number, z: number) => boolean = () => false) {
+  constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true;
@@ -319,6 +323,7 @@ export class Ground {
     bt.anisotropy = 4;
     this.board = { canvas: bc, tex: bt, text: '', colour: '', until: 0, base: 'KRIKBUZZ LIVE', baseColour: '#0f2440' };
     const led = new THREE.Mesh(new THREE.CylinderGeometry(72.5, 72.5, 3.2, 128, 1, true, Math.PI * 0.18, Math.PI * 1.64), new THREE.MeshBasicMaterial({ map: bt, side: THREE.BackSide, toneMapped: false }));
+    this.signs.push(led.material);
     led.position.y = 1.6;
     this.scene.add(led);
     this.drawBoard(this.board.base, this.board.baseColour);
@@ -374,6 +379,7 @@ export class Ground {
     this.ribbon.tex.wrapS = THREE.RepeatWrapping;
     this.ribbon.tex.repeat.set(9, 1);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(76 + 8 * 2.2 - 0.15, 76 + 8 * 2.2 - 0.15, 3.4, 96, 1, true, from, len), new THREE.MeshBasicMaterial({ map: this.ribbon.tex, side: THREE.BackSide, toneMapped: false }));
+    this.signs.push(band.material);
     band.position.y = 2.4 + 8 * 1.15 + 2.7;
     this.scene.add(band);
     // Roof: a white sail ring held by masts.
@@ -470,7 +476,6 @@ export class Ground {
     const tones = [0xc9d3dc, 0xb8c6d4, 0xd8cfc4, 0xaebfcc, 0xcfc5c8];
     for (let i = 0; i < n; i++) {
       const a = hash(i) * Math.PI * 2, r = 165 + hash(i + 0.4) * 150, h = 26 + hash(i + 0.8) ** 2 * 52, w = 12 + hash(i + 0.2) * 16;
-      if (this.clear(Math.sin(a) * r, Math.cos(a) * r)) { mesh.setMatrixAt(i, o.matrix.makeScale(0, 0, 0)); continue; }
       o.position.set(Math.sin(a) * r, h / 2, Math.cos(a) * r);
       o.rotation.y = a;
       o.scale.set(w, h, w);
@@ -493,6 +498,7 @@ export class Ground {
     for (const a of [Math.PI - 0.5, Math.PI + 0.5]) {
       const g = new THREE.Group(), frame = new THREE.Mesh(new THREE.BoxGeometry(33, 14, 1.4), new THREE.MeshLambertMaterial({ color: 0x141a24 }));
       const face = new THREE.Mesh(new THREE.PlaneGeometry(31.4, 12.56), new THREE.MeshBasicMaterial({ map: this.screen.tex, toneMapped: false }));
+      this.signs.push(face.material);
       face.position.z = 0.75;
       g.add(frame, face);
       g.position.set(Math.sin(a) * 94, 24.5, Math.cos(a) * 94);
@@ -698,6 +704,29 @@ export class Ground {
   get lens() { return this.cam; }
   get lightNow() { return this.light; }
   get shape() { return this.aspect; }
+  /** An empty ground: no players, only the place and the people who came to watch. */
+  clearField() {
+    for (const f of [this.bowler, this.keeper, this.umpire, ...this.fielders, ...this.batters]) f.root.visible = false;
+    this.feet.visible = this.ball.visible = this.ballShadow.visible = this.overGroup.visible = this.shotGroup.visible = false;
+    // At night the roof is a dark edge under its own row of lights.
+    this.roof.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshLambertMaterial).color.setScalar(0.2); });
+  }
+  /** Turns each floodlight up or down by itself, 0 to 1 and a little over for the moment it catches. Everything lit follows. */
+  setPower(p: readonly number[]) {
+    const all = p.reduce((n, x) => n + x, 0) / p.length;
+    this.lamps.forEach((l, i) => {
+      const k = p[i >> 1]!;
+      if (l instanceof THREE.Sprite) { l.visible = k > 0.01; l.material.opacity = Math.min(1, k * 0.75); } else ((l as THREE.InstancedMesh).material as THREE.MeshBasicMaterial).color.setScalar(0.05 + k * 9);
+    });
+    this.beams.forEach((m, i) => { m.opacity = p[i]! * 0.085; });
+    this.sun.intensity = 1.55 * all;
+    this.amb.intensity = 0.03 + 0.42 * all;
+    this.city.color.setScalar(0.05 + 0.05 * all);
+    this.lampRing.opacity = 0.85 * all;
+    this.signs.forEach((m) => m.color.setScalar(0.03 + 0.85 * all));
+    this.windows.opacity = 0.5 + 0.35 * all;
+  }
+  private signs: THREE.MeshBasicMaterial[] = [];
   /** Seen from far away the stands need fewer people, and the players no shadows. */
   setFar(on: boolean) {
     this.renderer.shadowMap.autoUpdate = !on;
@@ -1085,9 +1114,10 @@ export class Ground {
     if (this.easy && !this.play && (this.odd = !this.odd)) return;
     this.step(this.last ? Math.min(0.05, (now - this.last) / 1000) : 0.016);
     this.last = now;
-    this.renderer.render(this.scene, this.cam);
+    this.paint();
     this.adapt(now);
   }
+  paint() { if (this.director?.draw) this.director.draw(this.renderer, this.scene, this.cam); else this.renderer.render(this.scene, this.cam); }
   /** A slow phone gets fewer pixels, then no shadows, then a thinner crowd, rather than a stutter. */
   private adapt(now: number) {
     if (this.easy) { this.frames = this.since = 0; return; }

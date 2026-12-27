@@ -38,6 +38,8 @@
   .big .cams { right: 120px; } .big .notice { right: 120px; } .big .stage-tools { right: calc(50% + 55px); } .cheer { bottom: 60px; } .big .moment { padding-right: 126px; }
   .match:not(.big) { padding-right: 120px; } .match:not(.big) .topbar { margin-right: -120px; } .match:not(.big) .rail { position: fixed; top: calc(50% + 30px); }
 }
+/* While you bat, the whole ground is yours. */
+.big:has(.turn) .rail { visibility: hidden; }
 @media (min-width: 960px) and (max-width: 1159px) { .big .stage-tools { right: 10px !important; transform: none; } .big .rail { top: calc(50% - 25px); } }
 .latest .top b { white-space: nowrap; }
 /* A small laptop: narrower players and tighter rows, so names stay whole and everything fits without scrolling. */

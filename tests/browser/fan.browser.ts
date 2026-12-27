@@ -52,6 +52,11 @@ async function open(width: number, height: number): Promise<Page> {
   await page.waitForFunction(() => !!(window as any).__ground);
   return page;
 }
+/** The front page's film draws its first picture and then waits for the test to move it. */
+async function film(page: Page) {
+  await page.waitForFunction(() => { const f = (window as any).__film; if (!f?.onFirst) return false; f.onSlow = null; (window as any).__ground.step(0.016); (window as any).__ground.paint(); return true; });
+  await page.locator('.screen.film').waitFor();
+}
 const tab = (page: Page, name: string) => page.locator('.sections button', { hasText: name }).click();
 /** Predicting asks a visitor to log in, which is how most fans will meet the login. */
 async function predictAsGuest(page: Page) {
@@ -97,32 +102,34 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     expect(await box.inputValue()).toBe('Shot number 6'); // what they typed is kept
   });
 
-  it('follows the ball down the front page, tries each stop, and opens the part of the match it was about', async () => {
+  it('scrolls the front page from a ball in the dark to broken glass, and the page ends there', async () => {
     const page = await open(width, height);
     await page.goto(BASE);
-    await page.locator('.world.up').waitFor();
-    const story = () => page.evaluate(() => { const g = (window as any).__ground; for (let i = 0; i < 40; i++) g.step(0.05); return (window as any).__trip.u as number; });
-    const stop = async (n: number) => { await page.evaluate((n) => { const s = document.getElementById(`stop-${n}`)!.getBoundingClientRect(); scrollTo(0, s.top + scrollY - 60 + s.height * 0.12); }, n); await page.locator(`.route [href="#stop-${n}"][aria-current]`).waitFor(); expect(Math.abs(await story() - n)).toBeLessThan(0.1); };
-    expect(await story()).toBeLessThan(0.1);
-    await stop(1);
-    await stop(2);
-    await page.locator('#stop-2 .bucket').nth(2).click();
-    await page.getByText('You called it: 10 points in the app.').waitFor();
-    await stop(3);
-    const line = page.locator('#stop-3 .told-line p'), six = await line.textContent();
-    await page.getByRole('button', { name: 'A four' }).click();
-    await expect.poll(() => line.textContent()).not.toBe(six); // the words follow the ball that is being shown
-    await stop(4);
-    await page.getByRole('button', { name: 'Cut the network' }).click();
-    await page.locator('#stop-4').getByText(/you have missed [3-9] balls/).waitFor();
-    await page.getByRole('button', { name: 'Come back online' }).click();
-    await page.locator('#stop-4 .told-here li').first().waitFor();
-    await stop(5);
-    await page.getByRole('button', { name: 'How many sixes so far?' }).click();
-    await page.locator('#stop-5 .answer').getByText(/\d/).first().waitFor();
-    await stop(2); // and back up again
-    await page.locator('#stop-2 .more-link').click();
-    await page.locator('.predict .bucket').first().waitFor();
+    await page.getByRole('heading', { name: 'One ball.' }).waitFor();
+    await film(page);
+    const to = (u: number) => page.evaluate((u) => { const t = document.querySelector<HTMLElement>('.tale')!; scrollTo(0, (t.offsetHeight - innerHeight) * u); }, u).then(() => page.waitForFunction((u) => { const f = (window as any).__film, g = (window as any).__ground; if (Math.abs(f.want - u) > 0.01) return false; f.u = f.want; g.step(0.016); g.paint(); return true; }, u));
+    await to(1);
+    await page.getByRole('heading', { name: 'Too live for your screen.' }).waitFor();
+    // The real score stands over the glass, and there is nothing at all below it.
+    await expect.poll(() => page.locator('.end .now-on b').innerText()).toMatch(/^\d+(\/\d| all out)$/);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - Math.round(scrollY))).toBeLessThanOrEqual(1);
+    const last = await page.locator('.end .ways').boundingBox();
+    expect(last!.y + last!.height).toBeLessThanOrEqual(height);
+    await to(0);
+    await page.locator('.hero:not([inert])').waitFor();
+    await to(1);
+    await page.locator('.end').getByRole('link', { name: 'Watch the live match' }).click();
+    await page.getByText(/watching/).first().waitFor();
+    await page.context().close();
+  });
+
+  it('shows only the last picture of the front page to someone who asked for less movement', async () => {
+    const page = await open(width, height);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(BASE);
+    await page.getByRole('heading', { name: 'Too live for your screen.' }).waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
+    await page.context().close();
   });
 
   it('signs up, logs out and in again, explains mistakes, and keeps every open page in step', async () => {
@@ -159,7 +166,9 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(400);
     expect(await theme()).toBe('day');
-    await page.getByRole('switch', { name: 'Dark theme' }).click();
+    // The front page is always at night, so its own switch is in the settings.
+    await page.locator('.mine-btn').click();
+    await page.getByRole('dialog').getByRole('switch', { name: /Dark theme/ }).click();
     expect(await theme()).toBe('night');
   });
 
@@ -210,6 +219,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('opens a finished match from the front page, plays it from the first ball, and goes back to the live one', async () => {
     const page = await open(width, height);
     await page.goto(BASE);
+    await page.getByRole('button', { name: /^(All m|M)atches$/ }).first().click();
     await page.locator('.earlier a').first().click();
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
     expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(3);
@@ -270,7 +280,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
     }
     await page.goto(BASE);
-    await page.locator('.world.up canvas').waitFor();
+    await film(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the front page').toBeLessThanOrEqual(0);
     await page.context().close();
   });

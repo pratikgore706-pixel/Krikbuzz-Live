@@ -6,13 +6,13 @@
 
 A live cricket match centre where every ball is played out in 3D, nothing is missed when your network drops, and the AI has to prove its numbers.
 
-![The front page at night: a cricket ball with eyes bounces beside a child batting in a narrow lane strung with lamps, with the floodlit stadium at the end of it](docs/img/front.jpg)
+![The end of the front page: a leather cricket ball has come through the screen, broken glass hangs in the air, and the live score stands beside it with the floodlit stadium behind](docs/img/front.jpg)
 
-![Four stops of the front page: a ball with eyes flies over the rooftops on fire, a real six fills the screen, the ball hangs over the stadium with fireworks, and it lands on a phone](docs/img/story.jpg)
+![Four moments of the front page: a wet leather ball in the dark, the floodlights coming on behind it, the bounce with its real speed in huge letters, and the bat](docs/img/story.jpg)
 
-*The front page is one story, told by a ball with eyes. Scroll, and a child hits it out of a narrow lane, you fly beside it into the stadium, it goes for six, and it lands on your phone. The six is a real ball of the match, and the phone shows its real score.*
+*The front page is one ball in very slow motion, and your scroll is the clock. The lights come on, it bounces, it is hit, and it comes straight through your screen. Then time stops. Scroll up and the glass puts itself back together. The speed is that of the newest real ball, and the boards show the real score.*
 
-![The match screen: who is playing whom across the top, a 3D ground with a floating pill of sections on its left, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
+![The match screen: who is playing whom across the top, a 3D ground with a floating pill of sections on its right, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
 
 ![Batting yourself: the camera is behind the batter and a yellow ring closes on the ball](docs/img/bat.jpg)
 
@@ -78,7 +78,7 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 
 | Feature | What a fan sees |
 |---|---|
-| The front page | One ball from a lane to your phone, in one 3D world that follows your scrolling in both directions. Each stop lets you try the thing it talks about. |
+| The front page | One ball from the dark to broken glass, drawn live in 3D as you scroll, forwards or backwards. No video and no downloaded models. |
 | The latest ball | What happened, where it went and what the AI says about it, on one card. A small spark marks lines the AI wrote. |
 | The ground | A 3D stadium acts out each ball from its data: the real angle, distance, catch or stump. No video. Four cameras: TV, stumps, batter and above. The big screens in the stands show the real score. |
 | Batter and bowler | They stand beside the score in 3D and act out every ball: the shot, the celebration, the walk back. |
@@ -113,7 +113,7 @@ flowchart LR
 
 - `shared/`: the rules of cricket, the simulator and the insights, used by both the server and the browser.
 - `server/`: accounts, realtime, predictions, chat and AI.
-- `web/`: the screens, the 3D ground (`scene.ts`) and the front page story (`journey.ts`, with the ball itself in `mascot.ts`).
+- `web/`: the screens, the 3D ground (`scene.ts`) and the front page film (`film/`: the ball, the bat and dust, the glass, and the camera lens).
 - `tests/`: every rule, guardrail and line of the contract.
 
 ## The brief, line by line
