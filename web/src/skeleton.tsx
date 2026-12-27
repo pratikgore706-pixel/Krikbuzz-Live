@@ -40,7 +40,7 @@ export const BoardSkeleton = () => (
     <div className="over"><B w={76} h={15} /><div className="marks">{times(6, (i) => <B key={i} w={34} h={34} r="50%" />)}</div></div>
   </section>
 );
-export const BoutSkeleton = () => <header className="bout wait"><h1 className="sr">Live match</h1><div aria-hidden="true"><p><B w={30} h={30} r={9} /><B w={118} h={17} /></p><p><B w={118} h={17} /><B w={30} h={30} r={9} /></p></div></header>;
+export const BoutSkeleton = () => <header className="bout wait"><h1 className="sr">Live match</h1><div aria-hidden="true"><p><B w={30} h={30} r={9} /><B w={118} h={17} r={8} /></p><p><B w={118} h={17} r={8} /><B w={30} h={30} r={9} /></p></div></header>;
 /** The ground before the 3D one is ready: the same place, out of focus. */
 export const GroundSkeleton = () => <div className="sk-ground" aria-hidden="true" />;
 
