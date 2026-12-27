@@ -7,11 +7,16 @@ export const setToken = (t: string | null) => {
   if (t) localStorage.setItem('kb.token', t); else localStorage.removeItem('kb.token');
 };
 export const hasToken = () => !!token;
+export const theToken = () => token;
 /** What to do when the server no longer accepts this login. The store fills it in. */
 let ended = (_asked: boolean) => {};
 export const whenLoginEnds = (f: typeof ended) => { ended = f; };
-/** Logging in or out in one tab does the same in the others. */
-export const watchToken = (changed: () => void) => addEventListener('storage', (e) => { if (e.key === 'kb.token' || e.key === null) { token = localStorage.getItem('kb.token'); changed(); } });
+/** Logging in or out in one tab does the same in the others. A tab that slept through it looks again when the fan comes back to it. */
+export function watchToken(changed: () => void) {
+  const look = () => { const now = localStorage.getItem('kb.token'); if (now !== token) { token = now; changed(); } };
+  for (const e of ['storage', 'focus', 'pageshow']) addEventListener(e, look);
+  document.addEventListener('visibilitychange', look);
+}
 
 export async function api<T = any>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   let res: Response;

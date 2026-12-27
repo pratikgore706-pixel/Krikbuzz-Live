@@ -3,7 +3,7 @@ import { applyDelivery, replay, type GameState } from '@shared/engine';
 import { storyOf, thisMatch, type Story, type StoryLine } from '@shared/story';
 import type { Ball, Bucket, Commentary, GameMeta, Lang } from '@shared/types';
 import type { Turn } from '@shared/turn';
-import { api, hasToken, setToken, watchToken, whenLoginEnds } from './api';
+import { api, hasToken, setToken, theToken, watchToken, whenLoginEnds } from './api';
 
 export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
 export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
@@ -204,8 +204,14 @@ export async function catchUpFromLastVisit(seen: { seq: number; at: number } | n
 
 // ---------- account, predictions, chat, ask ----------
 export async function loadUser() {
-  if (!hasToken()) return;
-  try { set({ user: (await api<{ user: User }>('/auth/me')).user }); await loadMine(); } catch { /* no network: tried again once the match is live */ }
+  const mine = theToken();
+  if (!mine) return;
+  try {
+    const { user } = await api<{ user: User }>('/auth/me');
+    if (theToken() !== mine) return; // logged out, or in as someone else, while we were asking
+    set({ user });
+    await loadMine();
+  } catch { /* no network: tried again once the match is live */ }
 }
 export async function signIn(mode: 'login' | 'signup' | 'guest', body: Record<string, string> = {}) {
   const r = await api<{ token: string; user: User }>(`/auth/${mode}`, body);

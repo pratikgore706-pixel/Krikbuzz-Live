@@ -59,6 +59,8 @@ The live link was measured on 26 December 2026. A first 15 minute run that day d
 
 Later that day a short run had 1 delivery of 600 at 1.05 seconds. With 300 fans, 2 of 36,600 took over a second, often for several fans on the same ball, which looks like packets lost on the way. The server now sends two tiny pings right behind each ball, so a lost packet is noticed and sent again sooner. After that, 2 of 73,200 deliveries took over 0.7 seconds, against 8 of 36,600 before. This is one afternoon on one network, so a late ball can still happen.
 
+On 27 December, 50 fans in three runs: 6 of 21,100 deliveries took over a second, the slowest 3.5 seconds for one fan, and no ball was missed. The same test on the server's own machine never took more than 4 milliseconds, so the wait is on the way, not in the app. Two more pings now follow each ball. In the run after that, 99.9% of deliveries arrived within 0.26 seconds.
+
 ## Start it
 
 You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the database is built in.
