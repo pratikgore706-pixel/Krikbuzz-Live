@@ -42,8 +42,8 @@ async function open(width: number, height: number): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 0.5, serviceWorkers: 'block' })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem('kb.toured', '1');
-    localStorage.setItem('kb.toured.past', '1');
+    localStorage.setItem('kb.guide', '1');
+    localStorage.setItem('kb.guide.past', '1');
     (window as any).__draw = true; // the front page draws its film here even without a graphics card
     // Hold the ground still from the start: without a graphics card it would take the whole processor. draw(true) lets it go.
     let ground: any;
@@ -160,11 +160,15 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('shows a new fan around, lets them try things on the way, and does not ask twice', async () => {
     const page = await open(width, height), card = page.locator('.tcard');
-    await page.evaluate(() => localStorage.removeItem('kb.toured'));
-    // Once more without the setting that says this fan has been here before.
-    await page.addInitScript(() => { if (!sessionStorage.getItem('again')) localStorage.removeItem('kb.toured'); sessionStorage.setItem('again', '1'); });
+    await page.evaluate(() => localStorage.removeItem('kb.guide'));
+    // The first two visits are without the setting that says this fan has been here before.
+    await page.addInitScript(() => { const visits = Number(sessionStorage.getItem('visits')); if (visits < 2) localStorage.removeItem('kb.guide'); sessionStorage.setItem('visits', `${visits + 1}`); });
     await page.goto(`${BASE}/m/demo`);
-    // Nobody has to look for it: the first visit opens it.
+    // Nobody has to look for it: it opens by itself. "Not now" is only for now, so it is back on the next visit.
+    await card.getByRole('button', { name: 'Not now' }).click();
+    await page.waitForTimeout(2000);
+    expect(await card.count()).toBe(0);
+    await page.reload();
     await card.getByRole('button', { name: 'Show me around' }).click();
     await card.getByRole('heading', { name: 'The ground' }).waitFor();
     // The page under the tour can be used, and the tour notices.
@@ -174,19 +178,32 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     while (!await card.getByRole('button', { name: 'Start watching' }).count()) {
       const title = await card.locator('h2').innerText();
       seen.add(title);
-      if (title === 'The rest of the match') { await tab(page, 'Insights'); await card.getByText('That is it.').waitFor(); }
       const box = (await card.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, title).toBe(true);
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction((was) => document.querySelector('.tcard h2')?.textContent !== was, title);
     }
-    expect(seen.size).toBeGreaterThanOrEqual(7);
+    // Every button of the pill is explained, and Ask AI.
+    for (const name of [width < 960 ? 'Match' : 'Commentary', 'Insights', 'Scorecard', 'Predict', 'Chat', 'Ask me anything']) expect([...seen]).toContain(name);
     await card.getByRole('button', { name: 'Start watching' }).click();
     await page.goto(`${BASE}/m/demo`);
     await page.locator('.row').first().waitFor();
     await page.waitForTimeout(2800);
     expect(await card.count()).toBe(0);
+    if (width >= 960) { await page.getByRole('button', { name: 'Guide', exact: true }).click(); await card.getByRole('button', { name: 'Show me around' }).waitFor(); }
     await page.context().close();
+  });
+
+  it.skipIf(width < 960)('gives the ground its height on a low window, with the score under it still whole', async () => {
+    for (const [w, h, least] of [[1524, 725, 285], [1366, 641, 225]] as const) {
+      const page = await open(w, h);
+      await page.goto(`${BASE}/m/demo`);
+      await page.locator('.row').first().waitFor();
+      expect((await page.locator('.arena').boundingBox())!.height, `${w}x${h}`).toBeGreaterThanOrEqual(least);
+      const over = (await page.locator('.scoreboard .over').boundingBox())!;
+      expect(over.y + over.height, `${w}x${h}`).toBeLessThanOrEqual(h);
+      await page.context().close();
+    }
   });
 
   it('shows only the last picture of the front page to someone who asked for less movement', async () => {
@@ -284,7 +301,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('finds a finished match by its team, shows a new fan around it, plays it from the first ball, and goes back to the live one', async () => {
     const page = await open(width, height), rows = page.locator('.matches li');
-    await page.addInitScript(() => localStorage.removeItem('kb.toured.past'));
+    await page.addInitScript(() => localStorage.removeItem('kb.guide.past'));
     await page.goto(BASE);
     await page.locator('#splash').waitFor({ state: 'detached' });
     await page.locator('.hero').getByRole('link', { name: 'Recent matches' }).click();

@@ -112,10 +112,11 @@ export const toast = (text: string, tone?: 'good' | 'bad') => {
   set({ toast: { id, text, tone } });
   setTimeout(() => get().toast?.id === id && set({ toast: null }), 4200);
 };
-/** Has this device been shown around, or said no thanks? A finished match works differently, so it has a short tour of its own. */
-const tourKey = (matchId: string) => (isPast(matchId) ? 'kb.toured.past' : 'kb.toured');
-export const toured = (matchId: string) => !!localStorage.getItem(tourKey(matchId));
-export const markToured = () => localStorage.setItem(tourKey(get().matchId), '1');
+/** The guide opens by itself each time someone opens the site and enters a match, until they have been all the way through it or asked it not to.
+ *  "Not now" only lasts until the page is loaded again. A finished match works differently, so it has a short guide of its own. */
+const tourKey = (matchId: string) => (isPast(matchId) ? 'kb.guide.past' : 'kb.guide'), notNow = new Set<string>();
+export const toured = (matchId: string) => notNow.has(tourKey(matchId)) || !!localStorage.getItem(tourKey(matchId));
+export const leaveTour = (forGood: boolean) => { const k = tourKey(get().matchId); notNow.add(k); if (forGood) localStorage.setItem(k, '1'); };
 export const openSheet = (sheet: Sheet | null) => set({ sheet });
 export const remember = (k: 'lang' | 'theme' | 'simple' | 'text' | 'ground', v: string) => localStorage.setItem(`kb.${k}`, v);
 

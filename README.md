@@ -30,7 +30,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ## Try it in two minutes
 
-1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**. The first time, a short guide opens by itself and shows you around while the match goes on. **Not now** closes it, and **Guide** at the top opens it again.
+1. Open the [live link](https://app-production-798b4d07.up.railway.app) and press **Watch the live match**. A short guide opens by itself and explains each part and each button while the match goes on. **Not now** closes it, and **Guide** at the top opens it again.
 2. Press **Rewind** on the ground and drag the slider. Then press **Back to live**.
 3. Press **You bat** on the ground, and tap when the ring closes on the ball.
 4. Open **Predict**, pick a range for a coming over, and choose **Play as a guest**. No form to fill in. Then watch your call ball by ball, get your points on the screen when the over ends, and find yourself on the leaderboard.
@@ -55,7 +55,7 @@ GitHub repeats the tests, the browser visit and a 50-fan run on every change. Th
 | Forged logins, broken requests, rubbish on the live line | Refused with a clear message. The match goes on |
 | Chat with the AI switched off | A stricter check takes over: a message said to someone passes only when all its words are everyday, friendly ones. It stopped 527 of 598 insults written by strangers (the old list: 89). The price is that about 1 in 4 friendly messages to someone also has to wait, with a polite note |
 | Rules of cricket, predictions, chat, AI guardrails, API and all of the above | 311 tests pass |
-| A fan's visit in a real browser, on a phone, a small laptop and a computer | 57 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
+| A fan's visit in a real browser, on a phone, a small laptop and a computer | 59 tests pass: the loading screen, the guided tour, finding a match, switching between live and matches, the front page film, sign-up and login, guest, predict and points, chat and its limits, network drop, proof, rewind, finished matches, cheering, batting |
 | AI made to invent a number or a player | Answer thrown away, the counted one shown instead |
 | First AI service busy or down | The second one answers by itself |
 | First visit on a slow phone network (1.6 Mbit/s), measured before and after | Something to look at after 0.2 seconds instead of 1.2. The live score after 1.5 seconds, as before |

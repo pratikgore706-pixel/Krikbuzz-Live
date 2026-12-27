@@ -44,12 +44,12 @@ export default function MatchPage({ id }: { id: string }) {
   // The loading screen has done its work: from here on, each part shows its own shape until it is ready.
   useEffect(() => { ready(); fetchRest(); }, []);
 
-  // The first live match and the first finished one each open with a short tour. It waits until the page is there and nothing else is talking.
+  // The guide opens by itself on a live match and on a finished one. It waits until the page is there and nothing else is talking.
   const quiet = status === 'ready' && !sheet && !catchUp && tour == null;
   useEffect(() => {
     if (!quiet || toured(id)) return;
-    const t = setTimeout(() => { const s = get(); if (!s.asking && !s.turn && s.at == null && !toured(id)) set({ tour: 0 }); }, 1400);
-    return () => clearTimeout(t);
+    const t = setInterval(() => { const s = get(); if (s.tab === 'live' && !s.asking && !s.turn && s.at == null && !toured(id)) set({ tour: 0 }); }, 1400);
+    return () => clearInterval(t);
   }, [quiet, id]);
 
   useEffect(() => onBall((b) => {
@@ -79,7 +79,7 @@ export default function MatchPage({ id }: { id: string }) {
       <Header match>
         {status !== 'error' && status !== 'waiting' && <>
           {!wide && tab === 'live' && <MiniScore />}
-          <button className="btn roomy" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={18} />Guide</button>
+          <button className="btn roomy" onClick={() => set({ tour: 0 })}><Icon name="help" size={18} />Guide</button>
           <button className={`btn listen ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={18} />Listen</button>
           <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={18} />Share</button>
         </>}
