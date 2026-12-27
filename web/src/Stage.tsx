@@ -13,13 +13,6 @@ import { BallMark, Crest, GroundMap, Icon, Photo, ballWords, clock } from './bit
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** How far the day has gone: afternoon through innings one, floodlit from the first ball after the break. */
-export function lightOf(innings: 1 | 2, legal: number, pref: string) {
-  if (pref === 'day') return 0.12;
-  if (pref === 'night') return 0.9;
-  return innings === 1 ? (legal / 120) * 0.5 : 0.8 + Math.min(1, legal / 40) * 0.2;
-}
-
 const CAMS: Record<Cam, string> = { tv: 'TV', stumps: 'Stumps', batter: 'Batter', above: 'Above' };
 
 export function Stage() {
@@ -27,7 +20,7 @@ export function Stage() {
   const ground = useRef<Ground | null>(null);
   const [mode, setMode] = useState<'loading' | '3d' | 'flat'>('loading');
   const [moment, setMoment] = useState<{ ball: Ball; n: number } | null>(null);
-  const { game, balls, conn, viewers, delay, tab, shots, themePref, lostAt, stale, big, cam, at, turn } = useShown(), canBat = useCanBat();
+  const { game, balls, conn, viewers, delay, tab, shots, theme, lostAt, stale, big, cam, at, turn } = useShown(), canBat = useCanBat();
   const inn = game?.current;
 
   useEffect(() => {
@@ -54,7 +47,7 @@ export function Stage() {
     return () => { dead = true; off.forEach((f) => f()); ground.current = null; };
   }, []);
 
-  const night = document.documentElement.dataset.theme === 'night';
+  const night = theme === 'night';
   const teams = inn && `${inn.batting}.${inn.bowling}.${night}`;
   useEffect(() => {
     if (!inn || !ground.current) return;
@@ -65,9 +58,9 @@ export function Stage() {
   const first = useRef(true);
   useEffect(() => {
     if (!inn || !ground.current) return;
-    ground.current.setLight(lightOf(inn.no, inn.legal, themePref), first.current);
+    ground.current.setLight(night ? 0.9 : 0.12, first.current);
     first.current = false;
-  }, [inn?.no, inn?.legal, themePref, mode]);
+  }, [!!inn, theme, mode]);
   const shown = shots ? balls.filter((b) => (shots.seqs ? shots.seqs.includes(b.seq) : b.innings === (balls.at(-1)?.innings ?? 1))) : [];
   useEffect(() => { ground.current?.setShots(shown); ground.current?.setView(shots ? 'shots' : 'live', big ? cam : 'tv'); }, [shots, shots && shown.length, mode, big, cam]);
   // The newest shot joins the others once it has been played out, so the line never gives the ball away.

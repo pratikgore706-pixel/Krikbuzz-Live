@@ -16,7 +16,7 @@ import { BallMark, Crest, Icon, Logo, ballKind, teamVar, Toast } from './bits';
 import { ALTS, Hundred, Sheets, chanceFor } from './Sheets';
 import { Header } from './Header';
 import { LANG_NAMES } from './Menu';
-import { withProof } from './Talk';
+import { withProof } from './Ask';
 import { Star } from './Player';
 import { canSpeak, hush, speak } from './voice';
 import { SAMPLE } from './sample';
@@ -157,7 +157,6 @@ export function Landing({ go }: { go: (p: string) => void }) {
       setAt(i);
       if (i === 6 && f > 0.72) setCalled(true);
       const g = ground.current;
-      document.documentElement.dataset.theme = i >= 4 ? 'night' : 'day';
       if (!g) return;
       const a = POSES[i]!, b = POSES[Math.min(6, i + 1)]!, k = calm.matches ? 0 : smooth(Math.max(0, (f - 0.62) / 0.38)), m = (x: number, y: number) => x + (y - x) * k;
       g.setPose({ pos: [0, 1, 2].map((n) => m(a.pos[n]!, b.pos[n]!)) as Pose['pos'], look: [0, 1, 2].map((n) => m(a.look[n]!, b.look[n]!)) as Pose['look'], fov: m(wide3(i), wide3(Math.min(6, i + 1))), follow: a.follow });

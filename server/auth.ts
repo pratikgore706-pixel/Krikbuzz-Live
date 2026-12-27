@@ -6,6 +6,10 @@ import { HttpError } from './errors.ts';
 
 export interface User { id: string; email: string; name: string; role: 'fan' | 'admin' }
 
+const GUEST_HOST = '@guest.krikbuzz.local';
+export const guestEmail = (id: string) => `guest-${id}${GUEST_HOST}`;
+export const isGuest = (u: { email: string }) => u.email.endsWith(GUEST_HOST);
+
 const N = 16384;
 const scrypt = (pw: string, salt: Buffer, len: number, o: ScryptOptions) =>
   new Promise<Buffer>((ok, no) => scryptCb(pw, salt, len, o, (e, k) => (e ? no(e) : ok(k))));
@@ -55,6 +59,17 @@ export async function makeAuth(db: Db, secretFromEnv: string) {
         [user.id, email, name, await hashPassword(password)]);
       if (!rows.length) throw new HttpError(409, 'email_taken', 'This email already has an account. Log in instead.');
       return { token: await token(user), user };
+    },
+    /** A guest who wants to stay: the same account, with its points and messages, now has an email and a password. */
+    async keep(user: User, email: string, password: string, name: string) {
+      if (!isGuest(user)) throw new HttpError(409, 'not_a_guest', 'This account already has an email.');
+      try {
+        await db.query('UPDATE users SET email = $2, password_hash = $3 WHERE id = $1', [user.id, email, await hashPassword(password)]);
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'email_taken', 'This email already has an account. Use another one.');
+        throw e;
+      }
+      return this.rename({ ...user, email }, name);
     },
     async rename(user: User, name: string) {
       await db.query('UPDATE users SET name = $2 WHERE id = $1', [user.id, name]);

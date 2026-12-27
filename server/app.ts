@@ -11,7 +11,7 @@ import { BUCKETS, LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Config } from './config.ts';
 import { openDb, setting } from './db.ts';
 import { openBus } from './bus.ts';
-import { makeAuth, type User } from './auth.ts';
+import { guestEmail, isGuest, makeAuth, type User } from './auth.ts';
 import { HttpError } from './errors.ts';
 import { makeLimiter } from './limiter.ts';
 import { makeLlm, type Provider } from './llm.ts';
@@ -29,7 +29,7 @@ import { ask } from './ask.ts';
 const Name = z.string().trim().min(1, 'Enter your name.').max(40, 'Keep the name under 40 characters.')
   .refine((n) => !listVerdict(n).blocked, 'Pick a different name. This one would not be allowed in the chat.');
 const Signup = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')).pipe(z.string().max(200)),
+  email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')).pipe(z.string().max(200)).refine((email) => !isGuest({ email }), 'Enter your own email address.'),
   password: z.string().min(6, 'Use at least 6 characters for the password.').max(200),
   name: Name,
 });
@@ -166,12 +166,17 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   app.post('/api/auth/guest', async (req, reply) => {
     await slow(`signup:${req.ip}`, 200, 3_600_000, 'Too many new accounts from this network.');
     const id = randomUUID();
-    return reply.code(201).send(await auth.signup(`guest-${id}@guest.krikbuzz.local`, randomUUID(), `Guest ${id.replace(/\D/g, '').slice(0, 4).padEnd(4, '7')}`));
+    return reply.code(201).send(await auth.signup(guestEmail(id), randomUUID(), `Guest ${id.replace(/\D/g, '').slice(0, 4).padEnd(4, '7')}`));
   });
   app.post('/api/auth/login', async (req) => {
     const b = parse(Login, req.body);
     await slow(`login:${b.email}`, 20, 600_000, 'Too many login attempts.');
     return auth.login(b.email, b.password);
+  });
+  app.post('/api/auth/keep', async (req) => {
+    const user = await auth.require(req), b = parse(Signup, req.body);
+    await slow(`rename:${user.id}`, 10, 3_600_000, 'You have changed your details many times.');
+    return { user: await auth.keep(user, b.email, b.password, b.name) };
   });
   app.get('/api/auth/me', async (req) => ({ user: await auth.require(req) }));
   app.patch('/api/auth/me', async (req) => {

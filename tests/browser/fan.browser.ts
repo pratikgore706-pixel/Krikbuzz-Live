@@ -80,10 +80,49 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await two.context().close();
   });
 
+  it('signs up, logs out and in again, explains mistakes, and keeps every open page in step', async () => {
+    const page = await open(width, height), email = `asha.${width}@example.test`, box = page.getByRole('dialog');
+    const fill = async (o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) await box.locator(`[name=${k}]`).fill(v); await box.locator('.form .primary').click(); };
+    await page.locator('.topbar .login').click();
+    await box.getByRole('button', { name: 'Create account' }).click();
+    await fill({ name: 'Asha', email, password: 'abc' });
+    await box.getByText('Use at least 6 characters.').waitFor();
+    await fill({ password: 'secret-1' });
+    await page.getByText('Welcome, Asha.').waitFor();
+    const other = await page.context().newPage();
+    await other.goto(BASE);
+    await other.getByRole('button', { name: /settings, Asha/ }).waitFor();
+    await page.locator('.mine-btn').click();
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await other.getByRole('button', { name: 'Log in' }).waitFor(); // the other page noticed
+    await page.locator('.topbar .login').click();
+    await fill({ email, password: 'not-this-one' });
+    await box.getByText('That email and password do not match.').waitFor();
+    await fill({ password: 'secret-1' });
+    await page.getByText('Welcome back, Asha.').waitFor();
+    // A login the server no longer accepts: the fan is told, and asked to log in again.
+    await page.evaluate(() => { const t = localStorage.getItem('kb.token')!; dispatchEvent(new StorageEvent('storage', { key: 'x' })); localStorage.setItem('kb.token', `${t}x`); dispatchEvent(new StorageEvent('storage', { key: 'kb.token' })); });
+    await page.locator('.topbar .login').waitFor();
+  });
+
+  it('starts dark, and changes only when the switch is tapped', async () => {
+    const page = await open(width, height), theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+    expect(await theme()).toBe('night');
+    await page.getByRole('switch', { name: 'Dark theme' }).click();
+    expect(await theme()).toBe('day');
+    await page.goto(BASE);
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(400);
+    expect(await theme()).toBe('day');
+    await page.getByRole('switch', { name: 'Dark theme' }).click();
+    expect(await theme()).toBe('night');
+  });
+
   it('gets every missed ball back after the network drops', async () => {
     const page = await open(width, height);
     const numbers = () => page.evaluate(async () => (await (await fetch('/api/matches/demo/balls?since=0')).json()).balls.length as number);
-    await page.getByRole('button', { name: 'Guide' }).click();
+    await page.locator('.mine-btn').click();
+    await page.getByRole('button', { name: 'What you can do here' }).click();
     await page.getByRole('button', { name: /Cut my network/ }).click();
     const before = await numbers(); // counted from the cut: on a slow machine balls are bowled while the guide opens
     while (await numbers() < before + 5) await page.waitForTimeout(400);
@@ -95,12 +134,15 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('answers with numbers that open the balls they came from', async () => {
     const page = await open(width, height);
-    await tab(page, 'Ask');
+    await page.getByRole('button', { name: 'Ask AI' }).click();
     const box = page.getByLabel('Question', { exact: true });
+    await box.fill('hello');
+    await box.press('Enter');
+    await page.locator(".ans p", { hasText: /^Hello! .* are \d+\/\d+ after/ }).waitFor();
     await box.fill('what is the score');
     await box.press('Enter');
     await page.locator('.ans .num').first().click();
-    await page.getByRole('dialog').waitFor();
+    await page.locator('dialog.sheet').waitFor();
     await page.context().close();
   });
 
@@ -125,7 +167,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.goto(BASE);
     await page.locator('.earlier a').first().click();
     await page.getByRole('heading', { name: / won by |tie/i }).first().waitFor();
-    expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(4);
+    expect(await page.locator('.sections button').allInnerTexts()).toHaveLength(3);
     await page.getByRole('button', { name: 'Play from the first ball' }).click();
     // Two balls later it is still moving by itself, and the rest of the match is hidden until then.
     await page.waitForFunction(() => document.querySelectorAll('.feed .row, .row').length >= 3);
@@ -177,7 +219,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('never scrolls sideways', async () => {
     const page = await open(width, height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the match itself').toBeLessThanOrEqual(0);
-    for (const name of ['Insights', 'Scorecard', 'Predict', 'Chat', 'Ask']) {
+    for (const name of ['Insights', 'Scorecard', 'Predict', 'Chat']) {
       await tab(page, name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
     }

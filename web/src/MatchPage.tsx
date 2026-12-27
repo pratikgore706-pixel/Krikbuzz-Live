@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { TEAMS } from '@shared/teams';
 import { oversText } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
-import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useShown, useStore, wideQuery, type Tab } from './store';
+import { catchUpFromLastVisit, get, go, isPast, loadLeaders, loadMatch, onBall, opensBig, openSheet, set, useStore, wideQuery, type Tab } from './store';
 import { startLive } from './live';
 import { MiniScore, Scoreboard, Stage } from './Stage';
 import { InsightsTab } from './Insights';
@@ -13,17 +13,17 @@ import { Tour } from './Tour';
 import { share } from './Menu';
 import { CardTab } from './Scorecard';
 import { PredictTab } from './Predict';
-import { AskTab, ChatTab } from './Talk';
+import { ChatTab } from './Talk';
+import { AskAi } from './Ask';
 import { Sheets } from './Sheets';
 import { Icon, Toast } from './bits';
 import { ballSound } from './sound';
 import { hush, speak } from './voice';
 
-const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }, { id: 'ask', label: 'Ask' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'live', label: 'Match' }, { id: 'insights', label: 'Insights' }, { id: 'card', label: 'Scorecard' }, { id: 'predict', label: 'Predict' }, { id: 'chat', label: 'Chat' }];
 
 export function MatchPage({ id }: { id: string }) {
-  const { status, error, tab, game, themePref, sound, voice, user, unread, big, text, at } = useStore();
-  const shown = useShown().game;
+  const { status, error, tab, game, sound, voice, user, unread, big, text, at } = useStore();
   const [wide, setWide] = useState(wideQuery.matches);
   useEffect(() => { const f = () => { setWide(wideQuery.matches); set({ big: opensBig() }); }; wideQuery.addEventListener('change', f); return () => wideQuery.removeEventListener('change', f); }, []);
 
@@ -31,7 +31,7 @@ export function MatchPage({ id }: { id: string }) {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
     if (get().matchId !== id) set({ status: 'loading', error: null, balls: [], game: null, meta: null });
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, tour: null, at: null, turn: null, big: opensBig() });
+    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, tour: null, at: null, turn: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       if (isPast(id)) return;
@@ -49,9 +49,6 @@ export function MatchPage({ id }: { id: string }) {
     if (get().voice) setTimeout(() => get().voice && speak(lineFor(get().balls.find((x) => x.seq === b.seq) ?? b, get().lang), get().lang, !!b.wicket || !!b.boundary), 450);
   }), []);
 
-  const theme = themePref === 'auto' ? (shown?.current.no === 2 ? 'night' : 'day') : themePref;
-  document.documentElement.dataset.theme = theme;
-  useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()); }, [theme]);
   useEffect(() => { if (game) document.title = `${TEAMS[game.current.batting].city} ${game.current.runs}/${game.current.wickets} (${oversText(game.current.legal)}) ${isPast(id) ? 'finished' : 'live'} | Krikbuzz Live`; }, [game]);
 
   const open = (t: Tab) => { set({ tab: t, ...(t === 'chat' ? { unread: 0 } : {}) }); if (!wide) scrollTo({ top: 0 }); };
@@ -62,7 +59,7 @@ export function MatchPage({ id }: { id: string }) {
       </button>
     ))}</nav>
   );
-  const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : tab === 'chat' ? <ChatTab /> : <AskTab />;
+  const body = status === 'loading' ? <Loading /> : tab === 'live' ? <LiveTab wide={wide} /> : tab === 'insights' ? <InsightsTab /> : tab === 'card' ? <CardTab /> : tab === 'predict' ? <PredictTab /> : <ChatTab />;
   const names = game?.meta.teams.map((t) => TEAMS[t].name);
 
   return (
@@ -71,8 +68,8 @@ export function MatchPage({ id }: { id: string }) {
       <Header back title={<h1>{names ? <>{names[0]} <span>against</span> {names[1]}</> : 'Live match'}</h1>}>
         {status !== 'error' && status !== 'waiting' && <>
           {!wide && tab === 'live' && <MiniScore />}
-          <button className="btn" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={20} />Guide</button>
-          <button className={`btn ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={20} />Listen</button>
+          <button className="btn roomy" onClick={() => openSheet({ kind: 'guide' })}><Icon name="help" size={20} />Guide</button>
+          <button className={`btn listen ${voice || sound ? 'on' : ''}`} onClick={() => openSheet({ kind: 'listen' })}><Icon name={voice || sound ? 'sound' : 'mute'} size={20} />Listen</button>
           <button className="btn roomy" onClick={() => void share()}><Icon name="share" size={20} />Share</button>
         </>}
       </Header>
@@ -93,6 +90,7 @@ export function MatchPage({ id }: { id: string }) {
           {!wide && sections}
         </>
       )}
+      {status === 'ready' && <AskAi />}
       <Toast />
       <Sheets />
       {status === 'ready' && <Tour />}

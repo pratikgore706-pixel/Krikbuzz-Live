@@ -4,7 +4,7 @@ import { TEAMS } from '@shared/teams';
 import { lineFor } from '@shared/commentary';
 import type { Lang } from '@shared/types';
 import { api } from './api';
-import { get, go, isPast, isWide, openSheet, remember, rename, set, signOut, toast, useStore, type Prediction, type Sheet, type Tab, type TextSize, type ThemePref } from './store';
+import { get, go, isGuest, isPast, isWide, openSheet, remember, rename, set, setTheme, signOut, toast, useStore, type Prediction, type Sheet, type Tab } from './store';
 import { startTurn, useCanBat } from './Turn';
 import { enterTunnel, relang } from './live';
 import { Avatar, Dialog, Icon, ballKind } from './bits';
@@ -13,10 +13,10 @@ import { setSound } from './sound';
 import { alertsOn, turnAlerts } from './alerts';
 import { canFloat, floatScore } from './float';
 import { startRewind } from './Rewind';
+import { askNow } from './Ask';
 
 type P = { close: () => void };
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', mr: 'मराठी' };
-const LOOKS: Record<ThemePref, string> = { auto: 'Follows the match', day: 'Always day', night: 'Always night' };
 const inMatch = () => location.pathname.startsWith('/m/');
 /** A match that is still being played, not a finished one opened to look back at. */
 const inLive = () => inMatch() && !isPast(location.pathname);
@@ -40,7 +40,7 @@ export async function share() {
 }
 
 export function Menu({ close }: P) {
-  const { user, lang, themePref, sound, voice, mine, leaders } = useStore();
+  const { user, lang, theme, text, sound, voice, mine, leaders } = useStore();
   const [alerts, setAlerts] = useState<boolean | null>(null);
   useEffect(() => { void alertsOn().then(setAlerts); }, []);
   const open = (s: Sheet) => () => openSheet(s), me = leaders?.find((l) => l.userId === user?.id);
@@ -48,9 +48,10 @@ export function Menu({ close }: P) {
   return (
     <Dialog title={user ? 'You' : 'Profile and settings'} onClose={close} side>
       {user ? (
-        <button className="mecard" onClick={open({ kind: 'profile' })}>
+        <><button className="mecard" onClick={open({ kind: 'profile' })}>
           <Avatar id={user.id} name={user.name} size={54} /><span><b>{user.name}</b><small>{points} points{me && me.predictions > 0 ? `, number ${me.rank} on the leaderboard` : ''}</small><u>See my profile</u></span>
         </button>
+        {isGuest(user) && <div className="keepme"><p><b>You are playing as a guest</b><small>Add an email and a password to keep your points and use them on any phone.</small></p><button className="primary" onClick={open({ kind: 'login', mode: 'keep' })}>Keep my points</button></div>}</>
       ) : (
         <div className="mecard out">
           <i className="avatar none"><Icon name="user" size={28} /></i>
@@ -61,7 +62,8 @@ export function Menu({ close }: P) {
       <div className="rows">
         <Row icon="globe" label="Commentary language" value={LANG_NAMES[lang]} onClick={open({ kind: 'language' })} />
         {inMatch() && <Row icon="sound" label="Voice and sound" value={voice && sound ? 'Both on' : voice ? 'Voice on' : sound ? 'Crowd on' : 'Off'} onClick={open({ kind: 'listen' })} />}
-        {inMatch() && <Row icon="sun" label="Look and text size" value={LOOKS[themePref]} onClick={open({ kind: 'look' })} />}
+        <Switch on={theme === 'night'} label="Dark theme" note="Black and grey, easy on the eyes." onChange={(v) => setTheme(v ? 'night' : 'day')} />
+        {inMatch() && <Switch on={text === 'large'} label="Bigger text" onChange={(v) => { set({ text: v ? 'large' : 'normal' }); remember('text', v ? 'large' : 'normal'); }} />}
         {inMatch() && canFloat() && <Row icon="window" label="Keep the score on top of other windows" onClick={() => { close(); void floatScore(); }} />}
         {inLive() && <Switch on={!!alerts} disabled={alerts == null} label="Tell me when a wicket falls" note={alerts == null ? 'This browser cannot show alerts here.' : 'Works even when the app is closed.'} onChange={async (v) => { try { setAlerts(await turnAlerts(v)); if (v) toast('Alerts are on for this match.', 'good'); } catch (e: any) { toast(e.message, 'bad'); } }} />}
       </div>
@@ -70,7 +72,7 @@ export function Menu({ close }: P) {
         <Row icon="share" label={inMatch() ? 'Share this match' : 'Share Krikbuzz Live'} onClick={() => void share()} />
         {inMatch() && <Row icon="home" label="All matches" onClick={() => { close(); go('/'); }} />}
         {user?.role === 'admin' && <Row icon="gear" label="Match control" onClick={open({ kind: 'director' })} />}
-        {user && <Row icon="out" label="Log out" onClick={() => { signOut(); close(); toast('You are logged out.'); }} />}
+        {user && <Row icon="out" label={isGuest(user) ? 'Log out and lose these points' : 'Log out'} onClick={() => { signOut(); close(); toast('You are logged out.'); }} />}
       </div>
     </Dialog>
   );
@@ -96,7 +98,7 @@ export function Profile({ close }: P) {
       <div className="who-am-i">
         <Avatar id={user.id} name={user.name} size={76} />
         {edit ? <form onSubmit={save}><input name="name" aria-label="Your name" defaultValue={user.name} maxLength={40} required autoFocus /><button className="chip">Save name</button><button type="button" className="chip" onClick={() => { setEdit(false); setError(null); }}>Cancel</button></form>
-          : <div><h3>{user.name}</h3><small>{user.email}</small><button className="link" onClick={() => setEdit(true)}>Change name</button></div>}
+          : <div><h3>{user.name}</h3><small>{isGuest(user) ? 'Guest, not saved yet' : user.email}</small><button className="link" onClick={() => setEdit(true)}>Change name</button></div>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       <dl className="stats"><div><dt>Points</dt><dd>{r?.points ?? '…'}</dd></div><div><dt>Exactly right</dt><dd>{r ? <>{r.correct}<small> of {r.predictions}</small></> : '…'}</dd></div><div><dt>Leaderboard</dt><dd>{me && me.predictions ? <><small>No. </small>{me.rank}</> : <small>Not yet</small>}</dd></div></dl>
@@ -127,18 +129,6 @@ export function Language({ close }: P) {
       <div className="choices" role="group" aria-label="Language">{(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
         <button key={l} aria-pressed={lang === l} onClick={() => pick(l)}><b lang={l === 'hinglish' ? 'en' : l}>{LANG_NAMES[l]}</b>{last && <small lang={l === 'hinglish' ? 'hi-Latn' : l}>{lineFor(last, l)}</small>}</button>
       ))}</div>
-    </Dialog>
-  );
-}
-export function Look({ close }: P) {
-  const { themePref, text } = useStore();
-  const sizes: Record<TextSize, string> = { normal: 'Normal text', large: 'Bigger text' };
-  const notes: Record<ThemePref, string> = { auto: 'Daylight in the first innings, floodlights in the second.', day: 'Bright colours all the time.', night: 'Dark colours, easier on the eyes at night.' };
-  return (
-    <Dialog title="Look and text size" onClose={close} onBack={toMenu} side>
-      <div className="choices" role="group" aria-label="Look">{(Object.keys(LOOKS) as ThemePref[]).map((k) => <button key={k} aria-pressed={themePref === k} onClick={() => { set({ themePref: k }); remember('theme', k); }}><b>{LOOKS[k]}</b><small>{notes[k]}</small></button>)}</div>
-      <h3>Text size</h3>
-      <div className="seg wide" role="group" aria-label="Text size">{(Object.keys(sizes) as TextSize[]).map((k) => <button key={k} aria-pressed={text === k} onClick={() => { set({ text: k }); remember('text', k); }}>{sizes[k]}</button>)}</div>
     </Dialog>
   );
 }
@@ -175,7 +165,7 @@ export function Guide({ close }: P) {
     { icon: 'tunnel', name: 'Lose your network', say: 'Cut your own connection, wait, then come back. Nothing is missed, and you get the story of what happened.', act: 'Cut my network', run: watch(enterTunnel), off: conn !== 'live' },
     { icon: 'insights', name: 'See what matters', say: 'What is happening, which balls turned the match and who changed it. You can have it explained as if you were new to cricket.', act: 'Open insights', run: tab('insights') },
     { icon: 'expand', name: 'Stand on the pitch', say: 'Watch from the stumps, through the batter\'s eyes, or from above. The camera buttons are on the ground.', act: 'Watch from the stumps', run: watch(() => set({ big: true, cam: 'stumps', shots: null })) },
-    { icon: 'ask', name: 'Ask a question', say: 'Type or say any question about this match. Tap a number in the answer to see the balls behind it.', act: 'Ask something', run: tab('ask') },
+    { icon: 'ask', name: 'Ask a question', say: 'Type or say any question about this match. Tap a number in the answer to see the balls behind it.', act: 'Ask something', run: () => { close(); askNow(); } },
     { icon: 'predict', name: 'Predict the next over', say: 'Pick how many runs will come. 10 points if you are right, 3 if you are close.', act: 'Make a prediction', run: tab('predict') },
     { icon: 'bell', name: 'Get an alert when a wicket falls', say: alerts == null ? 'This browser cannot show alerts here. On an iPhone, add this page to your home screen first.' : 'Your phone or computer tells you, even with the app closed. You can switch it off under your picture, top right.', act: alerts ? 'Alerts are on' : 'Turn on alerts', run: () => void alertMe(), off: alerts !== false },
     { icon: 'sound', name: 'Listen instead of reading', say: 'Commentary read aloud in English, Hinglish, Hindi or Marathi.', act: 'Turn on the voice', run: () => openSheet({ kind: 'listen' }) },

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { applyDelivery, newGame, scoreOf, type GameState } from '../shared/engine.ts';
+import { applyDelivery, newGame, scoreOf, tally, type GameState } from '../shared/engine.ts';
 import { nextDelivery, seeded } from '../shared/sim.ts';
 import type { Ball, GameMeta } from '../shared/types.ts';
-import { ask, understand } from '../server/ask.ts';
+import { REFUSAL, ask, understand } from '../server/ask.ts';
 import { isGrounded, matchesBall } from '../server/grounding.ts';
 import { makeCommentator } from '../server/commentator.ts';
 import { makeLlm, providersFromEnv } from '../server/llm.ts';
@@ -140,7 +140,7 @@ describe('second round: trick questions', () => {
     expect((await said('highest partnership')).proof[0]!.seqs.length).toBeGreaterThan(0);
   });
   it('answers every question the app itself suggests', async () => {
-    const src = readFileSync(new URL('../web/src/Talk.tsx', import.meta.url), 'utf8'), ideas = [.../const IDEAS = \[(.*)\];/.exec(src)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+    const src = readFileSync(new URL('../web/src/Ask.tsx', import.meta.url), 'utf8'), ideas = [.../const IDEAS = \[(.*)\];/.exec(src)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
     expect(ideas.length).toBeGreaterThan(4);
     for (const q of ideas) expect((await said(q)).answered, q).toBe(true);
   });
@@ -181,6 +181,36 @@ describe('chat with the AI switched off or down', () => {
   it('leaves banter to the AI while the AI is there', async () => {
     const check = makeModerator(fake(() => '{"block":false}'));
     expect(await check('tu pagal hai kya')).toEqual({ ok: true, by: 'ai' });
+  });
+});
+
+describe('small talk in Ask', () => {
+  const hi = (q: string, lang?: 'en' | 'hinglish' | 'hi' | 'mr') => ask(q, g, balls, off, lang);
+  it.each(['hello', 'Hi!', 'hey bro', 'Hello, how are you?', 'namaste ji', 'good evening', 'नमस्ते', 'kya haal hai'])('greets back: %s', async (q) => {
+    const r = await hi(q);
+    expect(r).toMatchObject({ answered: true, chat: true, proof: [] });
+    expect(r.answer).toMatch(/^(Hello|I'm good|नमस्ते|मैं बढ़िया)/);
+    expect(r.answer).toContain(tally(g.current)); // the one fact in it is the real score
+    expect(r.ideas).toHaveLength(3);
+  });
+  it('answers thanks, goodbye and "what can you do?"', async () => {
+    expect((await hi('thank you so much')).answer).toMatch(/welcome/);
+    expect((await hi('bye')).answer).toMatch(/^Bye/);
+    expect((await hi('what can you do?')).answer).toMatch(/match assistant/);
+    expect((await hi('hello', 'mr')).answer).toMatch(/^नमस्कार/);
+  });
+  it.each(['hi, who is the top scorer?', 'hello what is the score', 'thanks, and how many sixes?', 'ok who will win'])('still answers the question after the greeting: %s', async (q) => {
+    const r = await hi(q);
+    expect(r.answered).toBe(true);
+    expect(r.chat).toBeUndefined();
+  });
+  it.each(['hello, who is the prime minister?', 'hi what is the weather', 'good stocks to buy', 'hey tell me a joke about virat'])('still refuses what the balls cannot answer: %s', async (q) => {
+    const r = await hi(q);
+    expect(r).toMatchObject({ answer: REFUSAL, answered: false });
+    expect(r.ideas).toHaveLength(3);
+  });
+  it('offers only questions it can answer', async () => {
+    for (const lang of ['en', 'hinglish', 'hi', 'mr'] as const) for (const q of (await hi('hello', lang)).ideas!) expect((await hi(q, lang)).answered, q).toBe(true);
   });
 });
 

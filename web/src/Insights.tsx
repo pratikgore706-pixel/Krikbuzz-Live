@@ -4,12 +4,12 @@ import { TEAMS, surname, type TeamCode } from '@shared/teams';
 import { oversPhrase, type Innings } from '@shared/engine';
 import { impact, insights, turningPoints, type Insight } from '@shared/insights';
 import type { Ball } from '@shared/types';
-import { askMatch, isWide, openSheet, remember, set, useShown, useStore } from './store';
+import { isWide, openSheet, remember, set, useShown, useStore } from './store';
+import { askNow } from './Ask';
 import { BallMark, Icon, Photo, ballWords, teamVar } from './bits';
 import { Facts } from './LiveTab';
 import { RunsChart } from './Scorecard';
 
-export const askNow = (q: string) => { set({ tab: 'ask' }); if (!isWide()) scrollTo(0, 0); void askMatch(q); };
 
 /** The switch between plain words and cricket words. It is remembered on this device. */
 function Plain() {

@@ -9,9 +9,10 @@ export const markToured = () => localStorage.setItem(seenKey, '1');
 const STEPS = [
   { at: '.stage', title: 'The ground', text: 'Each ball is acted out here as it is bowled, and the shots of this over stay drawn on the grass: yellow for four, pink for six, red for out. Change the camera, or use the Bigger and Smaller button to resize it.' },
   { at: '.scoreboard', title: 'The score', text: 'Runs and wickets in the middle, the batter and the bowler on either side, and every ball of this over. Tap a player to see how they are doing.' },
-  { at: '.sections', title: 'The rest of the match', text: 'Commentary, insights, the scorecard, predictions, fan chat and questions. These buttons are always in reach.' },
+  { at: '.sections', title: 'The rest of the match', text: 'Commentary, insights, the scorecard, predictions and fan chat. These buttons are always in reach.' },
+  { at: '.ask-fab', title: 'Ask AI', text: 'Ask anything about this match, or just say hello. Every number in an answer is counted from the balls, and you can tap it to see which ones.' },
   { at: '.feed .head', title: 'Every ball has more inside', text: 'Tap any ball in this list to watch it again, or to see how the match would change if it had gone differently.' },
-  { at: '.topbar .mine-btn', title: 'Your corner', text: 'Your profile and points, the language, sound, wicket alerts and help are all behind this icon.' },
+  { at: '.topbar .mine-btn', title: 'Your corner', text: 'Your profile and points, the language, sound, help and wicket alerts are all behind this icon.' },
 ];
 
 export function Tour() {

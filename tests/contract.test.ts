@@ -79,6 +79,18 @@ describe('health and auth', () => {
     expect((await call('/api/matches/demo/chat', { text: 'Hello from a guest' }, one.body.token)).status).toBe(201);
     expect((await call('/api/auth/login', { email: one.body.user.email, password: 'guest' })).status).toBe(401);
   });
+  it('lets a guest keep the account, points and messages with an email, once, and never takes someone else’s', async () => {
+    const guest = (await call('/api/auth/guest', {})).body, mine = { email: `kept.${run}@test.in`, password: 'secret123', name: 'Kavya' };
+    expect((await call('/api/auth/keep', mine)).status).toBe(401);
+    expect((await call('/api/auth/keep', { ...mine, email: `asha.${run}@test.in` }, guest.token)).status).toBe(409);
+    expect((await call('/api/auth/keep', { ...mine, password: '1' }, guest.token)).status).toBe(400);
+    const kept = await call('/api/auth/keep', mine, guest.token);
+    expect(kept.body.user).toEqual({ id: guest.user.id, email: mine.email, name: 'Kavya', role: 'fan' });
+    const again = await call('/api/auth/login', mine);
+    expect(again.body.user.id).toBe(guest.user.id);
+    expect((await call('/api/auth/keep', { ...mine, email: `other.${run}@test.in` }, again.body.token)).status).toBe(409);
+    expect((await call('/api/auth/signup', { email: 'guest-1@guest.krikbuzz.local', password: 'secret123', name: 'x' })).status).toBe(400);
+  });
   it('keeps simulate for admins', async () => {
     expect((await call('/api/matches/demo/simulate', {})).status).toBe(401);
     expect((await call('/api/matches/demo/simulate', {}, 'forged.token.here')).status).toBe(401);

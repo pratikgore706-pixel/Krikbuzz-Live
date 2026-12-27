@@ -5,12 +5,12 @@ import { forecast, liteOf } from '@shared/sim';
 import { lineFor } from '@shared/commentary';
 import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
-import { get, isWide, openSheet, playReplay, set, signIn, toast, useShown, useStore, type CatchUp } from './store';
-import { BallMark, Dialog, GroundMap, Photo, teamVar } from './bits';
+import { get, isWide, keepGuest, openSheet, playReplay, set, signIn, toast, useShown, useStore, type CatchUp } from './store';
+import { BallMark, Dialog, GroundMap, Icon, Photo, teamVar } from './bits';
 import { ballsOf } from './Scorecard';
 import { speak, hush } from './voice';
 import { enterTunnel } from './live';
-import { Guide, Language, Listen, Look, Menu, Profile } from './Menu';
+import { Guide, Language, Listen, Menu, Profile } from './Menu';
 
 export function Sheets() {
   const { sheet, catchUp } = useStore();
@@ -19,7 +19,6 @@ export function Sheets() {
   if (sheet?.kind === 'menu') return <Menu close={close} />;
   if (sheet?.kind === 'profile') return <Profile close={close} />;
   if (sheet?.kind === 'language') return <Language close={close} />;
-  if (sheet?.kind === 'look') return <Look close={close} />;
   if (sheet?.kind === 'listen') return <Listen close={close} />;
   if (sheet?.kind === 'guide') return <Guide close={close} />;
   if (sheet?.kind === 'test') return <LiveTest close={close} />;
@@ -32,39 +31,56 @@ export function Sheets() {
 }
 
 // ---------- account ----------
-function Login({ first = 'signup', why, then, close }: { first?: 'login' | 'signup'; why?: string; then?: () => void; close: () => void }) {
-  const [mode, setMode] = useState<'signup' | 'login'>(first);
+type Way = 'login' | 'signup' | 'keep';
+const HEADS: Record<Way, [string, string]> = {
+  signup: ['Join the match', 'Create account'], login: ['Welcome back', 'Log in'], keep: ['Keep your points', 'Save my account'],
+};
+const CHECKS: Record<string, (v: string, way: Way) => string | null> = {
+  name: (v) => (v.trim() ? null : 'Enter the name fans will see.'),
+  email: (v) => (!v.trim() ? 'Enter your email.' : /^\S+@\S+\.\S+$/.test(v.trim()) ? null : 'This does not look like an email address.'),
+  password: (v, way) => (!v ? 'Enter your password.' : way !== 'login' && v.length < 6 ? 'Use at least 6 characters.' : null),
+};
+function Login({ first = 'signup', why, then, close }: { first?: Way; why?: string; then?: () => void; close: () => void }) {
+  const [mode, setMode] = useState<Way>(first);
   const [show, setShow] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ on: string; text: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const done = () => { close(); then?.(); };
+  const swap = (m: Way) => { setMode(m); setError(null); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    for (const k of Object.keys(body)) {
+      const wrong = CHECKS[k]?.(body[k]!, mode);
+      if (wrong) { setError({ on: k, text: wrong }); form.current?.querySelector<HTMLInputElement>(`[name=${k}]`)?.focus(); return; }
+    }
     setBusy(true);
     setError(null);
-    try {
-      await signIn(mode, Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>);
-      close();
-      then?.();
-    } catch (err: any) { setError(err.message); setBusy(false); }
+    try { await (mode === 'keep' ? keepGuest(body) : signIn(mode, body)); done(); } catch (x: any) { setError({ on: 'form', text: x.message, code: x.code }); setBusy(false); }
   };
   const guest = async () => {
     setBusy(true);
     setError(null);
-    try { await signIn('guest'); close(); then?.(); } catch (err: any) { setError(err.message); setBusy(false); }
+    try { await signIn('guest'); done(); } catch (x: any) { setError({ on: 'form', text: x.message }); setBusy(false); }
   };
+  const field = (name: string) => ({ name, 'aria-invalid': error?.on === name || undefined, 'aria-describedby': error?.on === name ? `bad-${name}` : undefined, onChange: () => error && setError(null) });
+  const bad = (name: string) => error?.on === name && <small className="bad" id={`bad-${name}`} role="alert">{error.text}</small>;
   return (
-    <Dialog title={mode === 'signup' ? 'Create your account' : 'Log in'} onClose={close}>
+    <Dialog title={HEADS[mode][0]} onClose={close}>
       {why && <p className="lead">{why}</p>}
-      <div className="guest"><button className="second" disabled={busy} onClick={guest}>Try it as a guest</button><small>One tap, no email. You can predict, chat and earn points.</small></div>
-      <p className="or"><span>or use your email</span></p>
-      <form className="form" onSubmit={submit}>
-        {mode === 'signup' && <label>Name<input name="name" required maxLength={40} autoComplete="nickname" placeholder="What fans will see" /></label>}
-        <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Password<span className="pw"><input name="password" type={show ? 'text' : 'password'} required minLength={6} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /><button type="button" aria-pressed={show} aria-label="Show password" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>{mode === 'signup' && <small>At least 6 characters</small>}</label>
-        {error && <p className="err" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'One moment' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
+      {mode !== 'keep' && <>
+        <button className="as-guest" disabled={busy} onClick={guest}><Icon name="play" size={22} /><span><b>Play as a guest</b><small>One tap, no email. Predict, chat and earn points.</small></span></button>
+        <p className="or"><span>or use your email</span></p>
+        <div className="seg wide pick-way" role="group" aria-label="Account">{(['signup', 'login'] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => swap(m)}>{m === 'signup' ? 'Create account' : 'Log in'}</button>)}</div>
+      </>}
+      <form className="form" ref={form} onSubmit={submit} noValidate>
+        {mode !== 'login' && <label>Name<input {...field('name')} maxLength={40} autoComplete="nickname" placeholder="What fans will see" />{bad('name')}</label>}
+        <label>Email<input {...field('email')} type="email" inputMode="email" autoComplete="email" />{bad('email')}</label>
+        <label>Password<span className="pw"><input {...field('password')} type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /><button type="button" aria-pressed={show} aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>{bad('password') || (mode !== 'login' && <small>At least 6 characters</small>)}</label>
+        {error?.on === 'form' && <p className="err" role="alert">{error.text} {error.code === 'email_taken' && mode === 'signup' && <button type="button" className="link" onClick={() => swap('login')}>Log in with it</button>}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'One moment' : HEADS[mode][1]}</button>
       </form>
-      <p className="swap">{mode === 'signup' ? 'Already have an account?' : 'New here?'} <button className="link" onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setError(null); }}>{mode === 'signup' ? 'Log in' : 'Create account'}</button></p>
     </Dialog>
   );
 }

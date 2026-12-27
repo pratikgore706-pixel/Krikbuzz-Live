@@ -1,5 +1,6 @@
 /**
  * "Ask the match". The AI never sees a blank page to invent on:
+ *   0. greet       - "hello" gets a hello back (smalltalk.ts), with no lookup and no AI;
  *   1. understand  - turn the question into one of the lookups below (rules first, then the AI);
  *   2. compute     - our code counts the answer from stored balls and keeps the ball numbers as proof;
  *   3. word it     - the AI may rephrase the computed sentence in the fan's language;
@@ -12,6 +13,7 @@ import { tally, dismissal, oversText, oversPhrase, rate, scoreOf, type GameState
 import { LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Llm } from './llm.ts';
 import { isGrounded } from './grounding.ts';
+import { ideas, reply, smallTalk } from './smalltalk.ts';
 import { impact, turningPoints } from '../shared/insights.ts';
 
 export const TOOLS = ['score', 'target', 'run_rate', 'top_scorer', 'top_bowler', 'player', 'at_crease', 'bowling_now', 'over', 'count', 'last_wicket', 'wickets', 'extras', 'partnership', 'phase', 'best_over', 'longest_six', 'fastest_ball', 'win_chance', 'toss', 'teams', 'result', 'recent', 'best_partnership', 'moment', 'last_ball', 'last_overs', 'score_after', 'left', 'cheapest_over', 'economy', 'strike_rate', 'milestones', 'both_scores', 'best_player', 'turning_point', 'compare'] as const;
@@ -38,6 +40,10 @@ export interface Answer {
   answer: string; answered: boolean; source: 'ai' | 'computed'; how: string | null;
   /** Each number in the answer, with the balls it was counted from. */
   proof: Fact[];
+  /** A greeting or a thank you, answered in kind. */
+  chat?: boolean;
+  /** Questions worth trying next, when this one was no question or had no answer. */
+  ideas?: string[];
 }
 
 export const REFUSAL = "I can't answer that from this match's data. I can tell you about scores, batters, bowlers, overs, wickets, boundaries and win chances in the match being played now.";
@@ -492,6 +498,8 @@ const LANG: Record<Lang, string> = { en: 'the same language as the question', hi
 /** A yes or no is a judgement. The AI may not make one about a question it had to guess the meaning of. */
 const YES_NO = /^\W*(yes|no|yeah|nope|haa?n|nahi+n?|हाँ|हां|नहीं|हो|नाही)(?![\p{L}\p{M}])/iu;
 export async function ask(question: string, g: GameState, balls: Ball[], llm: Llm, lang: Lang = 'en'): Promise<Answer> {
+  const talk = smallTalk(question);
+  if (talk) return { answer: reply(talk, question, g, lang), answered: true, source: 'computed', how: null, proof: [], chat: true, ideas: ideas(lang) };
   let intent = understand(question, g);
   const plain = !!intent; // matched by our own rules, so we know exactly what was asked
   if (!intent && llm.enabled) {
@@ -500,7 +508,7 @@ export async function ask(question: string, g: GameState, balls: Ball[], llm: Ll
     if (ok.success) intent = ok.data;
   }
   const c = intent && compute(intent, g, balls);
-  if (!c) return { answer: REFUSAL, answered: false, source: 'computed', how: null, proof: [] };
+  if (!c) return { answer: REFUSAL, answered: false, source: 'computed', how: null, proof: [], ideas: ideas(lang) };
   let answer = c.text, source: Answer['source'] = 'computed';
   if (llm.enabled) {
     const said = await llm.ask({

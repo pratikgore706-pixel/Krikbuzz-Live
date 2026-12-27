@@ -27,7 +27,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 3. Press **You bat** (on a phone, **Face the bowler yourself**) and tap when the ring closes on the ball.
 4. Open **Predict**, pick a range for a coming over, and choose **Try it as a guest**. No form to fill in. Then watch your call ball by ball, and see if you beat the computer.
 5. Press **Live** at the top of the ground to see the delay and that no ball is missing. There, press **Cut my network**, wait a few balls, and come back. Every ball you missed is there, in order, with the story.
-6. Open **Ask** and type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
+6. Press the round **Ask AI** button, say hello, then type "What is the score?". Tap a number in the answer to see the balls it was counted from. Then ask who won the 2011 World Cup, and watch it refuse to guess.
 
 ## Test results
 
@@ -78,8 +78,8 @@ To switch the AI on, copy `.env.example` to `.env`, add one key (Gemini, Groq or
 | Predict and beat the computer | Your call for this over is tracked ball by ball with its chance of coming true. The computer makes its own pick, from the overs so far, and you see who is ahead. |
 | Cheer | One tap, and hands go up in the stands on everyone's screen. |
 | Is it really live? | Tap **Live** for the delay measured on your screen, balls received, balls missing, and a button that cuts your own network. |
-| Day-night | The first innings is in daylight. The second is under floodlights, and the whole app changes with it. |
-| Rewind the match | Drag back to any ball. The score, scorecard, insights, win chance and even day or night go back with you, and **Ask** answers as of that ball. |
+| Dark and light | Dark for everyone at first. The **Dark** switch in the top bar changes the app and the stadium together, and nothing else does. |
+| Rewind the match | Drag back to any ball. The score, scorecard, insights and win chance go back with you, and **Ask AI** answers as of that ball. |
 | Finished matches | The last 11 matches stay open: play one back from its first ball, read its scorecard or ask about it. |
 | Catch me up | Come back after a drop and get "You missed 9 balls" with the story in 10 seconds. Tap **Live** and press **Cut my network** to try it. |
 | AI with proof | Ask who is top scorer, or which team batted better in the powerplay. Tap any number in an answer to see the exact balls it was counted from, and show them on the ground. |
@@ -134,7 +134,7 @@ npm run load -- http://one:8080,http://two:8080   the same, across two servers
 
 ## API
 
-`POST /api/auth/signup` · `POST /api/auth/login` · `POST /api/auth/guest` · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/earlier` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
+`POST /api/auth/signup` · `POST /api/auth/login` · `POST /api/auth/guest` · `POST /api/auth/keep` (a guest adds an email) · `GET|PATCH /api/auth/me` · `GET /api/auth/me/record` · `GET /api/matches` · `GET /api/matches/:id` · `GET /api/matches/:id/earlier` · `GET /api/matches/:id/balls?since=` · `GET /api/matches/:id/catchup?since=` · `POST|GET /api/matches/:id/predictions` · `GET /api/matches/:id/leaderboard` · `POST|GET /api/matches/:id/chat` · `POST /api/matches/:id/ask` · `POST /api/matches/:id/simulate` (admin) · `GET /api/health` · `WS /ws?matchId=&since=`
 
 - `over` counts from 1, so the first over of an innings is over 1, in balls and in predictions.
 - `ask` takes `{"question":"..."}`. Add `"at": 57` to have it answered as the match stood at ball 57.

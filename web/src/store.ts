@@ -3,7 +3,7 @@ import { applyDelivery, replay, type GameState } from '@shared/engine';
 import { storyOf, thisMatch, type Story, type StoryLine } from '@shared/story';
 import type { Ball, Bucket, Commentary, GameMeta, Lang } from '@shared/types';
 import type { Turn } from '@shared/turn';
-import { api, hasToken, setToken } from './api';
+import { api, hasToken, setToken, watchToken, whenLoginEnds } from './api';
 
 export interface User { id: string; name: string; email: string; role: 'fan' | 'admin' }
 export interface ChatMsg { id: number; userId: string; name: string; text: string; ts: number }
@@ -11,18 +11,19 @@ export interface Prediction { id: string; game: number; innings: number; over: n
 export interface Leader { rank: number; userId: string; name: string; points: number; predictions: number; correct: number }
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 export interface Fact { value: string; label: string; seqs: number[] }
-export interface QA { id: number; q: string; a?: string; answered?: boolean; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
-export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat' | 'ask';
+export interface QA { id: number; q: string; a?: string; answered?: boolean; /** A hello or a thank you, not a question. */ chat?: boolean; ideas?: string[]; source?: string; how?: string | null; proof?: Fact[]; error?: string; when?: string }
+export type Tab = 'live' | 'insights' | 'card' | 'predict' | 'chat';
 /** "over" is a finished game opened to look back at. Nothing more is coming, so it holds no connection. */
 export type Conn = 'connecting' | 'live' | 'lost' | 'tunnel' | 'over';
 export const isPast = (matchId: string) => /-\d+$/.test(matchId);
-export type ThemePref = 'auto' | 'day' | 'night';
+/** Dark until the fan switches it off. It never changes by itself. */
+export type Theme = 'day' | 'night';
 export type TextSize = 'normal' | 'large';
 /** Where the camera stands on the 3D ground. */
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 export type Sheet =
-  | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' } | { kind: 'director' }
-  | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'look' } | { kind: 'listen' } | { kind: 'guide' } | { kind: 'test' }
+  | { kind: 'login'; why?: string; then?: () => void; mode?: 'login' | 'signup' | 'keep' } | { kind: 'director' }
+  | { kind: 'menu' } | { kind: 'profile' } | { kind: 'language' } | { kind: 'listen' } | { kind: 'guide' } | { kind: 'test' }
   | { kind: 'whatif'; seq: number } | { kind: 'proof'; title: string; how?: string | null; value?: string; seqs: number[] } | { kind: 'player'; name: string };
 export interface CatchUp { /** Whole matches that finished before the one this story is about. */ earlier: number; story: Story & { told?: string | null }; balls: Ball[]; why: 'network' | 'away'; secondsAway: number }
 
@@ -48,6 +49,8 @@ interface State {
   catchUp: CatchUp | null;
   tab: Tab;
   sheet: Sheet | null;
+  /** The Ask AI window is open over the match. */
+  asking: boolean;
   /** Which step of the tour is showing, or null. */
   tour: number | null;
   toast: { id: number; text: string; tone?: 'good' | 'bad' } | null;
@@ -60,7 +63,7 @@ interface State {
   leaders: Leader[] | null;
   qa: QA[];
   lang: Lang;
-  themePref: ThemePref;
+  theme: Theme;
   sound: boolean;
   voice: boolean;
   shots: { seqs: number[] | null; label: string } | null;
@@ -75,11 +78,18 @@ interface State {
 }
 const saved = <T extends string>(k: string, d: T) => (localStorage.getItem(`kb.${k}`) as T | null) ?? d;
 
+/** The page wears the theme from the first moment, before anything is drawn. */
+export function setTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'night' ? '#1a1a1a' : '#ffffff');
+  if (get().theme !== theme) { set({ theme }); remember('theme', theme); }
+}
+
 export const useStore = create<State>(() => ({
   matchId: 'demo', status: 'loading', error: null, stale: null, meta: null, game: null, balls: [], lastSeq: 0, at: null, summaries: [],
-  conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, tour: null, toast: null, user: null,
+  conn: 'connecting', lostAt: null, viewers: 0, delay: null, heard: { live: 0, back: 0, drops: 0 }, catchUp: null, tab: 'live', sheet: null, asking: false, tour: null, toast: null, user: null,
   chat: [], chatState: 'idle', unread: 0, poll: null, mine: [], leaders: null, qa: [],
-  lang: saved<Lang>('lang', 'en'), themePref: saved<ThemePref>('theme', 'auto'), sound: false, voice: false, shots: null,
+  lang: saved<Lang>('lang', 'en'), theme: localStorage.getItem('kb.theme') === 'day' ? 'day' : 'night', sound: false, voice: false, shots: null,
   turn: null, big: false, cam: 'tv', simple: saved<string>('simple', 'no') === 'yes', text: saved<TextSize>('text', 'normal'),
 }));
 export const set = useStore.setState;
@@ -190,17 +200,36 @@ export async function catchUpFromLastVisit(seen: { seq: number; at: number } | n
 // ---------- account, predictions, chat, ask ----------
 export async function loadUser() {
   if (!hasToken()) return;
-  try { set({ user: (await api<{ user: User }>('/auth/me')).user }); await loadMine(); } catch (e: any) { if (e.status === 401) setToken(null); }
+  try { set({ user: (await api<{ user: User }>('/auth/me')).user }); await loadMine(); } catch { /* no network: tried again once the match is live */ }
 }
 export async function signIn(mode: 'login' | 'signup' | 'guest', body: Record<string, string> = {}) {
   const r = await api<{ token: string; user: User }>(`/auth/${mode}`, body);
   setToken(r.token);
   set({ user: r.user });
+  toast(mode === 'login' ? `Welcome back, ${r.user.name}.` : mode === 'guest' ? `Welcome. You are playing as ${r.user.name}.` : `Welcome, ${r.user.name}. Your account is ready.`, 'good');
   void loadMine();
 }
-export const signOut = () => { setToken(null); set({ user: null, mine: [] }); };
+/** Turns this guest into a full account. Points, picks and messages stay with it. */
+export async function keepGuest(body: Record<string, string>) {
+  const { user } = await api<{ user: User }>('/auth/keep', body);
+  set((s) => ({ user, chat: s.chat.map((m) => (m.userId === user.id ? { ...m, name: user.name } : m)) }));
+  toast(`Saved, ${user.name}. Log in with your email from any phone.`, 'good');
+  void loadLeaders();
+}
+export const isGuest = (u: User | null) => !!u?.email.endsWith('@guest.krikbuzz.local');
+const forget = () => set({ user: null, mine: [] });
+export const signOut = () => { setToken(null); forget(); };
+whenLoginEnds((asked) => {
+  forget();
+  if (asked) openSheet({ kind: 'login', why: 'Your login has ended. Log in again to carry on.', mode: 'login' });
+  else toast('You have been logged out. Log in again to predict and chat.');
+});
+watchToken(() => (hasToken() ? void loadUser() : forget()));
 /** Runs `then` straight away for a signed-in fan, or after they log in. */
-export const withUser = (why: string, then: () => void) => (get().user ? then() : openSheet({ kind: 'login', why, then }));
+export const withUser = async (why: string, then: () => void) => {
+  if (!get().user && hasToken()) await loadUser(); // the page has just opened and the login is still being checked
+  if (get().user) then(); else openSheet({ kind: 'login', why, then });
+};
 
 export const loadMine = async () => {
   if (!get().user) return;
@@ -246,7 +275,7 @@ export async function askMatch(q: string) {
   const patch = (p: Partial<QA>) => set((s) => ({ qa: s.qa.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
   try {
     const r = await api(`/matches/${get().matchId}/ask`, { question: q, lang: get().lang, ...(at == null ? {} : { at }) });
-    patch({ a: r.answer, answered: r.answered, source: r.source, how: r.how, proof: r.proof });
+    patch({ a: r.answer, answered: r.answered, chat: r.chat, ideas: r.ideas, source: r.source, how: r.how, proof: r.proof });
     return r.answer as string;
   } catch (e: any) { patch({ error: e.message }); return null; }
 }

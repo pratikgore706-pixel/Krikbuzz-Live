@@ -1,4 +1,4 @@
-/* Day-night match. The first innings is daylight, the second is under floodlights. */
+/* Two themes: dark, which every visitor starts with, and light. The switch in the top bar is the only thing that changes it. */
 :root {
   --page: #e6f1f7; --surface: #fff; --raised: #f1f7fa; --ink: #0f2440; --ink2: #4a5f7a; --line: #d2e0e9;
   --solid: #0f2440; --on-solid: #fff; --board: #0f2440; --board-line: #2a4263;
@@ -241,7 +241,7 @@ svg text { fill: var(--ink2); font: 500 10.5px var(--font); } svg .end { fill: v
 /* ---------- chat and ask ---------- */
 .talk { display: flex; flex-direction: column; height: calc(100dvh - 60px - 76px - 78px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); min-height: 300px; margin-bottom: -26px; }
 .log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 12px; display: flex; flex-direction: column; }
-.log > :first-child:not(.intro) { margin-top: auto; }
+.log > :first-child { margin-top: auto; }
 .msg { max-width: 84%; margin-top: 12px; } .msg.joined { margin-top: 3px; }
 .msg .by { display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 620; margin-bottom: 4px; }  .msg time { font-weight: 450; color: var(--ink2); font-size: 13.5px; }
 .msg .tx { background: var(--surface); border-radius: 5px 17px 17px; padding: 8px 13px; width: fit-content; overflow-wrap: anywhere; } .msg.joined .tx { border-radius: 17px; }
@@ -251,9 +251,8 @@ svg text { fill: var(--ink2); font: 500 10.5px var(--font); } svg .end { fill: v
 .quick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; } .quick button { flex: none; background: var(--surface); padding: 0 13px; min-height: 38px; border-radius: 12px; font-size: 15px; font-weight: 540; }
 .field { min-width: 0; display: flex; gap: 6px; background: var(--surface); border-radius: 18px; padding: 5px 5px 5px 16px; align-items: center; } .field:focus-within { box-shadow: 0 0 0 3px var(--focus); }
 .field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; height: 44px; font-size: 16.5px; } .field input::placeholder { color: var(--ink2); }
-.intro h3 { font-size: 15.5px; font-weight: 660; margin: 20px 0 8px; } .starters { display: grid; gap: 6px; } .starters.hot button { min-height: 62px; background: var(--solid); color: var(--on-solid); } .starters.hot :is(small, svg) { color: inherit; opacity: .84; } .starters.hot small { display: block; font-weight: 480; font-size: 14px; } .starters.hot button:hover { background: var(--solid); opacity: .92; } .starters button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface); border-radius: 14px; padding: 0 15px; min-height: 46px; font-weight: 580; } .starters svg { color: var(--ink2); flex: none; } .starters button:hover { background: var(--raised); }
+.starters { display: grid; gap: 6px; } .starters button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface); border-radius: 14px; padding: 0 15px; min-height: 46px; font-weight: 580; } .starters svg { color: var(--ink2); flex: none; } .starters button:hover { background: var(--raised); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-radius: 18px; overflow: hidden; } .facts button { display: grid; gap: 1px; text-align: left; background: var(--surface); padding: 11px 14px 12px; min-width: 0; } .facts button:not(:disabled):hover { background: var(--raised); } .facts b { font-size: 25px; line-height: 1.1; font-weight: 780; font-stretch: 108%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .facts small { color: var(--ink2); font-size: 14px; }
-.intro { padding: 10px 2px; } .intro h2 { font-size: 27px; font-stretch: 105%; } .intro p { color: var(--ink2); margin-top: 8px; max-width: 44ch; }
 .qa { margin-top: 16px; } .you { background: var(--solid); color: var(--on-solid); border-radius: 17px 17px 5px; padding: 8px 14px; width: fit-content; max-width: 86%; margin-left: auto; }
 .ans { background: var(--surface); border-radius: 5px 20px 20px; padding: 12px 15px; margin-top: 7px; max-width: 94%; width: fit-content; } .ans p { font-size: 17.5px; line-height: 1.5; } .ans small { display: block; margin-top: 5px; } .ans.no p { color: var(--ink2); font-size: 16px; }
 .num { background: var(--four); color: var(--on-four); font-weight: 740; padding: 1px 7px 0; border-radius: 7px; margin: 0 1px; } .num:hover { filter: brightness(1.06); }
