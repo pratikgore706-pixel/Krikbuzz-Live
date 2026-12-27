@@ -10,7 +10,7 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ![Four stops of the front page: the ball flies over the rooftops, the bowler holds it, its light goes out to the city, and it lands on a phone](docs/img/story.jpg)
 
-*The front page is one story. Scroll, and the ball a child hits in a lane flies into the stadium, goes for six, and lands on your phone. The six is a real ball of the match, and the phone shows its real score.*
+*The front page is one story, told by a ball with eyes. Scroll, and a child hits it out of a narrow lane, you fly beside it into the stadium, it goes for six, and it lands on your phone. The six is a real ball of the match, and the phone shows its real score.*
 
 ![The match screen: a 3D ground, the batter and bowler beside the score, a tug of war for who is winning, and the latest ball on the right](docs/img/match.jpg)
 
@@ -111,7 +111,7 @@ flowchart LR
 
 - `shared/`: the rules of cricket, the simulator and the insights, used by both the server and the browser.
 - `server/`: accounts, realtime, predictions, chat and AI.
-- `web/`: the screens, the 3D ground (`scene.ts`) and the front page story (`journey.ts`).
+- `web/`: the screens, the 3D ground (`scene.ts`) and the front page story (`journey.ts`, with the ball itself in `mascot.ts`).
 - `tests/`: every rule, guardrail and line of the contract.
 
 ## The brief, line by line

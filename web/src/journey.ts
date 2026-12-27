@@ -1,7 +1,7 @@
 /**
- * The story on the front page. A child hits a ball in a narrow lane, it flies over the rooftops into the
- * stadium, a real ball of the match is hit for six, its light spreads over the city, and one of those
- * lights comes down to the phone the children are watching.
+ * The story on the front page, told by the ball. It bounces in a narrow lane, a child hits it, and we fly
+ * beside it over the rooftops and into the stadium. A real ball of the match goes for six, the sky fills with
+ * fireworks, the ball lights up the whole city, and then it comes down to the phone the children are watching.
  *
  * It is one world, not a set of scenes: the lane stands outside the same ground the match is shown on.
  * `u` is how far the story has gone, from 0 to 5, and everything here is worked out from it, so scrolling
@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { Director, Ground } from './scene';
 import { person } from './people';
 import { Star, poseAt } from './star';
+import { Mascot, crack, fireworks, flame, rush, type Mood } from './mascot';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const { clamp, lerp } = THREE.MathUtils;
@@ -150,13 +151,31 @@ export interface OnPhone { team: string; score: string; line: string; colour: st
 // Where the camera stands along the story. Wide screens, then tall ones, which need more room.
 type Key = [u: number, pos: [number, number, number], look: [number, number, number], fov: number];
 const WIDE: Key[] = [
-  [0, [8.4, 4.4, 258.5], [-1.4, 6.4, 234], 42], [HIT, [7.4, 3.6, 257.5], [-0.8, 7, 234], 42], [0.62, [7, 30, 266], [0, 44, 190], 44], [1, [12, 92, 186], [0, 44, 60], 42],
-  [1.55, [10, 58, 98], [1, 10, 4], 42], [2, [6.4, 7.6, 20.5], [0.2, 5.2, -4], 40], [3, [-34, 12, 45], [2, 9, -14], 42], [3.55, [-20, 90, 150], [0, 14, 0], 44], [4, [0, 128, 236], [0, 6, 4], 44], [4.5, [2, 64, 282], [0, 6, 190], 44], [5, [0.4, 5, 262.5], [0, 4.5, 246], 38],
+  [0, [8.4, 4.4, 258.5], [-1.4, 6.4, 234], 42], [HIT, [7.4, 3.6, 257.5], [-0.8, 7, 234], 42], [0.6, [5, 24, 243], [0, 40, 186], 48], [0.78, [9, 62, 214], [0, 50, 120], 48], [1, [12, 92, 186], [0, 44, 60], 42],
+  [1.55, [10, 58, 98], [1, 10, 4], 42], [2, [6.4, 7.6, 20.5], [0.2, 5.2, -4], 40], [3, [-34, 12, 45], [2, 9, -14], 42], [3.55, [-20, 90, 150], [0, 14, 0], 44], [4, [0, 116, 236], [0, 24, 4], 46], [4.5, [2, 64, 282], [0, 6, 190], 44], [5, [0.4, 5, 262.5], [0, 4.5, 246], 38],
 ];
 const TALL: Key[] = [
-  [0, [8, 4.6, 261], [-0.2, 5.6, 238], 50], [HIT, [7.2, 3.8, 260], [-0.2, 6.4, 238], 50], [0.62, [7, 32, 272], [0, 46, 190], 52], [1, [12, 106, 200], [0, 40, 60], 54],
-  [1.55, [10, 62, 104], [1, 10, 4], 52], [2, [6.6, 8.4, 24], [0.8, 5, -4], 46], [3, [-34, 14, 58], [2, 9, -14], 52], [3.55, [-20, 100, 170], [0, 14, 0], 56], [4, [0, 150, 262], [0, 6, 4], 56], [4.5, [2, 72, 292], [0, 6, 190], 54], [5, [0.4, 5.6, 267], [0, 3.9, 246], 46],
+  [0, [8, 4.6, 261], [-0.2, 5.6, 238], 50], [HIT, [7.2, 3.8, 260], [-0.2, 6.4, 238], 50], [0.6, [5, 26, 250], [0, 42, 186], 56], [0.78, [9, 68, 226], [0, 48, 120], 56], [1, [12, 106, 200], [0, 40, 60], 54],
+  [1.55, [10, 62, 104], [1, 10, 4], 52], [2, [5.6, 8.6, 25], [1.2, 5.4, -2], 46], [3, [-34, 14, 60], [2, 14.5, -14], 54], [3.55, [-20, 100, 170], [0, 14, 0], 56], [4, [0, 128, 262], [0, 38, 4], 58], [4.5, [2, 72, 292], [0, 6, 190], 54], [5, [0.4, 5.6, 267], [0, 5.7, 246], 48],
 ];
+
+/** Where the ball is on the screen while we fly beside it: across, up, how far off, and how big. */
+type Seen = [u: number, x: number, y: number, far: number, r: number];
+const BESIDE: { wide: Seen[]; tall: Seen[] } = {
+  wide: [[0.5, 0.1, -0.05, 9, 1.15], [0.72, 0.2, 0.1, 9, 1.2], [1, 0.34, 0.34, 10, 1.3], [1.3, 0.2, 0.3, 10.5, 1.2], [1.6, 0.05, 0.2, 11, 0.95], [1.8, 0, 0.1, 12, 0.7]],
+  tall: [[0.5, 0.1, 0.1, 10, 1.15], [0.72, 0.15, 0.3, 11, 1.2], [1, 0.3, 0.5, 12, 1.3], [1.3, 0.1, 0.4, 12, 1.2], [1.6, 0, 0.3, 12, 0.95], [1.8, 0, 0.1, 13, 0.7]],
+};
+/** Then it is out in the world: up from behind the stands, over the city like a moon, and home. */
+const ABROAD: [u: number, x: number, y: number, z: number, r: number][] = [[3.05, 30, 12, -100, 3], [3.4, 24, 50, -60, 7], [3.75, 0, 73, 0, 18], [4.25, 0, 73, 0, 18], [4.5, -5, 78, 110, 5.5], [4.76, -2.4, 30, 216, 1.7], [4.96, 0, 6.62, KID_Z + 3.75, 1]];
+const BAT = V(2.5, 3.2, KID_Z - 0.9);
+/** Smooth through a list of rows, by its first column. */
+function through<T extends number[]>(rows: T[], u: number): number[] {
+  const n = rows.length - 1;
+  if (u <= rows[0]![0]!) return rows[0]!;
+  if (u >= rows[n]![0]!) return rows[n]!;
+  const i = rows.findIndex((r) => r[0]! > u) - 1, a = rows[Math.max(0, i - 1)]!, b = rows[i]!, c = rows[i + 1]!, d = rows[Math.min(n, i + 2)]!, t = (u - b[0]!) / (c[0]! - b[0]!), w = c[0]! - b[0]!;
+  return b.map((q, k) => { const m = ((c[k]! - a[k]!) / (c[0]! - a[0]! || 1)) * w, e = ((d[k]! - q) / (d[0]! - b[0]! || 1)) * w, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * q + (t3 - 2 * t2 + t) * m + (-2 * t3 + 3 * t2) * c[k]! + (t3 - t2) * e; });
+}
 
 export class Journey implements Director {
   private u = 0;
@@ -167,13 +186,18 @@ export class Journey implements Director {
   private kid: Star;
   private friend: Star;
   private pals;
-  private ball: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  private ball = new Mascot();
+  private at = V(0, 0, 0);
   private halo: THREE.Sprite;
-  private trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private fire = flame();
+  private wind = rush(46);
+  private burst = crack();
+  private sky;
+  private word;
+  private rig = new THREE.PerspectiveCamera(42, 1, 1, 900);
+  private born = -1;
+  private point = { x: 0, y: 0, on: 0 };
   private arcs: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private home: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private out: THREE.CatmullRomCurve3;
-  private back: THREE.CatmullRomCurve3;
   private sparks = dots();
   private rays = { wide: this.rail(WIDE), tall: this.rail(TALL) };
   private phone = new THREE.Group();
@@ -201,32 +225,55 @@ export class Journey implements Director {
       return f;
     });
 
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14), new THREE.MeshBasicMaterial({ color: 0xd9f25c, toneMapped: false }));
-    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    this.all.add(this.ball, this.halo);
-    this.out = new THREE.CatmullRomCurve3([V(0.6, 1.7, KID_Z - 0.9), V(0.4, 18, 228), V(0, 52, 196), V(-1, 84, 150), V(0, 82, 104), V(1, 52, 58), V(2, 22, 26), V(2.3, 6.6, 10.6)], false, 'centripetal');
-    this.trail = new THREE.Mesh(tube(this.out, 160, 0.26), streak(0xffd04a));
-    this.trail.material.uniforms.tail!.value = 0.22;
-    this.back = new THREE.CatmullRomCurve3([V(0, 40, 0), V(-6, 96, 60), V(-4, 100, 140), V(0, 66, 205), V(0.2, 24, 238), V(0, 5, KID_Z + 0.6)], false, 'centripetal');
-    this.home = new THREE.Mesh(tube(this.back, 120, 0.42), streak(0xff8fc0));
-    this.home.material.uniforms.tail!.value = 0.3;
+    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xffa85c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    this.sky = fireworks(compact ? 8 : 13, compact ? 54 : 84);
+    this.word = bigWord();
+    ground.blank = true;
+    this.halo.renderOrder = -1;
+    this.all.add(this.ball.root, this.halo, this.fire, this.wind, this.burst, this.sky, this.word.mesh);
+    addEventListener('pointermove', this.see, { passive: true });
 
     // From the middle of the ground to phones all over the city.
     const ends: THREE.Vector3[] = [], arcs: THREE.BufferGeometry[] = [];
     for (let i = 0; i < (compact ? 22 : 34); i++) {
       const a = i * 2.39996 + 0.4, r = 175 + hash(i + 0.2) * 250, end = V(Math.sin(a) * r, 8 + hash(i) * 16, Math.cos(a) * r);
-      const mid = end.clone().multiplyScalar(0.46).setY(66 + r * 0.2 + hash(i + 0.6) * 30);
+      const mid = end.clone().multiplyScalar(0.46).setY(84 + r * 0.2 + hash(i + 0.6) * 30);
       ends.push(end);
-      arcs.push(tube(new THREE.QuadraticBezierCurve3(V(0, 34, 0), mid, end), 34, 0.55, hash(i + 0.9) * 0.55));
+      arcs.push(tube(new THREE.QuadraticBezierCurve3(V(0, 70, 0), mid, end), 34, 0.55, hash(i + 0.9) * 0.55));
     }
     this.arcs = new THREE.Mesh(joinTubes(arcs), streak(0xffc23d));
-    this.arcs.frustumCulled = this.trail.frustumCulled = this.home.frustumCulled = false;
+    this.arcs.frustumCulled = false;
     const lights = Array.from({ length: compact ? 1100 : 2200 }, (_, i) => { const a = hash(i) * Math.PI * 2, r = 150 + Math.sqrt(hash(i + 0.31)) * 390; return { p: V(Math.sin(a) * r, 3 + hash(i + 0.7) * 20, Math.cos(a) * r), size: 1.9 + hash(i + 0.5) * 1.4, far: true, tint: [0xffd9a0, 0xffffff, 0xffb45a][i % 3]!, dim: 0.34 }; });
-    this.all.add(this.trail, this.home, this.arcs, points([...lights.filter((l) => !(Math.abs(l.p.x) < LANE && l.p.z > 0)), ...ends.map((p) => ({ p, size: 5, far: true, tint: 0xffe2a8, dim: 0.5 }))], this.sparks));
+    this.all.add(this.arcs, points([...lights.filter((l) => !(Math.abs(l.p.x) < LANE && l.p.z > 0)), ...ends.map((p) => ({ p, size: 5, far: true, tint: 0xffe2a8, dim: 0.5 }))], this.sparks));
     this.buildPhone();
     ground.director = this;
   }
 
+  private see = (e: PointerEvent) => { if (e.pointerType === 'mouse') Object.assign(this.point, { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2, on: 1 }); };
+
+  /** Sets a camera where the story has it at `u`, so the ball can be placed as it will be seen. */
+  private frame(u: number, tall: boolean) {
+    const c = this.rays[tall ? 'tall' : 'wide'](u), r = this.rig;
+    r.position.copy(c.pos); r.fov = c.fov; r.aspect = this.ground.shape; r.lookAt(c.look); r.updateMatrixWorld();
+    return c;
+  }
+  /** Where the ball is at `u`, and its size. Nothing here depends on the clock, so scrolling back retraces it. */
+  private place(u: number, tall: boolean, out: THREE.Vector3): number {
+    if (u >= 3) { const [, x, y, z, r] = through(ABROAD, u); out.set(x!, y!, z!); return r!; }
+    const start = tall ? V(4.4, 1.3, 243.2) : V(6.9, 1.35, 245.6);
+    if (u < HIT) {
+      // Up off the ground, and down in front of the bat.
+      const k = smooth(span(u, 0.07, HIT)), m = 1 - k, top = V(5, 14.5, 245);
+      out.set(m * m * start.x + 2 * m * k * top.x + k * k * BAT.x, m * m * start.y + 2 * m * k * top.y + k * k * BAT.y, m * m * start.z + 2 * m * k * top.z + k * k * BAT.z);
+      return lerp(1.2, 0.72, k);
+    }
+    const [, x, y, far, r] = through(BESIDE[tall ? 'tall' : 'wide'], u), h = Math.tan(((this.rig.fov / 2) * Math.PI) / 180) * far!;
+    out.set(x! * h * this.rig.aspect, y! * h, -far!).applyMatrix4(this.rig.matrixWorld);
+    const off = 1 - (1 - span(u, HIT, 0.52)) ** 2.4, hand = smooth(span(u, 1.62, 1.95));
+    out.lerpVectors(BAT, out, off);
+    if (hand) out.lerp(this.ground.hand().add(V(0, 0.34, 0)), hand);
+    return lerp(lerp(0.72, r!, off), 0.56, hand);
+  }
   private stand(s: Star, x: number, z: number, ry: number) { const g = new THREE.Group(); g.add(s.root); g.position.set(x, 0.1, z); g.rotation.y = ry; s.root.traverse((o) => { o.castShadow = o.receiveShadow = false; }); return g; }
   private rail(keys: Key[]) {
     const pos = new THREE.CatmullRomCurve3(keys.map((k) => V(...k[1])), false, 'centripetal'), look = new THREE.CatmullRomCurve3(keys.map((k) => V(...k[2])), false, 'centripetal');
@@ -338,17 +385,20 @@ export class Journey implements Director {
     this.u = still ? Math.round(this.goal) : Math.abs(this.goal - this.u) < 0.0004 ? this.goal : lerp(this.u, this.goal, 1 - Math.exp(-dt * 5.5));
     this.moving = Math.abs(this.u - was) > 0.00005 ? 0 : this.moving + dt;
     const u = this.u, cam = this.rays[tall ? 'tall' : 'wide'](u);
-    g.easy = this.moving > 0.8 && u < 4.9;
+    g.easy = this.moving > 0.8 && u > 0.3 && u < 4.9;
     // The words sit to one side, so the picture moves over to the other: right on a wide screen, up on a tall one.
     const card = smooth(span(u, 1.5, 2)), top = 1 - smooth(span(u, HIT, 0.7));
-    if (tall) g.setShift(0, 0.3 * top + 0.2 * card); else g.setShift(-0.17 * top - 0.19 * card, 0.04 * top);
+    const short = tall ? clamp((g.shape - 0.5) * 0.7, 0, 0.09) * (1 - smooth(span(u, 2.3, 2.9))) : 0; // little room above the words
+    if (tall) g.setShift(0, (0.3 + short) * top + (0.27 + short) * card); else g.setShift(-0.17 * top - 0.19 * card, 0.04 * top);
     const far = cam.pos.z > 125;
     if (far !== this.far) g.setFar(this.far = far);
-    this.sync(u, time, dt);
-    // Heads up: the eye stays with the ball while it is in the sky.
-    cam.look.lerp(this.ball.position, 0.62 * smooth(span(u, 0.36, 0.55)) * (1 - smooth(span(u, 1.45, 1.9))));
+    this.frame(u, tall);
+    this.sync(u, time, dt, tall);
     // A breath of movement while the page is still.
     const sway = still ? 0 : u < 0.2 || u > 4.8 ? 0.12 : 0.6;
+    // The hit is felt.
+    const knock = still ? 0 : Math.max(0, 1 - Math.abs(u - HIT - 0.02) / 0.05) * 0.35;
+    if (knock) cam.look.add(V(Math.sin(time * 71) * knock, Math.cos(time * 83) * knock, 0));
     cam.pos.x += Math.sin(time * 0.35) * sway; cam.pos.y += Math.sin(time * 0.27 + 1) * sway * 0.5;
     if (Math.abs(this.turn) > 0.001 || this.turnGoal) { this.turn = lerp(this.turn, this.turnGoal * smooth(1 - Math.abs(u - 3) * 1.6), 1 - Math.exp(-dt * 6)); cam.pos.sub(cam.look).applyAxisAngle(V(0, 1, 0), this.turn).add(cam.look); }
     return { ...cam, follow: 0.42 * smooth(1 - Math.abs(u - 2.6) * 1.1) };
@@ -357,7 +407,7 @@ export class Journey implements Director {
   /** The fan drags the ground round. */
   turnGoal = 0;
 
-  private sync(u: number, time: number, dt: number) {
+  private sync(u: number, time: number, dt: number, tall: boolean) {
     const sky = this.ground.scene.fog as THREE.Fog, night = smooth((this.ground.lightNow - 0.5) / 0.4);
     light.uNight.value = night;
     light.uTime.value = time;
@@ -367,15 +417,15 @@ export class Journey implements Director {
     this.sparks.uniforms.uScale!.value = this.ground.renderer.domElement.height;
     this.lane.visible = u < 1.75 || u > 3.05;
 
-    // The lane: his friend bowls, he hits, everyone looks up.
+    // The lane: the ball drops in front of the child, who hits it, and everyone looks up.
     if (this.lane.visible) {
       const end = u > 2.5, t = u < 0.08 ? 0 : u < HIT ? span(u, 0.08, HIT) * 0.62 : Math.min(1.15, 0.62 + (u - HIT) * 3.4);
       for (const [s, z, x] of [[this.kid, KID_Z, 1.1], [this.friend, FRIEND_Z, 1.4]] as const) {
         const box = s.root.parent!, bat = s === this.kid;
         if (end) { box.position.set(bat ? 4.1 : -4.1, 0.1, KID_Z + 3); box.rotation.y = bat ? -0.5 : 0.5; } else { box.position.set(x, 0.1, z); box.rotation.y = Math.PI / 2; }
         const idle = Math.sin(time * 2.4 + (bat ? 0 : 1.6)), joy = end ? (time * 0.5 + (bat ? 0 : 0.5)) % 1.9 : 0;
-        const p = end ? poseAt(bat ? 'bat' : 'bowl', 'joy', joy < 1 ? 1.45 + joy * 0.6 : 2.05) : poseAt(bat ? 'bat' : 'bowl', 'play', t);
-        s.pose(end ? { ...p, hop: this.ground.still ? 0 : Math.abs(Math.sin(time * 4.4 + (bat ? 0 : 1.2))) * 0.3 } : t === 0 && !this.ground.still ? { ...p, chest: [p.chest[0], p.chest[1] + idle * 0.02, p.chest[2]], bat: p.bat + (bat ? idle * 0.07 : 0) } : p, end || t > 0.24);
+        const p = end ? poseAt(bat ? 'bat' : 'bowl', 'joy', joy < 1 ? 1.45 + joy * 0.6 : 2.05) : bat ? poseAt('bat', 'play', t) : u < HIT ? poseAt('bowl', 'play', 0) : poseAt('bowl', 'joy', 1.45 + (time * 0.5) % 0.6);
+        s.pose(end ? { ...p, hop: this.ground.still ? 0 : Math.abs(Math.sin(time * 4.4 + (bat ? 0 : 1.2))) * 0.3 } : (t === 0 || (!bat && u < HIT)) && !this.ground.still ? { ...p, chest: [p.chest[0], p.chest[1] + idle * 0.02, p.chest[2]], bat: p.bat + (bat ? idle * 0.07 : 0) } : p, end || !bat || t > 0.24);
       }
       this.pals.forEach((f, n) => {
         const cheer = end || u > HIT + 0.04, k = still(this.ground) ? 0 : Math.abs(Math.sin(time * 4 + n * 1.3));
@@ -386,28 +436,7 @@ export class Journey implements Director {
       this.phone.visible = u > 3.2;
     }
 
-    // One ball, all the way.
-    const s = u < HIT ? 0 : span(u, HIT, 2) ** 0.82, hand = this.ground.hand(), p = this.ball.position;
-    const inHand = u >= 1.9 && u < 2.6 && !this.bowled, home = u > 4;
-    if (u < HIT) { const k = span(u, 0.2, HIT); p.set(lerp(1.9, 0.7, k), k < 0.62 ? lerp(4, 0.4, (k / 0.62) ** 1.6) : 0.4 + Math.sin(((k - 0.62) / 0.38) * 1.5) * 1.3, lerp(FRIEND_Z + 1, KID_Z - 0.9, k)); this.ball.visible = k > 0; } else if (home) { p.copy(this.back.getPointAt(smooth(span(u, 4.02, 4.92)))); this.ball.visible = u < 4.95; } else {
-      p.copy(this.out.getPointAt(s));
-      if (u > 1.7) p.lerp(hand, smooth(span(u, 1.7, 1.98)));
-      this.ball.visible = u < 1.98 || inHand;
-    }
-    // From a tennis ball in the lane to a white one under the lights. Drawn larger the further away it is, so the eye never loses it.
-    const away = p.distanceTo(this.ground.eye), size = clamp(away / 34, 1, 5.5);
-    this.ball.material.color.set(0xd9f25c).lerp(WHITE, home ? 1 : span(u, 0.7, 1.5));
-    this.ball.scale.setScalar(inHand ? 1.15 : size);
-    this.halo.visible = this.ball.visible && u > HIT;
-    this.halo.position.copy(p);
-    this.halo.scale.setScalar((inHand ? 2.2 : size * 2.6) * (1 + Math.sin(time * 5) * 0.06));
-    this.halo.material.color.set(home ? 0xff8fc0 : 0xffe08a);
-    this.trail.material.uniforms.head!.value = s;
-    this.trail.material.uniforms.alpha!.value = (1 - smooth(span(u, 1.75, 2.05))) * (u > HIT ? 1 : 0);
-    this.trail.visible = u > HIT && u < 2.05;
-    this.home.visible = u > 4.02;
-    this.home.material.uniforms.head!.value = smooth(span(u, 4.02, 4.92));
-    this.home.material.uniforms.alpha!.value = 1 - smooth(span(u, 4.9, 5));
+    this.fly(u, time, dt, tall);
 
     // Every hit goes out to the whole city, over and over, unless the network is cut.
     this.cut = lerp(this.cut, this.offline ? 1 : 0, 1 - Math.exp(-dt * 5));
@@ -418,13 +447,90 @@ export class Journey implements Director {
     this.arcs.material.uniforms.alpha!.value = show * (1 - this.cut);
     this.sparks.uniforms.uWave!.value = (u < 3 ? 0 : smooth(span(u, 3.3, 4)) * 640) * (1 - this.cut);
   }
+  /** One ball, all the way, and everything that burns around it. */
+  private fly(u: number, time: number, dt: number, tall: boolean) {
+    const calm = this.ground.still, p = this.at, r = this.place(u, tall, p), night = light.uNight.value, rest = u < 0.07, home = u > 4.94;
+    if (this.born < 0) this.born = time;
+    // Which way it is going on the screen.
+    const a = V(0, 0, 0), b = V(0, 0, 0);
+    this.place(u - 0.012, tall, a); this.place(u + 0.012, tall, b);
+    const inv = this.rig.quaternion.clone().invert(), go = b.sub(a).applyQuaternion(inv), lean = Math.atan2(go.x, go.y), speed = Math.min(1, Math.abs(this.goal - this.u) * 3 + 0.35);
+    const mood: Mood = { look: [0, 0], wow: 0, awake: 1 - this.cut, squash: 1, lean: 0, tilt: 0 };
+    const seen = p.clone().project(this.rig), wander: [number, number] = [Math.sin(time * 0.7) * 0.6 + Math.sin(time * 1.9) * 0.2, Math.sin(time * 0.53) * 0.35];
+    const watch = (): [number, number] => (this.point.on ? [clamp((this.point.x - seen.x - (tall ? 0 : 0.34)) * 1.3, -1, 1), clamp((this.point.y - seen.y) * 1.3, -1, 1)] : wander);
+    if (rest || home) {
+      // It drops in, bounces, and never quite keeps still.
+      const beat = home ? 1.05 : 0.92, t = calm ? 9 : time - this.born, drop = !home && t < 0.62, k = drop ? t / 0.62 : ((t - 0.62) % beat) / beat, big = drop ? 0 : home ? 0.55 : 1.2 + 1.8 * Math.exp(-(t - 0.62) * 0.9), h = calm ? 0 : drop ? (1 - k * k) * 13 : 4 * k * (1 - k) * big;
+      p.y += h * (rest ? 1 - span(u, 0.03, 0.07) : 1);
+      const land = calm ? 0 : Math.max(0, 1 - Math.min(k, drop ? 1 : 1 - k) / 0.13) * (drop ? 0 : 1);
+      mood.squash = 1 - 0.24 * land + (calm || land ? 0 : 0.07 * Math.abs(1 - 2 * k));
+      p.y -= land * 0.2 * r;
+      mood.look = watch();
+      mood.tilt = Math.sin(time * 1.4) * 0.07;
+      mood.wow = home ? 0.75 : drop ? 1 : 0;
+    } else if (u < HIT) {
+      const k = span(u, 0.07, HIT);
+      mood.look = [lerp(0, -0.8, k), lerp(0.7, -0.2, k)];
+      mood.wow = smooth(span(k, 0.35, 0.8));
+      mood.squash = 1 + 0.12 * Math.abs(1 - 2 * k) - 0.42 * smooth(span(k, 0.93, 1));
+      mood.lean = k > 0.9 ? 0.9 : lean;
+    } else if (u < 3) {
+      const hang = smooth(1 - Math.abs(u - 1.03) / 0.32), dive = smooth(span(u, 1.3, 1.5)) * (1 - smooth(span(u, 1.8, 1.95)));
+      mood.look = u > 1.85 ? [-0.1, 0.25] : [lerp(Math.sin(lean) * 0.8, -0.45, hang), lerp(Math.cos(lean) * 0.8, -0.75, hang)];
+      mood.wow = Math.max(1 - span(u, 0.8, 0.95), hang * 0.55, dive);
+      mood.squash = u < 0.42 ? lerp(0.62, 1.4, smooth(span(u, HIT, 0.42))) : 1 + 0.3 * (1 - hang) * (1 - span(u, 1.6, 1.9));
+      mood.lean = lean; mood.tilt = Math.sin(time * 2.2) * 0.1 * hang - Math.sin(lean) * 0.2;
+      p.y += Math.sin(time * 1.7) * 0.14 * hang;
+    } else {
+      const moon = smooth(span(u, 3.6, 3.85)) * (1 - smooth(span(u, 4.25, 4.45)));
+      mood.look = moon > 0.5 ? [Math.sin(time * 0.8) * 0.85, -0.45] : [Math.sin(lean) * 0.7, Math.cos(lean) * 0.7];
+      mood.wow = 1 - moon; mood.squash = 1 + 0.22 * (1 - moon); mood.lean = moon > 0.5 ? 0 : lean;
+      mood.tilt = Math.sin(time * 0.9) * 0.06 * moon + this.cut * 0.3;
+      p.y += Math.sin(time * 1.1) * 1.2 * moon - this.cut * 5;
+    }
+    const show = u < 1.9 || (u < 2.6 && !this.bowled) || u > 3.06;
+    this.ball.root.visible = this.halo.visible = show;
+    this.ball.root.position.copy(p);
+    this.ball.root.scale.setScalar(r);
+    this.ball.show(mood, this.rig, time, dt);
+    const back = p.clone().sub(this.rig.position).normalize();
+    this.halo.position.copy(p).addScaledVector(back, r * 1.2);
+    this.halo.scale.setScalar(r * (5.6 + Math.sin(time * 3) * 0.12));
+    this.halo.material.opacity = (0.16 + 0.34 * smooth(span(u, HIT, 0.5)) + 0.2 * smooth(span(u, 3.5, 3.9))) * (1 - this.cut) * lerp(0.4, 1, night);
+
+    // Fire while it climbs, a glow while it hangs, and fire again on the way down.
+    const heat = calm ? 0 : Math.max(smooth(span(u, HIT, 0.46)) * (1 - 0.78 * smooth(span(u, 0.85, 1))) * (1 - smooth(span(u, 1.5, 1.8))), 0.9 * smooth(span(u, 1.22, 1.4)) * (1 - smooth(span(u, 1.6, 1.85))), smooth(span(u, 3.1, 3.3)) * (1 - smooth(span(u, 3.55, 3.75))), smooth(span(u, 4.32, 4.45)) * (1 - smooth(span(u, 4.86, 4.95))));
+    this.fire.visible = heat > 0.01 && show;
+    this.fire.material.uniforms.uTime!.value = time; this.fire.material.uniforms.uHeat!.value = heat;
+    this.fire.position.copy(p).addScaledVector(back, r * 0.5);
+    this.fire.quaternion.copy(this.rig.quaternion); this.fire.rotateZ(-lean);
+    this.fire.scale.set(r, r * (0.7 + 0.45 * heat), r);
+    this.fire.translateY(r * 0.75);
+    const fast = calm ? 0 : heat * speed * (tall ? 0.7 : 1);
+    this.wind.visible = fast > 0.02;
+    Object.assign(this.wind.material.uniforms.uTime!, { value: time }); this.wind.material.uniforms.uFast!.value = fast; this.wind.material.uniforms.uAspect!.value = this.ground.shape;
+
+    // Bat on ball.
+    const c = span(u, HIT - 0.004, HIT + 0.1);
+    this.burst.visible = c > 0 && c < 1;
+    this.burst.material.uniforms.t!.value = c;
+    this.burst.position.copy(BAT); this.burst.quaternion.copy(this.rig.quaternion);
+
+    // The sky joins in.
+    const party = calm ? 0 : Math.max(0.3 * (1 - smooth(span(u, 0.8, 1.2))), smooth(span(u, 2.3, 2.7)) * (this.quiet ? 0 : 1)) * (1 - this.cut) * lerp(0.35, 1, night);
+    this.sky.visible = party > 0.01;
+    Object.assign(this.sky.material.uniforms.uTime!, { value: time }); this.sky.material.uniforms.uParty!.value = party; this.sky.material.uniforms.uScale!.value = this.ground.renderer.domElement.height;
+    this.word.show(this.ground.said, u > 2.3 && u < 3.5, this.rig, tall);
+  }
+  /** Nobody lets off fireworks for a wicket. */
+  quiet = false;
   /** The bowler has let go of it: from here the ground plays the ball itself. */
   bowled = false;
 
-  dispose() { this.kid.dispose(); this.friend.dispose(); this.ground.director = null; }
+  dispose() { removeEventListener('pointermove', this.see); this.kid.dispose(); this.friend.dispose(); this.ground.director = null; }
 }
 const still = (g: Ground) => g.still;
-const WHITE = new THREE.Color(0xffffff), ROAD = new THREE.Color(0x1d1b19);
+const ROAD = new THREE.Color(0x1d1b19);
 let soft: THREE.CanvasTexture | null = null;
 /** A soft round light, drawn once. */
 function glow() {
@@ -435,4 +541,38 @@ function glow() {
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   return (soft = new THREE.CanvasTexture(c));
+}
+/** SIX, FOUR or OUT, standing as tall as the stands for as long as the crowd is on its feet. */
+function bigWord() {
+  const canvas = document.createElement('canvas'), x = canvas.getContext('2d')!;
+  canvas.width = 1024; canvas.height = 384;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(64, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+  let drawn = '';
+  mesh.visible = false;
+  return {
+    mesh,
+    show(said: Ground['said'], here: boolean, cam: THREE.Camera, tall: boolean) {
+      const t = said ? (performance.now() - said.at) / 1000 - (said.word === 'SIX' ? 0.35 : 0.15) : 99;
+      mesh.visible = here && t > 0 && t < 2.6;
+      if (!mesh.visible) return;
+      if (drawn !== said!.word) {
+        drawn = said!.word;
+        const word = drawn === 'WICKET' ? 'OUT' : drawn, tone = drawn === 'SIX' ? '#ff5fa8' : drawn === 'FOUR' ? '#ffc23d' : '#ff3b4e';
+        x.clearRect(0, 0, 1024, 384);
+        x.font = "800 330px 'Anek Latin Variable', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+        x.fontStretch = 'expanded' as CanvasFontStretch;
+        x.shadowColor = tone; x.shadowBlur = 40; x.lineWidth = 22; x.strokeStyle = tone; x.strokeText(word, 512, 214); x.shadowBlur = 0;
+        x.fillStyle = '#fff'; x.fillText(word, 512, 214);
+        tex.needsUpdate = true;
+      }
+      const up = Math.min(1, t / 0.34), s = up < 1 ? 1 + 1.9 * (up - 1) ** 3 + 0.9 * (up - 1) ** 2 : 1, gone = span(t, 2.1, 2.6);
+      // It bursts out of the big screen on the right.
+      mesh.position.set(tall ? 30.5 : 33, 22.5 + gone * 9, -63);
+      mesh.quaternion.copy(cam.quaternion);
+      mesh.scale.setScalar(Math.max(0.01, s) * (tall ? 0.7 : 1.05));
+      mesh.material.opacity = 1 - gone;
+    },
+  };
 }

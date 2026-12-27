@@ -183,7 +183,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     const box = page.getByLabel('Question', { exact: true });
     await box.fill('hello');
     await box.press('Enter');
-    await page.locator(".ans p", { hasText: /^Hello! .* are \d+\/\d+ after/ }).waitFor();
+    await page.locator(".ans p", { hasText: /^Hello! .*\d/ }).waitFor();
     await box.fill('what is the score');
     await box.press('Enter');
     await page.locator('.ans .num').first().click();

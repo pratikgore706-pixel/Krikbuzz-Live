@@ -115,6 +115,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
   useEffect(() => { if (ready) trip.current?.setNight(theme === 'night'); }, [ready, theme]);
   useEffect(() => { if (trip.current) trip.current.offline = cut; }, [ready, cut]);
   useEffect(() => { if (trip.current) trip.current.bowled = called; }, [ready, called]);
+  useEffect(() => { if (trip.current) trip.current.quiet = !!shown?.wicket; }, [ready, shown]);
   useEffect(() => {
     if (!ready) return;
     const b = six, day = (t: TeamCode) => TEAMS[t].day;
@@ -140,9 +141,12 @@ export function Landing({ go }: { go: (p: string) => void }) {
     const see = () => {
       raf = 0;
       if (!root.current) return;
-      const parts = [...root.current.querySelectorAll<HTMLElement>('[data-part]')], line = 60;
+      const parts = [...root.current.querySelectorAll<HTMLElement>('[data-part]')], line = 0;
       let i = 0, f = 0;
       parts.forEach((p, n) => { const r = p.getBoundingClientRect(); if (r.top <= line + 1) { i = n; f = Math.min(1, (line - r.top) / r.height); } });
+      // What slides up under the bar fades there, so the words on it stay readable.
+      root.current.querySelectorAll<HTMLElement>('.act .card').forEach((c) => { const r = c.getBoundingClientRect(); if (r.bottom > -99 && r.top < 140) c.style.setProperty('--melt', `${Math.min(r.height, 46 - r.top)}px`); });
+      root.current.toggleAttribute('data-past', document.getElementById('matches')!.getBoundingClientRect().top < 30);
       setAt(f > 0.72 && i < 5 ? i + 1 : i);
       if (i === 2 && f > 0.55) setCalled(true);
       root.current.style.setProperty('--gone', String(i ? 1 : Math.min(1, Math.max(0, (f - 0.2) / 0.22))));
@@ -160,7 +164,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
 
   // A link can name the part of the match it opens: /m/demo#predict.
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };
-  const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY - 58, behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
+  const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY + 1, behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
   const drag = useRef<{ x: number; a: number } | null>(null);
   const live = demo?.score && demo.battingTeam ? { s: demo.score, t: demo.battingTeam } : null;
 

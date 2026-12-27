@@ -695,6 +695,7 @@ export class Ground {
   hand() { this.bowler.root.updateMatrixWorld(); return this.bowler.arms[1]!.localToWorld(V(0, -1.5, 0)); }
   get eye() { return this.cam.position; }
   get lightNow() { return this.light; }
+  get shape() { return this.aspect; }
   /** Seen from far away the stands need fewer people, and the players no shadows. */
   setFar(on: boolean) {
     this.renderer.shadowMap.autoUpdate = !on;
@@ -904,7 +905,10 @@ export class Ground {
   private smash(from: number, dir: number) {
     for (let i = from; i < from + 3; i++) { const s = this.stumps[i]!; s.v.set((Math.random() - 0.5) * 7, 7 + Math.random() * 5, -dir * (5 + Math.random() * 6)); s.spin = 6 + Math.random() * 8; }
   }
-  private sign(text: string, colour: string) { this.drawBoard(text, colour); this.drawScreen(text, colour); this.board.until = performance.now() + 2200; }
+  /** The last big moment, for anyone who wants to make more of it. */
+  blank = false; // the front page puts its own word in front of the big screens
+  said: { word: string; colour: string; at: number } | null = null;
+  private sign(text: string, colour: string) { this.said = { word: text, colour, at: performance.now() }; this.drawBoard(text, colour); this.drawScreen(this.blank ? ' ' : text, colour); this.board.until = performance.now() + 2200; }
 
   private people(dt: number, time: number) {
     // Between balls the bowler walks back and runs in, so he is ready at the crease when the next ball lands.

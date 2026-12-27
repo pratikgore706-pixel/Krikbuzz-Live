@@ -12,7 +12,7 @@
 .bout b { min-width: 0; font-weight: inherit; } .bout small { display: block; font-size: 13px; font-weight: 520; letter-spacing: 0; color: rgba(255, 255, 255, .92); margin-top: 1px; } .bout svg { flex: none; }
 .bout i { position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--page); color: var(--ink); font-style: normal; font-size: 17px; font-weight: 780; line-height: 1; padding-bottom: .06em; }
 @container bout (min-width: 600px) { .bout h1 { font-size: 21px; } .bout .printed { height: clamp(50px, 6.4vh, 58px); padding: 0 40px 0 18px; gap: 12px; } .bout .printed:last-child { padding: 0 18px 0 40px; } .bout small { font-size: 14px; } .bout i { width: 38px; height: 38px; font-size: 20px; } }
-@media (max-width: 959px) { .match:not(.tab-live) .bout { display: none; } .bout svg { width: 28px; height: 28px; } }
+@media (max-width: 959px) { .match:not(.tab-live) .bout { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .bout svg { width: 28px; height: 28px; } }
 @media (max-width: 374px) { .bout svg { display: none; } .bout .printed { padding-left: 11px; padding-right: 22px; } .bout .printed:last-child { padding-right: 11px; padding-left: 22px; } }
 
 /* ---------- the floating pill ----------
