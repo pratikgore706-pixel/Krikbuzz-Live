@@ -439,6 +439,11 @@ describe('finished matches', () => {
     const said = (await call(`/api/matches/${g.id}/ask`, { question: 'score' })).body;
     expect(said.answer).toContain(`${again.current.runs}/${again.current.wickets}`.replace('/10', ''));
     expect(said.proof.flatMap((p: any) => p.seqs).every((s: number) => s >= balls[0].seq && s <= balls.at(-1).seq)).toBe(true);
+    // The page of matches shows when it ended, and the score of the one being played.
+    expect(Math.abs(g.at - new Date(balls.at(-1).ts).getTime())).toBeLessThan(2000);
+    let now: any;
+    await until(async () => { now = (await call('/api/matches')).body.matches[0]; return now.score.legalBalls > 0; });
+    expect(now.scores.at(-1)).toMatchObject({ team: now.battingTeam, runs: now.score.runs, wickets: now.score.wickets });
     // The list of matches stays as it was.
     expect((await call('/api/matches')).body.matches.map((m: any) => m.id)).not.toContain(g.id);
   }, 60_000);

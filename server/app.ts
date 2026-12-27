@@ -6,7 +6,7 @@ import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
-import { replay } from '../shared/engine.ts';
+import { oversText, replay } from '../shared/engine.ts';
 import { BUCKETS, LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Config } from './config.ts';
 import { openDb, setting } from './db.ts';
@@ -148,6 +148,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
       id: m.id, title: m.row.title, status: m.row.status, lastSeq: m.lastSeq, game: m.row.game, viewers: hub.viewers(m.id),
       teams: g?.meta.teams ?? null, venue: g?.meta.venue ?? null, innings: last?.innings ?? 1, over: last?.over ?? 0,
       battingTeam: last?.battingTeam ?? null, score: last?.score ?? null, winChance: last?.winChance ?? null, result: g?.result ?? null,
+      scores: g?.innings.filter((i) => i.overs.length).map((i) => ({ team: i.batting, runs: i.runs, wickets: i.wickets, overs: oversText(i.legal) })) ?? [],
     };
   };
 
@@ -200,7 +201,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     if (q.since != null && !/^\d{1,9}$/.test(q.since)) throw new HttpError(400, 'invalid', '"since" must be a whole number, 0 or more.');
     const since = Number(q.since ?? 0);
     const limitN = q.limit && /^\d{1,5}$/.test(q.limit) ? Number(q.limit) : undefined;
-    const list = m.fromMemory(since) ?? (await ballsAfter(db, m.id, since, limitN));
+    const list = m.fromMemory(since) ?? (await ballsAfter(db, m.id, m.from(since), limitN));
     return { balls: limitN ? list.slice(0, limitN) : list, lastSeq: m.lastSeq };
   });
   app.get('/api/matches/:id/catchup', async (req) => {
@@ -209,7 +210,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     if (!/^\d{1,9}$/.test(q.since ?? '')) throw new HttpError(400, 'invalid', '"since" must be a whole number, 0 or more.');
     const lang = LANGS.find((l) => l === q.lang) ?? 'en';
     await slow(`catchup:${req.ip}`, 60, 60_000, 'Too many catch-ups.');
-    const missed = m.fromMemory(Number(q.since)) ?? (await ballsAfter(db, m.id, Number(q.since)));
+    const missed = m.fromMemory(Number(q.since)) ?? (await ballsAfter(db, m.id, m.from(Number(q.since))));
     return tellStory(llm, missed.slice(-300), lang);
   });
 
@@ -300,7 +301,7 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
     app.setNotFoundHandler((req, reply) => {
       const path = req.url.split('?')[0]!;
       if (/^\/(assets|film)\/|\.\w{2,5}$/.test(path)) return reply.code(404).type('text/plain').send('Not found');
-      return reply.code(path === '/' || /^\/m\/[\w-]+\/?$/.test(path) ? 200 : 404).sendFile('index.html');
+      return reply.code(/^\/(matches\/?)?$/.test(path) || /^\/m\/[\w-]+\/?$/.test(path) ? 200 : 404).sendFile('index.html');
     });
   }
 

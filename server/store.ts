@@ -8,6 +8,8 @@ import { TEAMS } from '../shared/teams.ts';
 import type { Db } from './db.ts';
 
 const RECENT = 1200;
+/** The furthest back a fan is replayed, about 14 games. Older ones are opened one at a time, under an address of their own. */
+const REPLAY = 3500;
 
 export interface MatchRow { id: string; title: string; status: 'live' | 'upcoming' | 'finished'; loops: boolean; last_seq: number; game: number; innings: number; over_no: number }
 
@@ -26,6 +28,9 @@ export class Match {
   constructor(public db: Db, public row: MatchRow) {}
   get id() { return this.row.id; }
   get lastSeq() { return this.recent.at(-1)?.seq ?? this.row.last_seq; }
+
+  /** Where a replay starts for a fan whose last ball was `since`. */
+  from(since: number) { return Math.max(since, this.lastSeq - REPLAY); }
 
   async load() {
     this.row = (await this.db.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [this.id]))[0]!;
@@ -77,7 +82,7 @@ export class PastMatch extends Match {
   override fromMemory(since: number) { return this.balls.filter((b) => b.seq > since); }
 }
 
-export interface PastGame { id: string; game: number; meta: GameMeta; result: GameState['result']; scores: { team: string; runs: number; wickets: number; overs: string }[] }
+export interface PastGame { id: string; game: number; meta: GameMeta; result: GameState['result']; /** When its last ball was bowled. */ at: number; scores: { team: string; runs: number; wickets: number; overs: string }[] }
 
 /** Finished games whose balls are still kept. Nothing here touches the live match: it only reads. */
 export function makePast(db: Db, matches: Map<string, Match>) {
@@ -103,9 +108,9 @@ export function makePast(db: Db, matches: Map<string, Match>) {
       const game = m.state?.result ? m.row.game + 1 : m.row.game, had = lists.get(m.id);
       if (had?.game === game) return had.list;
       const list = (async () => {
-        const games = await db.query<{ game: number; meta: GameMeta; result: GameState['result'] }>('SELECT game, meta, result FROM games g WHERE match_id = $1 AND result IS NOT NULL AND EXISTS (SELECT 1 FROM balls b WHERE b.match_id = g.match_id AND b.game = g.game) ORDER BY game DESC LIMIT 12', [m.id]);
+        const games = await db.query<{ game: number; meta: GameMeta; result: GameState['result'] }>('SELECT game, meta, result FROM games g WHERE match_id = $1 AND result IS NOT NULL AND EXISTS (SELECT 1 FROM balls b WHERE b.match_id = g.match_id AND b.game = g.game) ORDER BY game DESC LIMIT 120', [m.id]);
         const ends = await db.query<{ game: number; data: Ball }>('SELECT DISTINCT ON (game, innings) game, data FROM balls WHERE match_id = $1 AND game = ANY($2::int[]) ORDER BY game, innings, seq DESC', [m.id, games.map((g) => g.game)]);
-        return games.map((g) => ({ id: `${m.id}-${g.game}`, game: g.game, meta: g.meta, result: g.result, scores: ends.filter((e) => e.game === g.game).map((e) => ({ team: e.data.battingTeam, runs: e.data.score.runs, wickets: e.data.score.wickets, overs: e.data.score.overs })) }));
+        return games.map((g) => ({ id: `${m.id}-${g.game}`, game: g.game, meta: g.meta, result: g.result, at: Math.max(0, ...ends.filter((e) => e.game === g.game).map((e) => e.data.ts)), scores: ends.filter((e) => e.game === g.game).map((e) => ({ team: e.data.battingTeam, runs: e.data.score.runs, wickets: e.data.score.wickets, overs: e.data.score.overs })) }));
       })();
       lists.set(m.id, { game, list });
       // A game counts as saved only once the database says so. Until then, ask again next time.

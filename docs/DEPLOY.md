@@ -2,7 +2,7 @@
 
 It is one Docker container plus a Postgres database. It must never sleep, because a sleeping server bowls no balls.
 
-What it uses, measured on 25 December 2026 with a ball every 2.6 seconds and no AI key: about 130 MB of memory, 2% of one processor core, and about 5 MB of database for the 12 games it keeps. With the app held to a tenth of a core, 50 fans still got every ball, at most 0.1 seconds after it was bowled.
+What it uses, measured on 25 December 2026 with a ball every 2.6 seconds and no AI key: about 130 MB of memory, 2% of one processor core, and about 0.4 MB of database for each game it keeps, so about 50 MB for the 120 games of a day. With the app held to a tenth of a core, 50 fans still got every ball, at most 0.1 seconds after it was bowled.
 
 ## Railway (first choice)
 

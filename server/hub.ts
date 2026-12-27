@@ -69,7 +69,7 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     reloading.set(m.id, (async () => {
       try {
         await m.load();
-        for (const b of m.fromMemory(from) ?? await ballsAfter(db, m.id, from)) deliver(m.id, b as any);
+        for (const b of m.fromMemory(from) ?? await ballsAfter(db, m.id, m.from(from))) deliver(m.id, b as any);
       } catch (e) { log(`refill failed: ${(e as Error).message}`); }
       reloading.delete(m.id);
     })());
@@ -125,7 +125,7 @@ export function makeHub(server: Server, db: Db, bus: Bus, matches: Map<string, M
     ws.on('error', () => ws.terminate());
 
     send(c, JSON.stringify({ type: 'hello', matchId: m.id, seq: m.lastSeq, since: c.last, status: m.row.status, viewers: viewers(m.id) }));
-    const missed = m.fromMemory(c.last) ?? (await ballsAfter(db, m.id, c.last));
+    const missed = m.fromMemory(c.last) ?? (await ballsAfter(db, m.id, m.from(c.last)));
     for (const b of missed) sendBall(c, b);
     for (const b of c.heldBalls) sendBall(c, b);
     c.syncing = false;
