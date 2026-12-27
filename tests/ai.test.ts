@@ -10,7 +10,7 @@ import { makeLlm, providersFromEnv } from '../server/llm.ts';
 import { listVerdict, makeModerator } from '../server/moderation.ts';
 import { ABUSE, FINE, NEW_INSULTS, TO_A_FRIEND } from './data/chat.ts';
 import { summarise } from '../server/summary.ts';
-import { storyOf, thisMatch } from '../shared/story.ts';
+import { inningsHeadline, inningsHighlights, storyOf, thisMatch } from '../shared/story.ts';
 
 const meta: GameMeta = { game: 1, teams: ['JAI', 'KOL'], toss: { winner: 'JAI', elected: 'bat' }, venue: 'Aravalli Oval, Jaipur', overs: 20 };
 export function playTo(stop: (g: GameState) => boolean, seed = 4) {
@@ -90,6 +90,16 @@ describe('fact checker', () => {
     expect(s.source).toBe('template');
     expect(s.highlights).toHaveLength(3);
     s.highlights.forEach((h) => expect(h.seqs.length).toBeGreaterThan(0));
+  });
+  it('says in plain words what an innings came to, and refuses a summary that shouts', async () => {
+    const first = g.innings[0]!, at = (target: number, runs: number, wickets: number) => inningsHeadline({ ...first, target, runs, wickets });
+    expect(at(185, 179, 7)).toMatch(/ fell 5 runs short, at 179\/7$/);
+    expect(at(185, 184, 10)).toMatch(/ finished level, at 184 all out$/);
+    expect(at(185, 186, 9)).toMatch(/ won with 1 wicket left, at 186\/9$/);
+    const base = inningsHighlights(first, balls).highlights;
+    const s = await summarise(fake(() => JSON.stringify({ highlights: base.map((h) => h.text.replace(/\.$/, '!')) })), first, 1, balls);
+    expect(s.source).toBe('template');
+    expect([s.headline, ...s.highlights.map((h) => h.text)].join()).not.toContain('!');
   });
   it('tells a missed spell with the right totals', () => {
     const part = balls.slice(20, 33), s = storyOf(part);

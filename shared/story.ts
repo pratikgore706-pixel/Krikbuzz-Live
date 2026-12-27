@@ -86,6 +86,15 @@ export function storyOf(balls: Ball[], lang: Lang = 'en'): Story {
   return { missed: balls.length, runs, wickets: outs.length, lines };
 }
 
+/** What an innings came to, in one plain sentence. */
+export function inningsHeadline(inn: Innings): string {
+  const side = TEAMS[inn.batting].name, all = inn.wickets === 10, score = all ? `${inn.runs} all out` : `${inn.runs}/${inn.wickets}`;
+  if (inn.target == null) return all ? `${side} were all out for ${inn.runs}` : `${side} made ${score}`;
+  const left = 10 - inn.wickets, short = inn.target - 1 - inn.runs;
+  if (short < 0) return `${side} won with ${left} wicket${left === 1 ? '' : 's'} left, at ${score}`;
+  return short ? `${side} fell ${short} run${short === 1 ? '' : 's'} short, at ${score}` : `${side} finished level, at ${score}`;
+}
+
 /** Three things worth remembering from an innings, each with the balls that prove it. */
 export function inningsHighlights(inn: Innings, balls: Ball[]): { headline: string; highlights: StoryLine[] } {
   const mine = balls.filter((b) => b.innings === inn.no);
@@ -94,7 +103,7 @@ export function inningsHighlights(inn: Innings, balls: Ball[]): { headline: stri
   const over = [...inn.overs].sort((a, b) => b.runs - a.runs)[0]!;
   const ov = `${Math.floor(bowl.legal / 6)}${bowl.legal % 6 ? '.' + (bowl.legal % 6) : ''}`;
   return {
-    headline: `${TEAMS[inn.batting].name} ${inn.wickets === 10 ? 'were all out for' : 'made'} ${inn.runs}${inn.wickets === 10 ? '' : `/${inn.wickets}`}`,
+    headline: inningsHeadline(inn),
     highlights: [
       { kind: 'bat', text: `${bat.name} led the batting with ${bat.runs} off ${bat.balls} balls, with ${bat.fours} four${bat.fours === 1 ? '' : 's'} and ${bat.sixes} six${bat.sixes === 1 ? '' : 'es'}.`, seqs: mine.filter((b) => b.striker === bat.name && b.extraType !== 'wide').map((b) => b.seq) },
       { kind: 'bowl', text: `${bowl.name} was the pick of the bowlers with ${bowl.wickets}/${bowl.runs} in ${ov} overs.`, seqs: mine.filter((b) => b.bowler === bowl.name).map((b) => b.seq) },

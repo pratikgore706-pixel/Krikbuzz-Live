@@ -6,19 +6,18 @@ import { isGrounded } from './grounding.ts';
 
 export interface Summary { innings: 1 | 2; game: number; headline: string; highlights: StoryLine[]; source: 'ai' | 'template' }
 
-/** The three highlights and their proof are computed. The AI may only reword them, and each line is checked. */
+/** The headline, the three highlights and their proof are computed. The AI may only reword the highlights, and each line is checked. */
 export async function summarise(llm: Llm, inn: Innings, game: number, balls: Ball[]): Promise<Summary> {
   const base = inningsHighlights(inn, balls);
   const out: Summary = { innings: inn.no, game, ...base, source: 'template' };
   if (!llm.enabled) return out;
-  const r = await llm.askJson<{ headline?: string; highlights?: string[] }>({
-    system: 'You write innings summaries for a cricket app. Reword the headline and each of the 3 highlights with energy, one sentence each, at most 24 words. Keep every name and number exactly as given and add no others. Reply with JSON only: {"headline":"...","highlights":["...","...","..."]}',
-    user: JSON.stringify({ headline: base.headline, highlights: base.highlights.map((h) => h.text) }), maxTokens: 500, timeoutMs: 9000, temperature: 0.7,
+  const r = await llm.askJson<{ highlights?: string[] }>({
+    system: 'You write innings summaries for a cricket app. Reword each of the 3 highlights the way a good newspaper would: one plain, factual sentence, at most 24 words, no exclamation marks, no hype. Keep every name and number exactly as given and add no others. Reply with JSON only: {"highlights":["...","...","..."]}',
+    user: JSON.stringify({ innings: base.headline, highlights: base.highlights.map((h) => h.text) }), maxTokens: 500, timeoutMs: 9000, temperature: 0.5,
   });
   if (!r || !Array.isArray(r.highlights) || r.highlights.length !== 3) return out;
-  const ok = (text: unknown, fact: string): text is string => typeof text === 'string' && text.length > 8 && text.length < 260 && isGrounded(text, fact).ok;
+  const ok = (text: unknown, fact: string): text is string => typeof text === 'string' && text.length > 8 && text.length < 260 && !text.includes('!') && isGrounded(text, fact).ok;
   let used = 0;
-  if (ok(r.headline, base.headline)) { out.headline = r.headline; used++; }
   out.highlights = base.highlights.map((h, i) => (ok(r.highlights![i], h.text) ? (used++, { ...h, text: r.highlights![i]! }) : h));
   if (used) out.source = 'ai';
   return out;
