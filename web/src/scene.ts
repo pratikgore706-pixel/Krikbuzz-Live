@@ -11,6 +11,8 @@ export interface GroundTeams { batting: string; bowling: string; home: string; a
 export type View = 'live' | 'shots';
 export type Cam = 'tv' | 'stumps' | 'batter' | 'above';
 /** A camera position chosen by the page. `follow` is how far the camera turns with the ball. */
+/** Someone outside who holds the camera, frame by frame. The front page's story does. */
+export interface Director { shot(dt: number, time: number, tall: boolean): { pos: THREE.Vector3; look: THREE.Vector3; fov: number; follow: number } }
 export interface Pose { pos: [number, number, number]; look: [number, number, number]; fov: number; follow: number }
 
 const BAT_Z = -9.4, BOWL_Z = 9.4;
@@ -93,8 +95,8 @@ export interface Fed { seconds: number; pitch: number; line: number }
 export type Struck = (off: number | null) => Ball;
 
 export class Ground {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 900);
   private last = 0;
   private raf = 0;
@@ -147,6 +149,7 @@ export class Ground {
   private look = V(0, 0, -8);
   private pos = V(0, 40, 100);
   private shake = 0;
+  private chase = 0;
   private hype = 0;
   private aspect = 1;
   private seats = 0;
@@ -158,8 +161,15 @@ export class Ground {
   private since = 0;
   private quality = 3;
   still = false;
+  director: Director | null = null;
+  /** Half the pictures a second are plenty while nothing much moves. */
+  easy = false;
+  /** The land outside the stadium. */
+  readonly apron = new THREE.MeshLambertMaterial({ color: 0x6f8a70 });
+  private odd = false;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `clear` keeps the city out of a place where something else will be built. */
+  constructor(private canvas: HTMLCanvasElement, private clear: (x: number, z: number) => boolean = () => false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true;
@@ -295,7 +305,7 @@ export class Ground {
     const turf = new THREE.Mesh(new THREE.CircleGeometry(80, 96), new THREE.MeshLambertMaterial({ map: tex }));
     turf.rotation.x = -Math.PI / 2;
     turf.receiveShadow = true;
-    const outside = new THREE.Mesh(new THREE.CircleGeometry(620, 48), new THREE.MeshLambertMaterial({ color: 0x6f8a70 }));
+    const outside = new THREE.Mesh(new THREE.CircleGeometry(620, 48), this.apron);
     outside.rotation.x = -Math.PI / 2;
     outside.position.y = -0.6;
     const rope = new THREE.Mesh(new THREE.TorusGeometry(ROPE, 0.42, 8, 140), new THREE.MeshLambertMaterial({ color: 0xffffff }));
@@ -460,6 +470,7 @@ export class Ground {
     const tones = [0xc9d3dc, 0xb8c6d4, 0xd8cfc4, 0xaebfcc, 0xcfc5c8];
     for (let i = 0; i < n; i++) {
       const a = hash(i) * Math.PI * 2, r = 165 + hash(i + 0.4) * 150, h = 26 + hash(i + 0.8) ** 2 * 52, w = 12 + hash(i + 0.2) * 16;
+      if (this.clear(Math.sin(a) * r, Math.cos(a) * r)) { mesh.setMatrixAt(i, o.matrix.makeScale(0, 0, 0)); continue; }
       o.position.set(Math.sin(a) * r, h / 2, Math.cos(a) * r);
       o.rotation.y = a;
       o.scale.set(w, h, w);
@@ -680,6 +691,15 @@ export class Ground {
   get orbitAngle() { return this.orbit.goal; }
   /** The fans watching have cheered, so the stands get up. */
   cheer(n: number) { this.hype = Math.max(this.hype, Math.min(1, 0.5 + n * 0.05)); }
+  /** Where the bowler holds the ball above his head before he bowls. */
+  hand() { this.bowler.root.updateMatrixWorld(); return this.bowler.arms[1]!.localToWorld(V(0, -1.5, 0)); }
+  get eye() { return this.cam.position; }
+  get lightNow() { return this.light; }
+  /** Seen from far away the stands need fewer people, and the players no shadows. */
+  setFar(on: boolean) {
+    this.renderer.shadowMap.autoUpdate = !on;
+    if (this.quality > 0) this.crowd.count = Math.round(this.seats * (on ? 0.4 : 1));
+  }
   setVisible(v: boolean) {
     if (v === this.visible) return;
     this.visible = v;
@@ -944,7 +964,17 @@ export class Ground {
     const tall = this.aspect < 1.05, p = this.play;
     this.cam.fov = tall ? lerp(56, 44, clamp((this.aspect - 0.6) / 0.45, 0, 1)) : lerp(33, 26, clamp((this.aspect - 1.3) / 1.2, 0, 1));
     let pos: THREE.Vector3, look: THREE.Vector3;
-    if (this.pose) {
+    if (this.director) {
+      const s = this.director.shot(dt, time, tall);
+      pos = s.pos;
+      look = s.look;
+      this.cam.fov = s.fov;
+      if (p?.path && p.t > 0.4 && s.follow) this.chase = lerp(this.chase, s.follow * (1 - smooth(clamp((p.t - 0.4 - p.flight - 0.5) / 0.7, 0, 1))), 1 - Math.exp(-dt * 6));
+      else this.chase *= Math.exp(-dt * 4);
+      if (this.chase > 0.002) look.lerp(this.ball.position, this.chase);
+      this.pos.copy(pos);
+      this.look.copy(look);
+    } else if (this.pose) {
       this.orbit.a = lerp(this.orbit.a, this.orbit.goal, 1 - Math.exp(-dt * 5));
       const o = this.pose, a = this.orbit.a + (this.still ? 0 : Math.sin(time * 0.15) * 0.04), c = Math.cos(a), s = Math.sin(a);
       // A tall screen sees a narrow slice, so stand further back.
@@ -1046,6 +1076,7 @@ export class Ground {
   private frame(now: number) {
     if (!this.visible) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (this.easy && !this.play && (this.odd = !this.odd)) return;
     this.step(this.last ? Math.min(0.05, (now - this.last) / 1000) : 0.016);
     this.last = now;
     this.renderer.render(this.scene, this.cam);
@@ -1053,6 +1084,7 @@ export class Ground {
   }
   /** A slow phone gets fewer pixels, then no shadows, then a thinner crowd, rather than a stutter. */
   private adapt(now: number) {
+    if (this.easy) { this.frames = this.since = 0; return; }
     if (++this.frames < 45) return;
     const ms = (now - this.since) / this.frames;
     if (this.since && ms > 30 && this.quality > 0) {

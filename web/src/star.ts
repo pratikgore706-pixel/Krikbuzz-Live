@@ -9,7 +9,8 @@ import { playerInfo } from '@shared/teams';
 export type Part = 'bat' | 'bowl';
 /** What the player is doing. `rest` is the pose between balls. */
 export type Act = 'rest' | 'play' | 'joy' | 'out';
-export interface Look { name: string; part: Part; colour: string; word: string }
+/** `street` is a child from the lane: a T-shirt and shorts, no pads and no helmet. `skin` and `hair` pick from the lists. */
+export interface Look { name: string; part: Part; colour: string; word: string; street?: { shorts: string; skin: number; hair: number } }
 
 type P3 = [number, number, number];
 /** `a` is the hand and foot on the left of the picture, `b` on the right. Angles are in radians. */
@@ -90,14 +91,14 @@ function shirt(colour: string, word: string) {
   return t;
 }
 
-class Star {
+export class Star {
   readonly root = new THREE.Group();
   private parts: Record<string, THREE.Object3D> = {};
   private trash: { dispose(): void }[] = [];
   constructor(readonly look: Look) {
-    const n = seedOf(look.name), info = playerInfo(look.name), bat = look.part === 'bat', main = new THREE.Color(look.colour);
+    const kid = look.street, n = kid?.hair ?? seedOf(look.name), info = kid ? undefined : playerInfo(look.name), bat = look.part === 'bat', geared = bat && !kid, main = new THREE.Color(look.colour);
     const cloth = (c: THREE.ColorRepresentation, rough = 0.72, map?: THREE.Texture) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, map: map ?? null }); this.trash.push(m); if (map) this.trash.push(map); return m; };
-    const kit = cloth(main), deep = cloth(main.clone().multiplyScalar(0.36)), skin = cloth(SKIN[n % 4]!, 0.62), white = cloth('#f4f4ee', 0.6), black = cloth('#14100f', 0.35), hair = cloth(n % 7 === 0 ? '#3a2418' : '#17100d', 0.85), steel = cloth('#c9ced6', 0.3);
+    const kit = cloth(main), deep = cloth(kid ? new THREE.Color(kid.shorts) : main.clone().multiplyScalar(0.36)), skin = cloth(SKIN[(kid?.skin ?? n) % 4]!, 0.62), white = cloth('#f4f4ee', 0.6), black = cloth('#14100f', 0.35), hair = cloth(n % 7 === 0 ? '#3a2418' : '#17100d', 0.85), steel = cloth('#c9ced6', 0.3);
     const add = (id: string, g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = this.root) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; to.add(o); this.parts[id] = o; this.trash.push(g); return o; };
     const rod = (a: number, b: number) => new THREE.CylinderGeometry(a, b, 1, 20, 1);
     const knob = (r: number) => new THREE.SphereGeometry(r, 20, 14);
@@ -115,10 +116,10 @@ class Star {
     for (const s of ['a', 'b']) {
       add(`sleeve${s}`, rod(0.225, 0.24), kit); add(`shoulder${s}`, knob(0.27), kit); add(`cuff${s}`, rod(0.2, 0.225), white);
       add(`fore${s}`, rod(0.125, 0.16), skin); add(`elbow${s}`, knob(0.165), skin);
-      add(`hand${s}`, knob(bat ? 0.21 : 0.165), bat ? white : skin);
-      add(`thigh${s}`, rod(0.27, 0.225), deep); add(`knee${s}`, knob(0.228), deep); add(`shin${s}`, rod(0.21, 0.16), deep);
+      add(`hand${s}`, knob(geared ? 0.21 : 0.165), geared ? white : skin);
+      add(`thigh${s}`, rod(0.27, 0.225), deep); add(`knee${s}`, knob(kid ? 0.19 : 0.228), kid ? skin : deep); add(`shin${s}`, kid ? rod(0.17, 0.13) : rod(0.21, 0.16), kid ? skin : deep);
       add(`shoe${s}`, knob(0.24).scale(0.88, 0.62, 1.5), white); add(`sole${s}`, knob(0.24).scale(0.94, 0.3, 1.56), kit);
-      if (bat) {
+      if (geared) {
         const pad = new THREE.Group();
         for (const q of [-0.13, 0, 0.13]) add(`pad${s}${q}`, new THREE.CapsuleGeometry(0.095, 0.86, 6, 12), white, pad).position.set(q, 0, 0.17 - Math.abs(q) * 0.45);
         add(`roll${s}`, new THREE.CapsuleGeometry(0.13, 0.2, 6, 12).rotateZ(Math.PI / 2), white, pad).position.set(0, 0.42, 0.2);
@@ -141,12 +142,12 @@ class Star {
       const brow = add(`brow${s}`, new THREE.CapsuleGeometry(0.026, 0.13, 4, 8).rotateZ(Math.PI / 2), hair, head);
       brow.position.set(s * 0.2, 0.225, 0.495); brow.rotation.z = -s * 0.1;
     }
-    const beard = n % 3 === 0, stubble = n % 3 === 1 && n % 2 === 0;
+    const beard = !kid && n % 3 === 0, stubble = !kid && n % 3 === 1 && n % 2 === 0;
     if (beard) add('beard', new THREE.SphereGeometry(0.585, 32, 14, 0, Math.PI * 2, 1.86, 1.0).scale(0.97, 1.08, 1.02), hair, head);
     if (beard || stubble) add('tache', new THREE.CapsuleGeometry(0.038, 0.17, 4, 10).rotateZ(Math.PI / 2), hair, head).position.set(0, -0.15, 0.545);
     const smile = add('smile', new THREE.TorusGeometry(0.115, 0.021, 8, 16, Math.PI * 0.76).rotateZ(Math.PI + Math.PI * 0.12), beard ? cloth('#f1d9c7', 0.6) : black, head);
     smile.position.set(0, -0.17, beard ? 0.585 : 0.53); smile.rotation.x = 0.2;
-    if (bat) {
+    if (geared) {
       const shell = add('helmet', new THREE.SphereGeometry(0.67, 36, 20, 0, Math.PI * 2, 0, 1.5).scale(0.98, 1.04, 1.05), kit, head);
       shell.position.set(0, 0.1, -0.05); shell.rotation.x = -0.12;
       add('guard', new THREE.SphereGeometry(0.66, 28, 14, Math.PI * 1.02, Math.PI * 0.96, 1.3, 0.85).scale(0.99, 1.04, 1.05), kit, head).position.set(0, 0.1, -0.05);
@@ -222,7 +223,7 @@ class Star {
       const shoe = o[`shoe${s}`]!, toe = side * (s === (bat ? 'b' : 'a') ? 0.95 : 0.35);
       shoe.position.set(ankle.x + Math.sin(toe) * 0.1, ankle.y - 0.06, ankle.z + Math.cos(toe) * 0.1); shoe.rotation.set(foot.y * 0.5, toe, 0, 'YXZ');
       o[`sole${s}`]!.position.copy(shoe.position).add(new THREE.Vector3(0, -0.08, 0)); o[`sole${s}`]!.rotation.copy(shoe.rotation);
-      if (bat) { const pad = o[`pad${s}`]!; pad.position.copy(knee).lerp(ankle, 0.42); pad.quaternion.setFromUnitVectors(UP, knee.clone().sub(ankle).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, side * 0.55)); }
+      if (o[`pad${s}`]) { const pad = o[`pad${s}`]!; pad.position.copy(knee).lerp(ankle, 0.42); pad.quaternion.setFromUnitVectors(UP, knee.clone().sub(ankle).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, side * 0.55)); }
     }
     if (o.bat) {
       const a = p.bat, hold = o.handb!.position.clone().lerp(o.handa!.position, p.ha[1] < 1.6 && p.twist === 0 ? 0 : 0.5);

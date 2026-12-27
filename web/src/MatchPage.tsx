@@ -31,7 +31,7 @@ export function MatchPage({ id }: { id: string }) {
     let stop: (() => void) | undefined, dead = false;
     const raw = localStorage.getItem(`kb.seen.${id}`), seen = raw ? JSON.parse(raw) : null;
     if (get().matchId !== id) set({ status: 'loading', error: null, balls: [], game: null, meta: null });
-    set({ matchId: id, tab: 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, verdict: null, tour: null, at: null, turn: null, big: opensBig() });
+    set({ matchId: id, tab: TABS.find((t) => `#${t.id}` === location.hash)?.id ?? 'live', chat: [], chatState: 'idle', qa: [], conn: isPast(id) ? 'over' : 'connecting', lostAt: null, mine: get().mine, leaders: null, shots: null, catchUp: null, sheet: null, asking: false, verdict: null, tour: null, at: null, turn: null, big: opensBig() });
     void loadMatch(id).then((ok) => {
       if (dead || (!ok && get().error === 'no_match')) return;
       if (isPast(id)) return;

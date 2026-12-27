@@ -97,6 +97,33 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     expect(await box.inputValue()).toBe('Shot number 6'); // what they typed is kept
   });
 
+  it('follows the ball down the front page, tries each stop, and opens the part of the match it was about', async () => {
+    const page = await open(width, height);
+    await page.goto(BASE);
+    await page.locator('.world.up').waitFor();
+    const story = () => page.evaluate(() => { const g = (window as any).__ground; for (let i = 0; i < 40; i++) g.step(0.05); return (window as any).__trip.u as number; });
+    const stop = async (n: number) => { await page.evaluate((n) => { const s = document.getElementById(`stop-${n}`)!.getBoundingClientRect(); scrollTo(0, s.top + scrollY - 60 + s.height * 0.12); }, n); await page.locator(`.route [href="#stop-${n}"][aria-current]`).waitFor(); expect(Math.abs(await story() - n)).toBeLessThan(0.1); };
+    expect(await story()).toBeLessThan(0.1);
+    await stop(1);
+    await stop(2);
+    await page.locator('#stop-2 .bucket').nth(2).click();
+    await page.getByText('You called it: 10 points in the app.').waitFor();
+    await stop(3);
+    await page.getByRole('button', { name: 'A four' }).click();
+    await page.locator('#stop-3 .told-line p').getByText(/four|boundary|rope|fence|boards/i).waitFor();
+    await stop(4);
+    await page.getByRole('button', { name: 'Cut the network' }).click();
+    await page.locator('#stop-4').getByText(/you have missed [3-9] balls/).waitFor();
+    await page.getByRole('button', { name: 'Come back online' }).click();
+    await page.locator('#stop-4 .told-here li').first().waitFor();
+    await stop(5);
+    await page.getByRole('button', { name: 'How many sixes so far?' }).click();
+    await page.locator('#stop-5 .answer').getByText(/\d/).waitFor();
+    await stop(2); // and back up again
+    await page.locator('#stop-2 .more-link').click();
+    await page.locator('.predict .bucket').first().waitFor();
+  });
+
   it('signs up, logs out and in again, explains mistakes, and keeps every open page in step', async () => {
     const page = await open(width, height), email = `asha.${width}@example.test`, box = page.getByRole('dialog');
     const fill = async (o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) await box.locator(`[name=${k}]`).fill(v); await box.locator('.form .primary').click(); };
@@ -223,7 +250,8 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
   it('lets the fan bat the last over, and keeps the live score going', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
     await page.getByRole('button', { name: width < 960 ? /Face/ : 'You bat' }).first().click({ timeout: 40_000 });
-    await page.evaluate(() => (window as any).__ground.draw(true));
+    // Time passes on the ground without drawing it, or a slow test machine would take minutes over one ball.
+    await page.evaluate(() => void setInterval(() => (window as any).__ground.step(0.05), 50));
     const before = await score.innerText();
     await page.getByRole('button', { name: "I'm ready" }).click();
     await page.locator('.turn-word').waitFor({ timeout: 40_000 });
@@ -241,7 +269,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
     }
     await page.goto(BASE);
-    await page.locator('.cast canvas').first().waitFor();
+    await page.locator('.world.up canvas').waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the front page').toBeLessThanOrEqual(0);
     await page.context().close();
   });

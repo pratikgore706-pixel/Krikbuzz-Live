@@ -1,23 +1,23 @@
 /**
- * The front page is one over of cricket. Scrolling bowls it: six balls, each one a real ball from
- * the match being played right now, and each one shows a different thing the app can do.
- * The afternoon turns to night on the way down, the way a day-night match does.
+ * The front page is a story told by scrolling: a child hits a ball in a lane, it flies into the stadium,
+ * the bowler catches it, a real ball of the match goes for six, its light goes out to the whole city, and it
+ * comes down to the phone the children are watching. Each stop lets you try one thing the app does.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TEAMS, type TeamCode } from '@shared/teams';
-import { applyDelivery, isLeftHanded, oversPhrase, predictionPoints, replay, tally } from '@shared/engine';
+import { isLeftHanded, oversPhrase, predictionPoints, tally } from '@shared/engine';
 import { lineFor } from '@shared/commentary';
 import { storyOf } from '@shared/story';
 import { BUCKETS, type Ball, type Bucket, type GameMeta, type Lang, type Score } from '@shared/types';
-import type { Ground, Pose } from './scene';
+import type { Ground } from './scene';
+import type { Journey } from './journey';
 import { api } from './api';
 import { openSheet, useStore, type Fact } from './store';
-import { BallMark, Crest, Icon, Logo, ballKind, teamVar, Toast } from './bits';
-import { ALTS, Hundred, Sheets, chanceFor } from './Sheets';
+import { BallMark, Crest, Icon, Logo, ballKind, ballLabel, Toast } from './bits';
+import { Sheets } from './Sheets';
 import { Header } from './Header';
 import { LANG_NAMES } from './Menu';
 import { withProof } from './Ask';
-import { Star } from './Player';
 import { canSpeak, hush, speak } from './voice';
 import { SAMPLE } from './sample';
 import './landing.css';
@@ -25,22 +25,10 @@ import './landing.css';
 interface Row { id: string; status: string; lastSeq: number; game: number; teams: [TeamCode, TeamCode] | null; battingTeam: TeamCode | null; score: Score | null; venue: string | null; viewers: number; result: { text: string } | null }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 899px)');
-
-const POSES: Pose[] = [
-  { pos: [0, 46, 128], look: [0, 9, -12], fov: 40, follow: 0 },
-  { pos: [0, 23, 84], look: [0, 7, -14], fov: 36, follow: 0.3 },
-  { pos: [-34, 5, 52], look: [4, 9, -16], fov: 44, follow: 0.2 },
-  { pos: [0, 176, 42], look: [0, 0, 2], fov: 44, follow: 0 },
-  { pos: [15, 5.5, 3], look: [0, 1.6, -10], fov: 38, follow: 0.12 },
-  { pos: [46, 17, 40], look: [-4, 5, -14], fov: 40, follow: 0.3 },
-  { pos: [-7, 9, 40], look: [0, 12, -20], fov: 46, follow: 0.55 },
-];
-const KINDS = ['four', 'dot', 'one', 'wicket', 'two', 'six'] as const;
-const isKind = (b: Ball, k: (typeof KINDS)[number]) => (k === 'one' || k === 'two' ? ballKind(b) === 'run' && b.runs === (k === 'one' ? 1 : 2) && !!b.shot : ballKind(b) === k) ;
-const NAMES = ['See it', 'Never miss it', 'Ask it', 'Change it', 'Hear it', 'Call it'];
-// Seen from straight above, a tall screen needs a much wider lens to hold the whole ground.
-const wide3 = (i: number) => POSES[i]!.fov * (i === 3 && narrow.matches ? 1.3 : 1);
+const STOPS = ['The lane', 'The flight', 'The call', 'The six', 'The city', 'Your phone'];
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** The camera rests in the first part of each stop and travels in the rest of it. */
+const travel = (i: number, f: number) => i + (i === 5 ? 0 : i === 0 ? 0.04 * f + 0.96 * smooth(Math.max(0, (f - 0.12) / 0.88)) : f < 0.45 ? f * 0.12 : 0.054 + 0.946 * smooth((f - 0.45) / 0.55));
 
 interface Old { id: string; game: number; meta: GameMeta; result: { text: string } | null; scores: { team: TeamCode; runs: number; wickets: number; overs: string }[] }
 /** Every match that has just been played, still there to open, replay and ask about. */
@@ -62,16 +50,17 @@ function Finished({ games, open }: { games: Old[]; open: (id: string) => (e: Rea
 }
 
 export function Landing({ go }: { go: (p: string) => void }) {
+  const theme = useStore((s) => s.theme);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [old, setOld] = useState<Old[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pool, setPool] = useState<Ball[]>(SAMPLE);
-  const [meta, setMeta] = useState<GameMeta | null>(null);
+  const [last, setLast] = useState<Ball | null>(null);
   const [at, setAt] = useState(0);
-  const [dark, setDark] = useState(false);
+  const [cut, setCut] = useState(false);
   const [called, setCalled] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null), ground = useRef<Ground | null>(null), root = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null), ground = useRef<Ground | null>(null), trip = useRef<Journey | null>(null), root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.title = 'Krikbuzz Live, cricket you can see, ask and replay';
@@ -80,90 +69,84 @@ export function Landing({ go }: { go: (p: string) => void }) {
     void load().then(async (m) => {
       const demo = m?.find((x) => x.id === 'demo');
       if (!demo) return;
-      const [snap, old] = await Promise.all([api<{ meta: GameMeta | null }>('/matches/demo'), api<{ balls: Ball[] }>(`/matches/demo/balls?since=${Math.max(0, demo.lastSeq - 260)}`)]);
-      setMeta(snap.meta);
-      if (KINDS.every((k) => old.balls.some((b) => isKind(b, k)))) setPool(old.balls);
+      const { balls } = await api<{ balls: Ball[] }>(`/matches/demo/balls?since=${Math.max(0, demo.lastSeq - 260)}`);
+      if (balls.length > 12) setPool(balls);
     }).catch(() => {});
-    const t = setInterval(load, 3000);
+    const t = setInterval(() => { if (!document.hidden) void load(); }, 3000);
     return () => { clearInterval(t); hush(); };
   }, []);
 
-  // One real ball of each kind, the most recent, makes the over.
-  const turn = useMemo(() => {
-    const now = meta ? pool.filter((b) => b.game === meta.game) : [];
-    // Flying stumps are the best thing to change, then any wicket, then any boundary.
-    return now.findLast((b) => b.wicket?.kind === 'bowled') ?? now.findLast((b) => b.wicket) ?? now.findLast((b) => b.boundary && b.runsBat >= 4) ?? now.at(-1);
-  }, [pool, meta]);
-  const over = useMemo(() => KINDS.map((k) => (k === 'wicket' && turn?.wicket ? turn : pool.findLast((b) => isKind(b, k))!)), [pool, turn]);
-  const live = useRef({ over, pool });
-  live.current = { over, pool };
+  // Real balls, the most recent of their kind: the six of the story, and others to play.
+  const find = (k: string) => pool.findLast((b) => ballKind(b) === k && (k === 'wicket' ? b.wicket?.kind === 'bowled' : !!b.shot)) ?? pool.findLast((b) => ballKind(b) === k) ?? SAMPLE.find((b) => ballKind(b) === k)!;
+  const six = useMemo(() => find('six'), [pool]), four = useMemo(() => find('four'), [pool]), wicket = useMemo(() => find('wicket'), [pool]);
+  const [shown, setShown] = useState<Ball | null>(null), ball = shown ?? six;
   const play = (b: Ball, speed = 1) => ground.current?.playMany([b], (x) => isLeftHanded(x.striker), speed);
 
+  // The 3D world is fetched after the words are on the page.
   useEffect(() => {
     let dead = false;
     const off: (() => void)[] = [];
     void (async () => {
       try {
-        const { Ground } = await import('./scene');
+        const [{ Ground }, { Journey, inLane }] = await Promise.all([import('./scene'), import('./journey')]);
         await document.fonts?.load("800 46px 'Anek Latin Variable'").catch(() => {});
         if (dead || !canvas.current) return;
-        const g = new Ground(canvas.current);
-        ground.current = g;
+        const g = new Ground(canvas.current, inLane);
         g.still = calm.matches;
+        const j = new Journey(g, narrow.matches);
+        ground.current = g;
+        trip.current = j;
         (window as any).__ground = g;
-        g.setPose(POSES[0]!);
-        g.setLight(0.05, true);
-        const io = new IntersectionObserver(([e]) => g.setVisible(e!.isIntersecting && !document.hidden));
+        (window as any).__trip = j;
+        g.setLight(useStore.getState().theme === 'night' ? 1 : 0.45, true);
+        g.setShots([]);
+        const io = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; look(); }, { rootMargin: '0px 0px -4% 0px' });
+        let seen = true;
+        const look = () => g.setVisible(seen && !document.hidden);
         io.observe(canvas.current);
-        const vis = () => g.setVisible(!document.hidden);
-        document.addEventListener('visibilitychange', vis);
-        off.push(() => io.disconnect(), () => document.removeEventListener('visibilitychange', vis), () => g.dispose());
+        document.addEventListener('visibilitychange', look);
+        off.push(() => io.disconnect(), () => document.removeEventListener('visibilitychange', look), () => j.dispose(), () => g.dispose());
         setReady(true);
       } catch (e) { console.warn('3D ground unavailable', e); }
     })();
-    return () => { dead = true; off.forEach((f) => f()); ground.current = null; };
+    return () => { dead = true; off.forEach((f) => f()); ground.current = null; trip.current = null; };
   }, []);
-
+  useEffect(() => { if (ready) trip.current?.setNight(theme === 'night'); }, [ready, theme]);
+  useEffect(() => { if (trip.current) trip.current.offline = cut; }, [ready, cut]);
+  useEffect(() => { if (trip.current) trip.current.bowled = called; }, [ready, called]);
   useEffect(() => {
     if (!ready) return;
-    const b = over[0]!;
-    ground.current?.setTeams({ batting: TEAMS[b.battingTeam].day, bowling: TEAMS[b.bowlingTeam].day, home: TEAMS[b.battingTeam].day, away: TEAMS[b.bowlingTeam].day, battingName: TEAMS[b.battingTeam].name, bowlingName: TEAMS[b.bowlingTeam].name });
-    ground.current?.setScore(`${b.score.runs}/${b.score.wickets}`, TEAMS[b.battingTeam].name, TEAMS[b.battingTeam].day);
-    ground.current?.setShots(pool.filter((x) => x.game === pool.at(-1)!.game));
-  }, [ready, over]);
+    const b = six, day = (t: TeamCode) => TEAMS[t].day;
+    ground.current?.setTeams({ batting: day(b.battingTeam), bowling: day(b.bowlingTeam), home: day(b.battingTeam), away: day(b.bowlingTeam), battingName: TEAMS[b.battingTeam].name, bowlingName: TEAMS[b.bowlingTeam].name });
+  }, [ready, six]);
 
   const demo = rows?.find((m) => m.id === 'demo');
-  // Who is batting and bowling at this moment, for the two big players.
-  const [duel, setDuel] = useState<Ball | null>(null), face = duel ?? pool.at(-1)!;
   useEffect(() => {
     if (!demo?.lastSeq) return;
-    void api<{ balls: Ball[] }>(`/matches/demo/balls?since=${demo.lastSeq - 1}`).then((r) => { const b = r.balls.at(-1); if (b) setDuel(b); }).catch(() => {});
+    void api<{ balls: Ball[] }>(`/matches/demo/balls?since=${demo.lastSeq - 1}`).then((r) => { const b = r.balls.at(-1); if (b) setLast(b); }).catch(() => {});
   }, [demo?.lastSeq]);
-
-  // The boards in the ground carry the score as it is now, the same as the card.
+  // The boards in the ground and the children's phone carry the score as it is now.
   useEffect(() => {
     if (!ready || !demo?.score || !demo.battingTeam) return;
-    ground.current?.setScore(`${demo.score.runs}/${demo.score.wickets}`, TEAMS[demo.battingTeam].name, TEAMS[demo.battingTeam].day);
-  }, [ready, over, demo]);
+    const t = TEAMS[demo.battingTeam], s = demo.score, score = `${s.runs}/${s.wickets}`;
+    ground.current?.setScore(score, t.name, t.day);
+    trip.current?.setPhone({ team: t.name, score, colour: t.day, line: demo.result ? demo.result.text : s.need != null ? `${s.need} needed from ${s.ballsLeft}` : `${oversPhrase(s.legalBalls)} bowled`, mark: last ? ballLabel(last) || '•' : '•' });
+  }, [ready, demo, last]);
 
-  // Scrolling moves the camera and the sun.
+  // Scrolling tells the story.
   useEffect(() => {
-    let raf = 0;
+    let raf = 0, first = true;
     const see = () => {
       raf = 0;
-      const parts = [...root.current!.querySelectorAll<HTMLElement>('[data-part]')], line = innerHeight * 0.5;
+      if (!root.current) return;
+      const parts = [...root.current.querySelectorAll<HTMLElement>('[data-part]')], line = 60;
       let i = 0, f = 0;
-      parts.forEach((p, n) => { const r = p.getBoundingClientRect(); if (r.top <= line) { i = n; f = Math.min(1, (line - r.top) / r.height); } });
-      setAt(i);
-      if (i === 6 && f > 0.72) setCalled(true);
-      const g = ground.current;
-      if (!g) return;
-      const a = POSES[i]!, b = POSES[Math.min(6, i + 1)]!, k = calm.matches ? 0 : smooth(Math.max(0, (f - 0.62) / 0.38)), m = (x: number, y: number) => x + (y - x) * k;
-      g.setPose({ pos: [0, 1, 2].map((n) => m(a.pos[n]!, b.pos[n]!)) as Pose['pos'], look: [0, 1, 2].map((n) => m(a.look[n]!, b.look[n]!)) as Pose['look'], fov: m(wide3(i), wide3(Math.min(6, i + 1))), follow: a.follow });
-      g.setLight(i >= 4 ? 0.8 + 0.2 * Math.min(1, (i - 4 + f) / 2) : 0.05 + 0.4 * Math.min(1, (i + f) / 4)); // the floodlights come on with the dark theme
-      if (i !== 0) g.setShift(narrow.matches ? 0 : -0.2, narrow.matches ? 0.21 : 0); else g.setShift(0, narrow.matches ? 0.12 : 0.18);
-      if (i !== 1) g.setOrbit(0);
-      g.setView(i === 3 ? 'shots' : 'live');
+      parts.forEach((p, n) => { const r = p.getBoundingClientRect(); if (r.top <= line + 1) { i = n; f = Math.min(1, (line - r.top) / r.height); } });
+      setAt(f > 0.72 && i < 5 ? i + 1 : i);
+      if (i === 2 && f > 0.55) setCalled(true);
+      root.current.style.setProperty('--gone', String(i ? 1 : Math.min(1, Math.max(0, (f - 0.2) / 0.22))));
+      trip.current?.go(travel(i, f), first);
+      first = false;
     };
     const on = () => { raf ||= requestAnimationFrame(see); };
     see();
@@ -171,80 +154,68 @@ export function Landing({ go }: { go: (p: string) => void }) {
     addEventListener('resize', on);
     return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf); };
   }, [ready]);
-  useEffect(() => { if (at !== 2) setDark(false); if (at !== 5) hush(); }, [at]);
+  useEffect(() => { if (at !== 4) setCut(false); if (at !== 3) { hush(); if (trip.current) trip.current.turnGoal = 0; } if (at < 2) { setCalled(false); setShown(null); } }, [at]);
+  useEffect(() => { if (called && ready) play(six, 0.8); }, [called, ready]);
 
-  // Each ball is bowled when you reach it. The last one waits for your call.
-  useEffect(() => {
-    if (!ready || at === 0 || at === 3 || at === 6) return;
-    const t = setTimeout(() => play(live.current.over[at - 1]!), 350);
-    return () => clearTimeout(t);
-  }, [at, ready]);
-  useEffect(() => { if (called && ready) play(live.current.over[5]!, 0.85); }, [called, ready]);
-
+  // A link can name the part of the match it opens: /m/demo#predict.
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(`/m/${id}`); scrollTo(0, 0); };
-  const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY - (id.startsWith('ball') ? -innerHeight * 0.12 : 60), behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
+  const jump = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY - 58, behavior: calm.matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); };
   const drag = useRef<{ x: number; a: number } | null>(null);
-  const bowled = (n: number) => at > n || (at === n && (n < 6 || called));
+  const live = demo?.score && demo.battingTeam ? { s: demo.score, t: demo.battingTeam } : null;
 
   return (
-    <div className="front" ref={root}>
+    <div className={`front ${at ? 'going' : ''}`} ref={root}>
       <Header>
-        <a className="btn hide-small" href="#ball-1" onClick={jump('ball-1')}>What it does</a>
+        <a className="btn hide-small" href="#stop-1" onClick={jump('stop-1')}>What it does</a>
         <a className="btn hide-small" href="#matches" onClick={jump('matches')}>Matches</a>
+        {at > 0 && <a className="go mini-go" href="/m/demo" onClick={open('demo')}>Watch live</a>}
       </Header>
       <main>
-        <div className="day">
-          <div className={`world ${dark ? 'dark' : ''}`}>
+        <div className="tale">
+          <div className={`world ${ready ? 'up' : ''} at-${at}`}>
             <canvas ref={canvas} aria-hidden="true"
-              onPointerDown={(e) => { drag.current = { x: e.clientX, a: ground.current?.orbitAngle ?? 0 }; }}
-              onPointerMove={(e) => drag.current && ground.current?.setOrbit(drag.current.a - (e.clientX - drag.current.x) / 260)}
+              onPointerDown={(e) => { if (at === 3) drag.current = { x: e.clientX, a: trip.current?.turnGoal ?? 0 }; }}
+              onPointerMove={(e) => { if (drag.current && trip.current) trip.current.turnGoal = Math.max(-1.2, Math.min(1.2, drag.current.a - (e.clientX - drag.current.x) / 260)); }}
               onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }} />
-            <nav className={`strip-over ${at ? 'on' : ''}`} aria-label="Features, as one over of six balls">
-              {over.map((b, i) => (
-                <a key={i} href={`#ball-${i + 1}`} onClick={jump(`ball-${i + 1}`)} aria-current={at === i + 1 ? 'step' : undefined}>
-                  <span className="nm">{NAMES[i]}</span><span aria-hidden="true">{bowled(i + 1) ? <BallMark ball={b} enter={at > 0} /> : <i className="mark empty" />}</span>
-                </a>
-              ))}
+            <nav className="route" aria-label="The story, in six stops" style={{ '--at': at } as React.CSSProperties}>
+              {STOPS.map((name, i) => <a key={name} href={`#stop-${i}`} onClick={jump(`stop-${i}`)} aria-current={at === i ? 'step' : undefined}><span>{name}</span><i /></a>)}
+              <b aria-hidden="true" />
             </nav>
           </div>
 
           <div className="acts">
-            <section className="hero" data-part>
+            <section className="hero" id="stop-0" data-part tabIndex={-1}>
               <div>
-                <div className="cast"><Star name={face.striker} team={face.battingTeam} part="bat" beat={demo?.lastSeq} /><Star name={face.bowler} team={face.bowlingTeam} part="bowl" beat={demo?.lastSeq} /></div>
-                <h1><span>See every ball.</span> <span>Miss nothing.</span></h1>
-                <p>Live cricket played out in 3D as it happens, in four languages. Free, and you can watch without an account.</p>
+                <h1>Every six starts somewhere.</h1>
+                <p>Watch live cricket played out in 3D, the moment each ball is bowled. Free, and no account needed.</p>
                 <div className="start">
                   <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
-                  {demo?.score && demo.battingTeam && <p className="now-on printed" data-team={demo.battingTeam}><Crest code={demo.battingTeam} size={34} /><b>{tally(demo.score)}</b><span><strong>{TEAMS[demo.battingTeam].name}</strong><small>{demo.result ? demo.result.text : demo.score.need != null ? `${demo.score.need} needed from ${demo.score.ballsLeft} ball${demo.score.ballsLeft === 1 ? '' : 's'}` : `${oversPhrase(demo.score.legalBalls)} bowled`}</small></span></p>}
+                  {live && <p className="now-on printed" data-team={live.t}><Crest code={live.t} size={34} /><b>{tally(live.s)}</b><span><strong>{TEAMS[live.t].name}</strong><small>{demo!.result ? demo!.result.text : live.s.need != null ? `${live.s.need} needed from ${live.s.ballsLeft} ball${live.s.ballsLeft === 1 ? '' : 's'}` : `${oversPhrase(live.s.legalBalls)} bowled`}</small></span></p>}
                 </div>
+                <p className="cues"><a className="cue" href="#stop-1" onClick={jump('stop-1')}>Scroll, and follow the ball<Icon name="down" /></a><a className="cue" href="#matches" onClick={jump('matches')}>All matches</a></p>
               </div>
-              <a className="cue" href="#ball-1" onClick={jump('ball-1')}>Scroll to bowl an over<Icon name="down" /></a>
             </section>
-
-            <Act n={1} ball={over[0]!} title="Every ball is played out in front of you" text="This is not a video. The bowler, the shot and the fielders are drawn from the match itself, the moment each ball is bowled. Drag the ground to look around.">
-              <Watch over={over} play={play} />
+            <Act n={1} title="Everyone looks up at the same time." text={`Each ball reaches every phone in under a second. ${demo && demo.viewers > 1 ? `${demo.viewers} people are watching this match right now.` : 'Your neighbour will not shout before you see it.'}`} bare />
+            <Act n={2} title="What happens next? You call it." text="Say how many runs the over will bring. Get it right and climb the leaderboard.">
+              <Call ball={six} called={called} call={() => setCalled(true)} />
+              <More to="predict" open={open}>Predict in the live match</More>
             </Act>
-            <Act n={2} ball={over[1]!} title="Lose your network, not the match" text="In a train, a lift or a packed stadium. When you are back, every ball you missed is put in order and told as a short story.">
-              <Tunnel balls={pool.slice(-11)} dark={dark} setDark={setDark} here={at === 2} />
+            <Act n={3} title="Not a video. The real ball, in 3D." text="The shot, the fielder and the crowd are drawn from the match itself. Drag the ground to look around.">
+              <Watch now={ball} pick={[[six, 'A six'], [four, 'A four'], [wicket, 'A wicket']]} play={(b) => { setShown(b); play(b); }} />
+              <More to="live" open={open}>See every ball of this match</More>
             </Act>
-            <Act n={3} ball={over[2]!} title="Ask the match a question" text="Every answer shows its proof. Tap a yellow number and those exact balls are drawn on the ground.">
-              <Ask show={(seqs) => ground.current?.setShots(pool.filter((b) => (seqs ? seqs.includes(b.seq) : b.game === pool.at(-1)!.game)))} />
+            <Act n={4} title="Lose your network, not the match." text="In a train, a lift or a packed stadium. The balls you missed come back in order, told as a short story.">
+              <Tunnel balls={pool.slice(-10)} cut={cut} setCut={setCut} here={at === 4} />
             </Act>
-            <Act n={4} ball={over[3]!} title="Change one ball and see what follows" text="Give any ball a different ending. The rest of the match is played out hundreds of times from there, on your own phone.">
-              <Change pool={pool} meta={meta} ball={turn} here={at === 4} />
-            </Act>
-            <Act n={5} ball={over[4]!} title="Commentary in your language" text="Read it, or have it read to you while you cook or travel.">
-              <Speak ball={over[4]!} />
-            </Act>
-            <Act n={6} ball={over[5]!} hide={!called} title="Predict, and climb the leaderboard" text="Five balls gone and 7 runs so far. How many will this over finish with?">
-              <Call called={called} call={() => setCalled(true)} />
+            <Act n={5} title="And it lands in your hand." text="Ask the match anything. Every number in the answer comes from the balls that were bowled.">
+              <AskOne />
+              <a className="go" href="/m/demo" onClick={open('demo')}>Watch the live match</a>
             </Act>
           </div>
         </div>
 
         <section className="after" id="matches" tabIndex={-1}>
-          <h2>That was one over. The match is still on.</h2>
+          <h2>The match is on right now.</h2>
           {error && !rows && <p className="err" role="alert">{error}</p>}
           {!rows && !error && <div className="skel match" aria-label="Loading matches" />}
           <div className="games">{rows?.map((m) => (
@@ -276,32 +247,32 @@ export function Landing({ go }: { go: (p: string) => void }) {
   );
 }
 
-function Act({ n, ball, title, text, hide, children }: { n: number; ball: Ball; title: string; text: string; hide?: boolean; children: ReactNode }) {
+/** Every stop opens the real thing it talks about. */
+const More = ({ to, open, children }: { to: string; open: (id: string) => (e: React.MouseEvent) => void; children: ReactNode }) => <a className="more-link" href={`/m/demo#${to}`} onClick={open(`demo#${to}`)}>{children}</a>;
+
+function Act({ n, title, text, bare, children }: { n: number; title: string; text: string; bare?: boolean; children?: ReactNode }) {
   return (
-    <section className="act" id={`ball-${n}`} data-part tabIndex={-1} aria-label={title}>
-      <div className="pin"><div className="card">
-        <header>{hide ? <i className="mark empty" /> : <BallMark ball={ball} />}<h2>{title}</h2></header>
-        <p className="say">{text}</p>
-        {children}
-      </div></div>
+    <section className={`act ${bare ? 'bare' : ''}`} id={`stop-${n}`} data-part tabIndex={-1} aria-label={title}>
+      <div className="pin"><div className="card"><h2>{title}</h2><p className="say">{text}</p>{children}</div></div>
     </section>
   );
 }
 
-// ---------- 1: watch ----------
-function Watch({ over, play }: { over: Ball[]; play: (b: Ball) => void }) {
-  const [on, setOn] = useState(0);
-  const pick = [[0, 'A four'], [5, 'A six'], [3, 'A wicket'], [4, 'Two runs']] as const;
+// ---------- the six, and others ----------
+const HEAR: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', mr: 'Marathi' };
+function Watch({ now, pick, play }: { now: Ball; pick: [Ball, string][]; play: (b: Ball) => void }) {
+  const [lang, setLang] = useState<Lang>('en');
   return (
     <>
-      <div className="opts" role="group" aria-label="Play a ball">{pick.map(([i, name]) => <button key={i} aria-pressed={on === i} onClick={() => { setOn(i); play(over[i]!); }}>{name}</button>)}</div>
-      <p className="line" aria-live="polite">{lineFor(over[on]!, 'en')}</p>
+      <div className="opts" role="group" aria-label="Play a ball">{pick.map(([b, name]) => <button key={name} aria-pressed={now === b} onClick={() => play(b)}><Icon name="replay" size={17} />{name}</button>)}</div>
+      <div className="told-line"><p lang={lang === 'hinglish' ? 'hi-Latn' : lang} aria-live="polite">{lineFor(now, lang)}</p>{canSpeak && <button className="icon" aria-label={`Hear it in ${HEAR[lang]}`} onClick={() => speak(lineFor(now, lang), lang)}><Icon name="sound" /></button>}</div>
+      <div className="langs" role="group" aria-label="Language">{(Object.keys(LANG_NAMES) as Lang[]).map((l) => <button key={l} lang={l === 'hinglish' ? 'en' : l} aria-pressed={lang === l} onClick={() => setLang(l)}>{LANG_NAMES[l]}</button>)}</div>
     </>
   );
 }
 
-// ---------- 2: the network ----------
-function Tunnel({ balls, dark, setDark, here }: { balls: Ball[]; dark: boolean; setDark: (v: boolean) => void; here: boolean }) {
+// ---------- the network ----------
+function Tunnel({ balls, cut: dark, setCut: setDark, here }: { balls: Ball[]; cut: boolean; setCut: (v: boolean) => void; here: boolean }) {
   const [gone, setGone] = useState(0);
   const [back, setBack] = useState(false);
   const list = useRef(balls);
@@ -324,80 +295,36 @@ function Tunnel({ balls, dark, setDark, here }: { balls: Ball[]; dark: boolean; 
   );
 }
 
-// ---------- 3: ask ----------
-const ASKS = ['Who is the top scorer?', 'How many sixes in this match?', 'Who is likely to win?'];
-function Ask({ show }: { show: (seqs: number[] | null) => void }) {
+// ---------- ask ----------
+const ASKS = ['Who is the top scorer?', 'Who is likely to win?', 'How many sixes so far?'];
+function AskOne() {
   const [q, setQ] = useState<string | null>(null);
   const [a, setA] = useState<{ answer: string; proof: Fact[] } | null>(null);
   const [lit, setLit] = useState<Fact | null>(null);
   const ask = async (text: string) => {
-    setQ(text); setA(null); setLit(null); show(null);
+    setQ(text); setA(null); setLit(null);
     try { setA(await api('/matches/demo/ask', { question: text, lang: 'en' })); } catch (e: any) { setA({ answer: e.message, proof: [] }); }
   };
   return (
     <>
       <div className="opts" role="group" aria-label="Questions">{ASKS.map((x) => <button key={x} aria-pressed={q === x} onClick={() => ask(x)}>{x}</button>)}</div>
-      {q && <p className="line answer" aria-live="polite">{!a ? 'Counting the balls…' : withProof(a.answer, a.proof ?? []).map((p, i) => (typeof p === 'string' ? p : <button key={i} className="num" aria-pressed={lit === p} aria-label={`${p.value}, ${p.label}. Show the balls on the ground`} onClick={() => { setLit(p); show(p.seqs); }}>{p.value}</button>))}</p>}
-      {lit && <p className="fine">{lit.seqs.length} ball{lit.seqs.length === 1 ? '' : 's'} drawn on the ground: {lit.label}.</p>}
+      {q && <p className="line answer" aria-live="polite">{!a ? 'Counting the balls…' : withProof(a.answer, a.proof ?? []).map((p, i) => (typeof p === 'string' ? p : <button key={i} className="num" aria-pressed={lit === p} aria-label={`${p.value}, ${p.label}. Where it comes from`} onClick={() => setLit(p)}>{p.value}</button>))}</p>}
+      {lit && <p className="fine">Counted from {lit.seqs.length} ball{lit.seqs.length === 1 ? '' : 's'}: {lit.label}.</p>}
     </>
   );
 }
 
-// ---------- 4: what if ----------
-function Change({ pool, meta, ball, here }: { pool: Ball[]; ball: Ball | undefined; meta: GameMeta | null; here: boolean }) {
-  const now = meta ? pool.filter((b) => b.game === meta.game) : [];
-  const opts = ball ? ALTS.filter((x) => (ball.wicket ? ['notout', 'four', 'six'] : ['dot', 'one', 'out']).includes(x.id)) : [];
-  const [alt, setAlt] = useState<string | null>(null);
-  const [sim, setSim] = useState<{ real: number; other: number; n: number } | null>(null);
-  const seen = here || !!sim, pick = opts.find((o) => o.id === alt) ?? opts[0];
-  useEffect(() => {
-    if (!seen || !ball || !meta || !pick) return;
-    let dead = false, n = 0, a = 0, b = 0;
-    const before = now.filter((x) => x.seq < ball.seq);
-    const make = (d: Parameters<typeof applyDelivery>[1]) => { const g = replay(meta, before); applyDelivery(g, d, ball.seq); return g; };
-    // The first balls of this game may be older than what this page holds. Then there is nothing honest to replay.
-    if (before[0] && before[0].score.legalBalls > 1) return;
-    const g1 = make(ball), g2 = make(pick.make(ball));
-    const step = () => {
-      if (dead) return;
-      a += chanceFor(g1, ball.battingTeam, 40).win; b += chanceFor(g2, ball.battingTeam, 40).win; n++;
-      setSim({ real: a / n, other: b / n, n: n * 40 });
-      if (n < 20) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-    return () => { dead = true; };
-  }, [seen, ball?.seq, pick?.id]);
-  if (!ball || !pick) return <p className="line">The next match is about to start. This opens with its first balls.</p>;
-  const city = TEAMS[ball.battingTeam].city;
-  return (
-    <>
-      <p className="line">{lineFor(ball, 'en')}</p>
-      <div className="opts" role="group" aria-label="What if it had been">{opts.map((o) => <button key={o.id} aria-pressed={o === pick} onClick={() => setAlt(o.id)}>{o.label}</button>)}</div>
-      <div className="versus"><div><small>What happened</small><b>{sim ? Math.round(sim.real) : 0}%</b><Hundred n={sim?.real ?? 0} colour="var(--ink2)" /></div><div><small>{pick.label}</small><b>{sim ? Math.round(sim.other) : 0}%</b><Hundred n={sim?.other ?? 0} colour={teamVar(ball.battingTeam)} /></div></div>
-      <p className="fine">{city}'s chance of winning, after {(sim?.n ?? 0).toLocaleString('en-IN')} imagined matches each.</p>
-    </>
-  );
-}
-
-// ---------- 5: language ----------
-function Speak({ ball }: { ball: Ball }) {
-  return (
-    <ul className="tongues">{(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
-      <li key={l}><p lang={l === 'hinglish' ? 'hi-Latn' : l}>{lineFor(ball, l)}</p><small lang={l === 'hinglish' ? 'en' : l}>{LANG_NAMES[l]}</small>{canSpeak && <button className="icon" aria-label={`Hear it in ${{ en: 'English', hinglish: 'Hinglish', hi: 'Hindi', mr: 'Marathi' }[l]}`} onClick={() => speak(lineFor(ball, l), l)}><Icon name="sound" /></button>}</li>
-    ))}</ul>
-  );
-}
-
-// ---------- 6: predict ----------
-function Call({ called, call }: { called: boolean; call: () => void }) {
+// ---------- predict ----------
+function Call({ ball, called, call }: { ball: Ball; called: boolean; call: () => void }) {
   const [pick, setPick] = useState<Bucket | null>(null);
   const [done, setDone] = useState(false);
-  useEffect(() => { if (!called) return; const t = setTimeout(() => setDone(true), calm.matches ? 0 : 1500); return () => clearTimeout(t); }, [called]);
+  useEffect(() => { if (!called) { setDone(false); setPick(null); return; } const t = setTimeout(() => setDone(true), calm.matches ? 0 : 1500); return () => clearTimeout(t); }, [called]);
   const pts = pick && predictionPoints(pick, 13);
   return (
     <>
+      <p className="so-far"><span>7 runs so far, one ball left</span><span className="marks" aria-hidden="true">{['1', '•', '4', '1', '1'].map((m, i) => <i key={i} className={`mark ${m === '4' ? 'four' : ''}`}>{m}</i>)}{done ? <BallMark ball={ball} enter /> : <i className="mark empty">?</i>}</span></p>
       <div className="buckets" role="group" aria-label="Runs in this over">{BUCKETS.map((b) => <button key={b} className={`bucket ${pick === b ? 'mine' : ''}`} aria-pressed={pick === b} disabled={called} onClick={() => { setPick(b); call(); }}><b>{b.replace('-', '–')}</b><span>runs</span></button>)}</div>
-      <p className="line" aria-live="polite">{!called ? 'Pick one. The last ball is bowled when you do.' : !done ? 'Here it comes…' : `Six! 13 runs from the over. ${pick ? (pts === 10 ? 'You called it. In the app that is 10 points.' : pts === 3 ? 'So close. In the app that is 3 points.' : 'Not this time. There is another over every 20 seconds or so.') : '11 or more was the right call.'}`}</p>
+      <p className="line" aria-live="polite">{!called ? 'Tap one, and the last ball is bowled.' : !done ? 'Here it comes…' : `Six! That makes 13. ${pick ? (pts === 10 ? 'You called it: 10 points in the app.' : pts === 3 ? 'So close: 3 points in the app.' : 'Not this time. The next over is never far away.') : '11 or more was the right call.'}`}</p>
     </>
   );
 }
