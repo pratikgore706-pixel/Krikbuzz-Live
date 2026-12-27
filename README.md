@@ -14,13 +14,17 @@ A live cricket match centre where every ball is played out in 3D, nothing is mis
 
 ![The match screen: a 3D ground, under it the score with both batters and the bowler as on a scorecard, this over and the win chance, and beside it the latest ball, a prediction and the commentary](docs/img/match.jpg)
 
-![Batting yourself: the camera is behind the batter and a yellow ring closes on the ball](docs/img/bat.jpg)
+![Batting yourself: the camera is behind the batter and a thin yellow ring closes on the spot where the ball arrives](docs/img/bat.jpg)
 
 *Your turn. The same six balls the real batter just faced, on the same ground. The live score keeps going underneath.*
 
-![The match rewound to over 6.6: a bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
+![The match rewound to over 7.5: a bar with a slider marking every wicket and six, and the scoreboard as it stood at that ball](docs/img/rewind.jpg)
 
 *The match rewound 8 balls. The score, players, win chance and commentary all show that moment, while the live game goes on behind it.*
+
+![The matches page: a search box, the live match, the finished ones with both scores and the result, and the next one](docs/img/matches.jpg)
+
+*Every finished match stays for about a day, and opens again ball by ball.*
 
 ![Four phone screens: the front page, the match, a locked prediction, and Ask AI saying hello and answering with tappable numbers](docs/img/phone.jpg)
 
