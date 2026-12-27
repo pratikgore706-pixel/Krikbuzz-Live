@@ -28,7 +28,7 @@ function shapesFor(role: Role) {
   const bat = role === 'bat', keep = role === 'keep', umpire = role === 'umpire';
   const chest = capsule(0.52, 0.72, 16).scale(1.18, 1, 0.8), hips = capsule(0.44, 0.12, 14).scale(1.1, 1, 0.84);
   const head = bat
-    ? [piece(ball(0.56, 18), 'kit', 0, 3.72, 0), piece(new THREE.BoxGeometry(0.86, 0.09, 0.42), 'kit', 0, 3.78, 0.56), piece(new THREE.TorusGeometry(0.4, 0.035, 5, 12, Math.PI), 'black', 0, 3.6, 0.36, Math.PI / 2), piece(new THREE.TorusGeometry(0.4, 0.035, 5, 12, Math.PI), 'black', 0, 3.43, 0.34, Math.PI / 2), piece(ball(0.43), 'skin', 0, 3.52, 0.1)]
+    ? [piece(ball(0.49, 24), 'kit', 0, 3.68, 0), piece(new THREE.BoxGeometry(0.74, 0.07, 0.36), 'kit', 0, 3.74, 0.5), piece(new THREE.TorusGeometry(0.36, 0.028, 5, 14, Math.PI), 'black', 0, 3.58, 0.3, Math.PI / 2), piece(new THREE.TorusGeometry(0.36, 0.028, 5, 14, Math.PI), 'black', 0, 3.43, 0.28, Math.PI / 2), piece(ball(0.4), 'skin', 0, 3.5, 0.08)]
     : umpire
       ? [piece(ball(0.45), 'skin', 0, 3.62, 0), piece(new THREE.CylinderGeometry(0.84, 0.84, 0.08, 20), 'white', 0, 3.86, 0), piece(new THREE.CylinderGeometry(0.4, 0.46, 0.36, 16), 'white', 0, 4.02, 0)]
       : [piece(ball(0.45), 'skin', 0, 3.62, 0), piece(new THREE.SphereGeometry(0.49, 16, 8, 0, 7, 0, 1.5), 'kit', 0, 3.68, 0), piece(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 14, 1, false, -Math.PI / 2, Math.PI), 'dark', 0, 3.74, 0.36)];
@@ -78,6 +78,8 @@ export function cricketBat() {
   blade.position.y = -1.3; toe.position.y = -2.07; handle.position.y = -0.2;
   blade.castShadow = true;
   g.add(blade, toe, handle);
+  // The flat face looks down the pitch, across the side-on batter.
+  g.children.forEach((c) => { c.rotation.y = Math.PI / 2; });
   return g;
 }
 

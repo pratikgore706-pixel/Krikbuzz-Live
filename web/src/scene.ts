@@ -23,6 +23,7 @@ const BAT_Z = -9.4, BOWL_Z = 9.4;
 const ROPE = 67;
 const LAMPS = [2.35, -2.35, 1.12, -1.12];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const DOWN = V(0, -1, 0);
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const ease = (t: number) => 1 - (1 - t) ** 3;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -602,7 +603,7 @@ export class Ground {
     for (let i = 0; i < 2; i++) {
       const b = this.figure('bat', this.kits.bat);
       b.bat = cricketBat();
-      b.bat.position.set(0.12, 2.0, 0.85);
+      b.bat.position.set(0.12, 2.05, 0.75);
       b.root.add(b.bat);
       this.batters.push(b);
     }
@@ -799,8 +800,10 @@ export class Ground {
     const n = this.net;
     if (n && n.swung == null && n.t > 0.1) n.swung = n.t - n.fed.seconds;
   }
+  /** Turns the bat along the pitch: below 0 is lifted back towards the keeper, above 0 is through the ball towards the bowler. */
+  private swingTo(f: Figure, turn: number) { if (f.bat) f.bat.rotation.z = this.leftHanded ? turn : -turn; }
   private bowlAtFan(dt: number) {
-    const n = this.net!, { seconds: T, pitch, line } = n.fed, bat = this.batters[0]!.bat!;
+    const n = this.net!, { seconds: T, pitch, line } = n.fed;
     n.t += dt;
     n.tick(T - n.t);
     if (n.t < 0) return;
@@ -809,7 +812,7 @@ export class Ground {
     this.ball.visible = this.ballShadow.visible = true;
     this.ball.position.set(x, k < down ? lerp(4.5, 0.55, (k / down) ** 1.6) : 0.55 + Math.sin(((k - down) / (1 - down)) * 1.45) * up, lerp(BOWL_Z, BAT_Z + 1.2, k));
     this.bowler.arms[1]!.rotation.x = Math.min(0.6, -3 + n.t * 9);
-    bat.rotation.x = n.swung == null ? -Math.min(1.5, n.t * 5) : lerp(-1.5, 1.6, ease(clamp((n.t - T - n.swung) / 0.16, 0, 1)));
+    this.swingTo(this.batters[0]!, n.swung == null ? -Math.min(1.5, n.t * 5) : lerp(-1.5, 1.6, ease(clamp((n.t - T - n.swung) / 0.16, 0, 1))));
     this.shadowBall();
     // An early swing waits for the ball. A late one is given a moment.
     if ((n.swung != null && n.t >= T) || n.t > T + 0.2) {
@@ -885,7 +888,7 @@ export class Ground {
       const k = t / HIT, wide = b.extraType === 'wide' ? 2.6 : 0;
       this.ball.position.set(lerp(1.1, wide, k), k < 0.68 ? lerp(4.6, 0.6, (k / 0.68) ** 1.5) : 0.6 + Math.sin(((k - 0.68) / 0.32) * 1.5) * 1.1, lerp(BOWL_Z, BAT_Z + 1.2, k));
       this.bowler.arms[1]!.rotation.x = -3 + k * 3.6;
-      if (striker.bat) striker.bat.rotation.x = -k * 1.5;
+      this.swingTo(striker, -k * 1.5);
       return this.shadowBall();
     }
     const q = clamp((t - HIT) / p.flight, 0, 1);
@@ -900,7 +903,7 @@ export class Ground {
       }
       if (p.chaser) p.chaser.goal = p.stop.clone().setY(0).clampLength(0, ROPE - 2);
     });
-    if (striker.bat && b.shot) striker.bat.rotation.x = lerp(-1.5, 2.1, ease(clamp((t - HIT) / 0.22, 0, 1)));
+    if (b.shot && !p.done) this.swingTo(striker, lerp(-1.5, 2.1, ease(clamp((t - HIT) / 0.22, 0, 1))));
     if (p.path) {
       const k = b.shot?.aerial || b.runsBat === 6 ? q : ease(q);
       this.ball.position.copy(p.path.getPoint(clamp(k, 0, 1)));
@@ -975,14 +978,17 @@ export class Ground {
       f.legs[1]!.rotation.x = -sw;
       const up = f.cheer > 0 ? 1 : 0;
       if (f.bat && !f.run) {
-        // Both hands stay on the bat.
-        const r = f.bat.rotation.x;
-        f.arms[0]!.rotation.set(-0.85 + r * 0.32, 0, 0.5);
-        f.arms[1]!.rotation.set(-0.85 + r * 0.32, 0, -0.5);
+        // Between balls the bat comes back to rest. Both hands stay on it: each arm points at its own place on the handle.
+        if (!this.net && (!this.play || this.play.done)) f.bat.rotation.z *= Math.exp(-dt * 6);
+        f.arms.forEach((arm, i) => {
+          const way = V(0, (i === 1) === this.leftHanded ? -0.05 : -0.32, 0).applyEuler(f.bat!.rotation).add(f.bat!.position).sub(arm.position), len = way.length();
+          arm.quaternion.setFromUnitVectors(DOWN, way.divideScalar(len));
+          arm.scale.y = Math.min(1.2, len / 1.28);
+        });
         f.root.position.copy(f.at);
         continue;
       }
-      if (f.bat) { f.arms[0]!.rotation.z = -0.2; f.arms[1]!.rotation.z = 0.2; }
+      if (f.bat) f.arms.forEach((arm, i) => { arm.scale.y = 1; arm.rotation.y = 0; arm.rotation.z = i ? 0.2 : -0.2; });
       f.arms[0]!.rotation.x = f.run ? -sw : lerp(f.arms[0]!.rotation.x, up * -2.9, 0.2);
       if (f !== bw || up) f.arms[1]!.rotation.x = f.run ? sw : lerp(f.arms[1]!.rotation.x, up * -2.9, 0.2);
       f.root.position.set(f.at.x, (f.run ? Math.abs(Math.sin(time * 17)) * 0.22 : 0) + (up ? Math.abs(Math.sin(time * 9 + f.home.x)) * 1.3 : 0), f.at.z);
