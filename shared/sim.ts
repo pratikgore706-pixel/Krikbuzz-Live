@@ -214,14 +214,18 @@ export function runsBy(pos: { batting: TeamCode; bowling: TeamCode; target: numb
 
 export interface Forecast { /** percent for the side batting now */ batting: number; tie: number; totals: number[]; runs: number }
 
-/** Plays the rest of the match `runs` times from this position. */
+/**
+ * Plays the rest of the match `runs` times from this position. `luck` gives each of those matches its own dice:
+ * two positions played with the same dice differ only by what was changed, not by chance.
+ */
 export function forecast(
   pos: { innings: 1 | 2; batting: TeamCode; bowling: TeamCode; target: number | null; lite: Lite; maxBalls: number },
-  runs: number, rnd: Rng = Math.random,
+  runs: number, rnd: Rng = Math.random, luck?: (i: number) => Rng,
 ): Forecast {
   let won = 0, tied = 0;
   const totals: number[] = [];
   for (let i = 0; i < runs; i++) {
+    if (luck) rnd = luck(i);
     const end = playOut(pos.lite, pos.batting, pos.bowling, pos.target, pos.maxBalls, rnd);
     totals.push(end.runs);
     if (pos.innings === 1) {

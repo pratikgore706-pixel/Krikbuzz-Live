@@ -21,15 +21,16 @@ export function LiveTab({ wide }: { wide: boolean }) {
   return (
     <div className="live">
       <div className="lead-in">
-        {conn === 'over' ? <LookBack /> : <Welcome />}
+        {conn === 'over' && <LookBack />}
         <LatestBall />
         {conn !== 'over' && at == null && <QuickPredict />}
-        {!wide && <WinBar />}
-        {!wide && <TurnCard />}
-        <TopInsight />
+        {conn !== 'over' && <Welcome />}
+        {wide && <TopInsight />}
       </div>
       {[...story].reverse().map((s) => <SummaryCard key={`${s.game}.${s.innings}`} s={s} />)}
-      <Feed />
+      <Feed brief={!wide && conn !== 'over'} />
+      {/* On a phone the balls come first, a few at a time, and the wider picture follows them. */}
+      {!wide && <div className="lead-in"><WinBar /><TopInsight /><TurnCard /></div>}
     </div>
   );
 }
@@ -152,11 +153,11 @@ function Pitch({ b }: { b: Ball }) {
 
 const KEY = (b: Ball) => ['wicket', 'six', 'four'].includes(ballKind(b));
 const SHOW = { all: { name: 'All', of: () => true }, hits: { name: 'Fours and sixes', of: (b: Ball) => b.boundary != null && b.runsBat >= 4 }, outs: { name: 'Wickets', of: (b: Ball) => !!b.wicket } } as const;
-export function Feed() {
+export function Feed({ brief = false }: { brief?: boolean }) {
   const { balls, lang, game, conn } = useShown();
   const [show, setShow] = useState<keyof typeof SHOW>('all'), key = show !== 'all';
   const [open, setOpen] = useState<number | null>(null);
-  const [count, setCount] = useState(40);
+  const [count, setCount] = useState(brief ? 9 : 40);
   const fit = useMemo(() => (key ? balls.filter(SHOW[show].of) : balls), [balls, show]), list = fit.slice(-count).reverse().slice(show === 'all' && conn !== 'over' ? 1 : 0), total = fit.length;
   const newest = balls.at(-1)?.seq;
   /** The one fact worth having beside a six or a wicket. */
@@ -186,7 +187,7 @@ export function Feed() {
           );
         })}
       </ul>
-      {total > count && <button className="quiet" onClick={() => setCount((c) => c + 60)}>Show earlier balls</button>}
+      {total > count && <button className="quiet" onClick={() => setCount((c) => (c < 40 ? 40 : c + 60))}>Show earlier balls</button>}
     </section>
   );
 }

@@ -102,10 +102,10 @@ button.glass:not(.icon) { display: inline-flex; align-items: center; gap: 7px; h
 
 /* When something big happens a band crosses the foot of the ground, under the play and never over it.
    The word stretches, the way a crowd shouts it. */
-.moment { position: absolute; z-index: 4; inset: auto 0 0; height: 76px; display: flex; align-items: center; gap: 18px; padding: 0 16px; overflow: hidden; pointer-events: none; background: #ffb81f; color: #2b1a00; animation: band 2.4s cubic-bezier(.7, 0, .2, 1) both; }
+.moment { position: absolute; z-index: 4; inset: auto 0 0; height: 62px; display: flex; align-items: center; gap: 18px; padding: 0 16px; overflow: hidden; pointer-events: none; background: #ffb81f; color: #2b1a00; animation: band 1.8s cubic-bezier(.7, 0, .2, 1) both; }
 .moment.six { background: #ff6db0; color: #2c0018; } .moment.out { background: #b91c2b; color: #fff; }
-.moment > span { font-size: 66px; font-weight: 800; line-height: 1; padding-top: .06em; letter-spacing: -.045em; white-space: nowrap; animation: shout 2.4s cubic-bezier(.16, 1.2, .3, 1) both; }
-.moment.out > span { font-size: 50px; }
+.moment > span { font-size: 54px; font-weight: 800; line-height: 1; padding-top: .06em; letter-spacing: -.045em; white-space: nowrap; animation: shout 1.8s cubic-bezier(.16, 1.2, .3, 1) both; }
+.moment.out > span { font-size: 44px; }
 .moment p { margin-left: auto; display: grid; grid-template-columns: auto auto; column-gap: 11px; line-height: 1.15; align-content: center; } .moment .photo { grid-row: 1 / 3; width: 46px; height: 46px; } .moment p b { font-size: 19px; font-weight: 740; align-self: end; } .moment p small { color: inherit; font-size: 14.5px; font-weight: 560; }
 @keyframes band { 0% { clip-path: inset(0 100% 0 0); } 16%, 82% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
 @keyframes shout { 0% { font-stretch: 75%; transform: translateX(-30%); } 24% { font-stretch: 75%; transform: none; } 40%, 100% { font-stretch: 125%; transform: none; } }
@@ -345,8 +345,8 @@ fieldset { border: 0; padding: 0; min-width: 0; } legend { font-weight: 620; pad
   .match.big { grid-template-columns: minmax(0, 1fr) clamp(400px, 35vw, 540px); }
   .topbar { grid-column: 1 / -1; padding-inline: 20px; } .full { grid-column: 1 / -1; }
   .watch { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; background: var(--page); }
-  .stage { flex: none; height: clamp(190px, 29vh, 290px); max-height: none; } .moment { height: 84px; }
-  .big .stage { flex: 1 0 280px; height: auto; max-height: none; } .big .moment { height: 118px; padding: 0 26px; } .big .moment > span { font-size: 112px; } .big .moment.out > span { font-size: 96px; } .big .moment .photo { width: 64px; height: 64px; } .big .moment p b { font-size: 26px; } .big .moment p small { font-size: 17px; }
+  .stage { flex: none; height: clamp(190px, 29vh, 290px); max-height: none; } .moment { height: 70px; }
+  .big .stage { flex: 1 0 280px; height: auto; max-height: none; } .big .moment { height: 88px; padding: 0 26px; } .big .moment > span { font-size: 82px; } .big .moment.out > span { font-size: 74px; } .big .moment .photo { width: 64px; height: 64px; } .big .moment p b { font-size: 26px; } .big .moment p small { font-size: 17px; }
   .panel { container: panel / inline-size; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); } #content { flex: 1; overflow-y: auto; padding: 18px 24px 30px; min-height: 0; } .full#content { overflow: visible; }
   .tabs { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--line); } .tabs button { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px 13px; font-size: 16px; font-weight: 600; color: var(--ink2); border-radius: 12px 12px 0 0; } .tabs button:hover { color: var(--ink); } .tabs [aria-current] { color: var(--ink); box-shadow: inset 0 -4px var(--focus); }
   .talk { height: 100%; margin: 0 auto; max-width: 760px; } .feed .head { top: -18px; }

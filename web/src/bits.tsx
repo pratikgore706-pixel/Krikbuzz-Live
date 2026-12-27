@@ -10,6 +10,7 @@ const PATHS: Record<string, ReactNode> = {
   mute: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="m16 9.5 5 5m0-5-5 5" /></>,
   mic: <><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
   voice: <path d="M4 12h2M8 7.5v9M12 4.5v15M16 8v8M20 11v2" />,
+  cup: <><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 5.500H4.800c0 3 1.200 4.700 3.400 5M16 5.500h3.200c0 3-1.200 4.700-3.400 5M12 14v3.500M8.500 20h7M9.500 17.500h5" /></>,
   gear: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   user: <><circle cx="12" cy="8.5" r="3.7" /><path d="M4.8 20c.9-3.8 3.7-5.6 7.2-5.6s6.3 1.8 7.2 5.6" /></>,
   close: <path d="m6 6 12 12M18 6 6 18" />,

@@ -57,7 +57,7 @@ export async function leaderboard(db: Q, matchId: string, opts: { game?: number;
   if (opts.game != null) params.push(opts.game);
   return db.query<LeaderRow>(
     `SELECT RANK() OVER (ORDER BY SUM(COALESCE(p.points,0)) DESC)::int AS rank, u.id AS "userId", u.name,
-            SUM(COALESCE(p.points,0))::int AS points, COUNT(*) FILTER (WHERE NOT p.void)::int AS predictions, COUNT(*) FILTER (WHERE p.points = 10)::int AS correct
+            SUM(COALESCE(p.points,0))::int AS points, COUNT(p.points)::int AS predictions, COUNT(*) FILTER (WHERE p.points = 10)::int AS correct
      FROM predictions p JOIN users u ON u.id = p.user_id
      WHERE p.match_id = $1 ${opts.game != null ? 'AND p.game = $3' : ''}
      GROUP BY u.id, u.name HAVING COUNT(*) FILTER (WHERE NOT p.void) > 0 ORDER BY points DESC, correct DESC, MIN(p.created_at) LIMIT $2`, params);

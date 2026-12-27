@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { TEAMS, playerInfo, type TeamCode } from '@shared/teams';
 import { applyDelivery, keeperOf, replay, type GameState } from '@shared/engine';
-import { forecast, liteOf } from '@shared/sim';
+import { forecast, liteOf, seeded } from '@shared/sim';
 import { lineFor } from '@shared/commentary';
 import type { Ball, Delivery } from '@shared/types';
 import { api } from './api';
@@ -33,7 +33,7 @@ export function Sheets() {
 // ---------- account ----------
 type Way = 'login' | 'signup' | 'keep';
 const HEADS: Record<Way, [string, string]> = {
-  signup: ['Join the match', 'Create account'], login: ['Welcome back', 'Log in'], keep: ['Keep your points', 'Save my account'],
+  signup: ['Join the match', 'Create account'], login: ['Join or log in', 'Log in'], keep: ['Keep your points', 'Save my account'],
 };
 const CHECKS: Record<string, (v: string, way: Way) => string | null> = {
   name: (v) => (v.trim() ? null : 'Enter the name fans will see.'),
@@ -227,10 +227,11 @@ export const ALTS: Alt[] = [
 ];
 const RUNS = 3000, CHUNK = 60;
 
-export function chanceFor(g: GameState, team: TeamCode, n: number) {
+/** `from` is how many matches were played before these. Both sides of a "what if" get the same dice for the same match. */
+export function chanceFor(g: GameState, team: TeamCode, n: number, from = 0) {
   const inn = g.current;
   if (g.result) return { win: g.result.winner === team ? 100 : g.result.winner ? 0 : 50, totals: Array<number>(n).fill(g.innings[1]!.runs) };
-  const f = forecast({ innings: inn.no, batting: inn.batting, bowling: inn.bowling, target: inn.target, lite: liteOf(inn), maxBalls: g.meta.overs * 6 }, n);
+  const f = forecast({ innings: inn.no, batting: inn.batting, bowling: inn.bowling, target: inn.target, lite: liteOf(inn), maxBalls: g.meta.overs * 6 }, n, undefined, (i) => seeded((from + i) * 7919 + 13));
   return { win: inn.batting === team ? f.batting : 100 - f.batting, totals: f.totals };
 }
 
@@ -253,7 +254,7 @@ function WhatIf({ seq, close }: { seq: number; close: () => void }) {
     const a: number[] = [], b: number[] = [];
     const step = () => {
       if (id !== run.current) return;
-      const x = chanceFor(g1, team, CHUNK), y = chanceFor(g2, team, CHUNK);
+      const x = chanceFor(g1, team, CHUNK, n), y = chanceFor(g2, team, CHUNK, n);
       w1 += x.win * CHUNK; w2 += y.win * CHUNK; n += CHUNK;
       a.push(...x.totals); b.push(...y.totals);
       setSim({ n, real: w1 / n, other: w2 / n, a: g1.current.no === g2.current.no ? [...a] : [], b: g1.current.no === g2.current.no ? [...b] : [] });

@@ -58,7 +58,7 @@ export function ChatTab() {
             </div>
           );
         })}
-        {chatState === 'ready' && !chat.length && <div className="first-word"><Icon name="chat" size={34} /><b>Start the talk</b><p>{viewers > 1 ? `${viewers} fans are watching and nobody has spoken yet.` : 'Nobody has spoken yet.'} What did you think of that over?</p></div>}
+        {chatState === 'ready' && !chat.length && <p className="first-word"><Icon name="chat" size={20} />Be the first to say something. What did you think of that over?</p>}
       </div>
       <form className="composer" onSubmit={send}>
         {error && (error.code === 'blocked' || error.code === 'not_checked' ? <div className="held" role="alert"><Icon name="shield" size={24} /><p><b>{error.code === 'blocked' ? 'Not sent' : 'Not checked yet'}</b>{error.text}</p><button type="button" className="icon" aria-label="Close" onClick={() => setError(null)}><Icon name="close" size={17} /></button></div> : <p className="err" role="alert">{error.text}</p>)}

@@ -17,8 +17,8 @@ export function Header({ back, title, children }: { back?: boolean; title?: Reac
         {children}
         <button className="dark-switch" role="switch" aria-checked={dark} aria-label="Dark theme" onClick={() => setTheme(dark ? 'day' : 'night')}><span>Dark</span><i><Icon name={dark ? 'moon' : 'sun'} size={15} /></i></button>
         {!user && <button className="btn login" onClick={() => openSheet({ kind: 'login', mode: 'login' })}>Log in</button>}
-        <button className="mine-btn" onClick={() => openSheet({ kind: 'menu' })} aria-label={user ? `Your profile and settings, ${user.name}` : 'Profile and settings'} aria-haspopup="dialog">
-          {user ? <Avatar id={user.id} name={user.name} /> : <i className="avatar none"><Icon name="user" size={21} /></i>}
+        <button className="mine-btn" onClick={() => openSheet({ kind: 'menu' })} aria-label={user ? `Your profile and settings, ${user.name}` : 'Settings'} aria-haspopup="dialog">
+          {user ? <Avatar id={user.id} name={user.name} /> : <i className="avatar none"><Icon name="gear" size={21} /></i>}
         </button>
       </nav>
     </header>

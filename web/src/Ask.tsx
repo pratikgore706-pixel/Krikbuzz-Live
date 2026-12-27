@@ -23,7 +23,7 @@ export function AskAi() {
   const { asking, turn, conn, tab } = useStore();
   if (turn) return null;
   return asking ? <Window /> : (
-    <button className={`ask-fab on-${tab}`} onClick={() => askNow()} disabled={conn === 'tunnel'} aria-haspopup="dialog"><Spark />Ask AI</button>
+    <button className={`ask-fab on-${tab}`} onClick={() => askNow()} disabled={conn === 'tunnel'} aria-haspopup="dialog"><Spark /><span>Ask AI</span></button>
   );
 }
 

@@ -57,7 +57,7 @@ const tab = (page: Page, name: string) => page.locator('.sections button', { has
 async function predictAsGuest(page: Page) {
   await tab(page, 'Predict');
   await page.locator('.bucket:not([disabled])').first().click();
-  await page.getByRole('button', { name: /guest/i }).click();
+  await page.getByRole('button', { name: /Play as a guest/ }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   if (!await page.locator('.bucket.mine').count()) await page.locator('.bucket:not([disabled])').first().click();
   await page.locator('.bucket.mine').first().waitFor();
@@ -118,7 +118,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
     await page.locator('#stop-4 .told-here li').first().waitFor();
     await stop(5);
     await page.getByRole('button', { name: 'How many sixes so far?' }).click();
-    await page.locator('#stop-5 .answer').getByText(/\d/).waitFor();
+    await page.locator('#stop-5 .answer').getByText(/\d/).first().waitFor();
     await stop(2); // and back up again
     await page.locator('#stop-2 .more-link').click();
     await page.locator('.predict .bucket').first().waitFor();
@@ -192,7 +192,7 @@ describe.each([['phone', 390, 844], ['small laptop', 1000, 700], ['computer', 14
 
   it('rewinds the match, holds still while the live game goes on, and comes back', async () => {
     const page = await open(width, height), score = page.locator('.scoreboard');
-    while (await page.locator('.row').count() < 9) await page.waitForTimeout(400);
+    while (await page.locator('.row').count() < 8) await page.waitForTimeout(400);
     await page.getByRole('button', { name: 'Rewind' }).click();
     await page.getByText(/\d+ balls? ago/).waitFor();
     const ago = async () => Number(/(\d+) balls? ago/.exec(await page.locator('.rewind').innerText())![1]);

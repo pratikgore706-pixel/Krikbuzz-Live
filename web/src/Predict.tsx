@@ -150,6 +150,7 @@ export function QuickPredict() {
   return (
     <section className="quick-call" aria-label={`Predict over ${next.over}`}>
       <Riding />
+      <RankLine />
       <p><b>How many runs in over {next.over}?</b><small>{pick ? (computer ? `Locked in. The computer said ${say(computer)}` : 'Locked in') : next.left > 0 ? `${next.left} ball${next.left > 1 ? 's' : ''} left to decide` : 'Locks on the next ball'}</small></p>
       <div className="trio" role="group" aria-label={`Runs in over ${next.over} for ${side}`}>
         {BUCKETS.map((b) => <button key={b} className={pick?.bucket === b ? 'mine' : ''} disabled={off} aria-pressed={pick?.bucket === b} onClick={() => choose(b)}>{say(b)}</button>)}
@@ -180,6 +181,20 @@ function Versus() {
 /** Climbed, slipped or held. */
 const Move = ({ up }: { up?: number }) => (up ? <i className={`move ${up > 0 ? 'up' : 'down'}`} aria-label={`${up > 0 ? 'Up' : 'Down'} ${Math.abs(up)}`}>{Math.abs(up)}</i> : null);
 
+/** Where you stand, in one line, and the way to the whole table. */
+export function RankLine({ here }: { here?: boolean }) {
+  const { leaders, user } = useStore(), me = leaders?.find((l) => l.userId === user?.id), top = leaders?.[0];
+  const open = () => {
+    set({ tab: 'predict' });
+    setTimeout(() => { const t = document.querySelector('.leaders'); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }, 60);
+  };
+  return (
+    <button className={`rank-line ${here ? 'here' : ''}`} onClick={open}>
+      <Icon name="cup" size={20} /><b>Leaderboard</b><span>{me ? `You are number ${me.rank}, ${me.points} points` : top && top.points > 0 ? `${top.name} leads with ${top.points}` : 'Be the first on it'}</span><Icon name="next" size={18} />
+    </button>
+  );
+}
+
 export function Leaderboard() {
   const { leaders, user, scope } = useStore();
   const me = leaders?.find((l) => l.userId === user?.id), ahead = me && leaders?.findLast((l) => l.rank < me.rank); // ranks skip a number after a tie
@@ -195,7 +210,7 @@ export function Leaderboard() {
         {!leaders.length && <p className="empty">Nobody has {scope === 'game' ? 'predicted in this match' : 'predicted'} yet. Call the next over and take first place.</p>}
         <ol className="table">{leaders.slice(0, 20).map((l) => (
           <li key={l.userId} className={`${l.userId === user?.id ? 'me' : ''} ${l.rank === 1 && l.points > 0 ? 'first' : ''}`}>
-            <span className="r">{l.rank}</span><span className="nm">{l.name}{l.userId === user?.id && ' (you)'}<Move up={l.up} /><small>{l.correct} of {l.predictions} exactly right</small></span><b>{l.points}</b>
+            <span className="r">{l.rank}</span><span className="nm">{l.name}{l.userId === user?.id && ' (you)'}<Move up={l.up} /><small>{l.predictions ? `${l.correct} of ${l.predictions} exactly right` : 'First call is still waiting'}</small></span><b>{l.points}</b>
           </li>
         ))}</ol>
       </>)}
@@ -209,6 +224,7 @@ export function PredictTab() {
   const total = mine.reduce((n, p) => n + (p.points ?? 0), 0);
   return (
     <div className="predict-tab">
+      <RankLine here />
       <div className="col">
         <PredictCard />
         <Versus />

@@ -76,8 +76,8 @@ export function Stage() {
   useEffect(() => onBall((b) => {
     if (get().at != null || (!b.wicket && !(b.boundary && b.runsBat >= 4))) return;
     const n = b.seq;
-    setTimeout(() => setMoment({ ball: b, n }), 420);
-    setTimeout(() => setMoment((m) => (m?.n === n ? null : m)), 2300);
+    setTimeout(() => setMoment({ ball: b, n }), b.wicket ? 700 : 1150); // the shot is seen first, then named
+    setTimeout(() => setMoment((m) => (m?.n === n ? null : m)), 2950);
   }), []);
 
   const drag = useRef<{ x: number; a: number } | null>(null);
@@ -205,6 +205,7 @@ export function Scoreboard() {
         <p className="runs" aria-label={`${sc.runs} runs for ${sc.wickets} wickets`}><span key={sc.runs} className="tick">{sc.runs}</span><i>/</i><span key={`w${sc.wickets}`} className="tick">{sc.wickets}</span></p>
         <div className="state">
           <p className="need">{end ? <b>{end.text}</b> : sc.need != null ? <><b>{sc.need} run{sc.need === 1 ? '' : 's'}</b> needed from <b>{sc.ballsLeft} ball{sc.ballsLeft === 1 ? '' : 's'}</b></> : <>Run rate <b>{sc.runRate.toFixed(2)}</b></>}</p>
+          {!end && <p className="overs-now">{oversPhrase(inn.legal)}</p>}
           <p className="other">{other ? `${TEAMS[other.batting].city} made ${tally(other)}${then ? `, and were ${then.runs}/${then.wickets} by now` : ''}` : `${TEAMS[inn.bowling].name} bat next`}</p>
           {sc.target && <div className="goal" aria-hidden="true"><i style={{ width: `${Math.min(100, (sc.runs / sc.target) * 100)}%` }} />{then && <u style={{ left: `${Math.min(100, (then.runs / sc.target) * 100)}%` }} />}</div>}
         </div>
