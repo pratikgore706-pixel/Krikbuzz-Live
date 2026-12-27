@@ -10,7 +10,6 @@ import { replay } from '../shared/engine.ts';
 import { BUCKETS, LANGS, type Ball, type Lang } from '../shared/types.ts';
 import type { Config } from './config.ts';
 import { openDb, setting } from './db.ts';
-import { removeTestAccounts } from './tidy.ts';
 import { openBus } from './bus.ts';
 import { guestEmail, isGuest, makeAuth, type User } from './auth.ts';
 import { HttpError } from './errors.ts';
@@ -64,8 +63,6 @@ export async function buildApp(config: Config, opts: { providers?: Provider[]; f
   const log = (m: string) => app.log.info(m);
   const serverId = randomUUID().slice(0, 8);
   const db = await openDb(config.databaseUrl, config.dataDir);
-  const removed = await removeTestAccounts(db).catch((e) => { app.log.warn(`tidy: ${e.message}`); return []; });
-  if (removed.length) log(`Removed test accounts: ${removed.join(', ')}`);
   // Servers that share a database share a channel. Two deployments on one Redis stay apart.
   const cluster = await setting(db, 'cluster', () => randomUUID());
   const bus = await openBus(config.redisUrl, cluster, (e) => app.log.warn(`redis: ${e.message}`));
